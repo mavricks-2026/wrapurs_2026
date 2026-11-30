@@ -15,6 +15,7 @@ export type CategoryInput = {
   description: string | null;
   icon: string | null;
   sortOrder: number;
+  parentId: string | null;
 };
 
 export type CategoryRecord = CategoryInput & { id: string };
@@ -44,6 +45,7 @@ const SELECT = {
   description: true,
   icon: true,
   sortOrder: true,
+  parentId: true,
 } as const;
 
 /** Validate a full category payload (create and edit share one shape). */
@@ -88,11 +90,11 @@ export function parseCategoryInput(raw: unknown): Result<CategoryInput> {
     };
 
   const sortOrder =
-    typeof body.sortOrder === "number"
-      ? body.sortOrder
-      : typeof body.sortOrder === "string" && body.sortOrder.trim() !== ""
-        ? Number(body.sortOrder)
-        : NaN;
+    body.sortOrder === undefined || body.sortOrder === null || body.sortOrder === ""
+      ? 0
+      : typeof body.sortOrder === "number"
+        ? body.sortOrder
+        : Number(body.sortOrder);
   if (!Number.isInteger(sortOrder) || Math.abs(sortOrder) > 1_000_000)
     return {
       ok: false,
@@ -100,6 +102,11 @@ export function parseCategoryInput(raw: unknown): Result<CategoryInput> {
       error: "validation",
       detail: "Sort order must be a whole number.",
     };
+
+  const parentId =
+    typeof body.parentId === "string" && body.parentId.trim() !== ""
+      ? body.parentId.trim()
+      : null;
 
   return {
     ok: true,
@@ -109,13 +116,15 @@ export function parseCategoryInput(raw: unknown): Result<CategoryInput> {
       description: descriptionRaw || null,
       icon: iconRaw || null,
       sortOrder,
+      parentId,
     },
   };
 }
 
-/** Revalidate the storefront pages that read categories. */
+/** Revalidate the storefront and admin pages that read categories. */
 function revalidateCategoryPages() {
   revalidatePath("/");
+  revalidatePath("/shop");
   revalidatePath("/collections/[slug]", "page");
   revalidatePath("/admin/categories");
   revalidatePath("/admin/products");
@@ -129,11 +138,54 @@ function mapError(e: unknown): Result<never> {
   return { ok: false, status: 500, error: "database_error" };
 }
 
+async function validateParent(
+  parentId: string | null,
+  selfId?: string,
+): Promise<Result<never> | null> {
+  if (!parentId) return null;
+  if (selfId && parentId === selfId) {
+    return {
+      ok: false,
+      status: 400,
+      error: "validation",
+      detail: "A category cannot be its own parent.",
+    };
+  }
+  let cursor: string | null = parentId;
+  for (let depth = 0; depth < 20 && cursor; depth++) {
+    const ancestor: { id: string; parentId: string | null } | null =
+      await prisma.category.findUnique({
+        where: { id: cursor },
+        select: { id: true, parentId: true },
+      });
+    if (!ancestor) {
+      return {
+        ok: false,
+        status: 400,
+        error: "validation",
+        detail: "Selected parent category does not exist.",
+      };
+    }
+    if (selfId && ancestor.parentId === selfId) {
+      return {
+        ok: false,
+        status: 400,
+        error: "validation",
+        detail: "Cannot assign a sub-category as the parent of its own ancestor.",
+      };
+    }
+    cursor = ancestor.parentId;
+  }
+  return null;
+}
+
 export async function createCategory(input: CategoryInput): Promise<Result<CategoryRecord>> {
   try {
     const existing = await prisma.category.findUnique({ where: { slug: input.slug } });
     if (existing)
       return { ok: false, status: 409, error: "duplicate_slug", detail: "That slug is already in use." };
+    const parentError = await validateParent(input.parentId);
+    if (parentError) return parentError;
     const created = await prisma.category.create({ data: input, select: SELECT });
     revalidateCategoryPages();
     return { ok: true, data: created };
@@ -154,6 +206,8 @@ export async function updateCategory(
       if (taken)
         return { ok: false, status: 409, error: "duplicate_slug", detail: "That slug is already in use." };
     }
+    const parentError = await validateParent(input.parentId, id);
+    if (parentError) return parentError;
     const updated = await prisma.category.update({ where: { id }, data: input, select: SELECT });
     revalidateCategoryPages();
     return { ok: true, data: updated };

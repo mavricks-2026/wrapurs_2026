@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useRef } from "react";
 import type { CategoryAdminRow } from "@/services/category.service";
 import type { ProductAdminRow, ProductImageInput } from "@/services/product-admin.service";
@@ -153,12 +154,99 @@ export function ProductForm({
   onSubmit: (form: ProductFormState) => void;
   onCancel: () => void;
 }) {
+  const router = useRouter();
   const [form, setForm] = useState<ProductFormState>(initial);
   const [slugTouched, setSlugTouched] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [categoryError, setCategoryError] = useState(false);
   const [categorySearch, setCategorySearch] = useState("");
+  const [createdCategories, setCreatedCategories] = useState<CategoryAdminRow[]>([]);
+  const [addingSubForParentId, setAddingSubForParentId] = useState<string | null>(null);
+  const [newSubName, setNewSubName] = useState("");
+  const [subBusy, setSubBusy] = useState(false);
+  const [subError, setSubError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const allCategories: CategoryAdminRow[] = [
+    ...categories,
+    ...createdCategories.filter((c) => !categories.some((existing) => existing.id === c.id)),
+  ];
+
+  const categoryIdsSet = new Set(allCategories.map((c) => c.id));
+  const mainCategories = allCategories.filter(
+    (c) => !c.parentId || !categoryIdsSet.has(c.parentId),
+  );
+  const childrenByParent = new Map<string, CategoryAdminRow[]>();
+  for (const cat of allCategories) {
+    if (cat.parentId && categoryIdsSet.has(cat.parentId)) {
+      const list = childrenByParent.get(cat.parentId) ?? [];
+      list.push(cat);
+      childrenByParent.set(cat.parentId, list);
+    }
+  }
+
+  async function handleCreateSubCategory(parentId: string) {
+    const trimmed = newSubName.trim();
+    if (!trimmed) {
+      setSubError("Please enter a sub-category name.");
+      return;
+    }
+    const generatedSlug = slugify(trimmed);
+    if (!generatedSlug) {
+      setSubError("Sub-category name must contain letters or numbers.");
+      return;
+    }
+
+    setSubBusy(true);
+    setSubError(null);
+    try {
+      const res = await fetch("/api/admin/categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmed,
+          slug: generatedSlug,
+          parentId,
+          sortOrder: 0,
+        }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok || !payload.category) {
+        setSubError(payload.detail ?? "Could not create sub-category. Try again.");
+        return;
+      }
+
+      const created: CategoryAdminRow = {
+        id: payload.category.id,
+        slug: payload.category.slug,
+        name: payload.category.name,
+        description: payload.category.description ?? null,
+        icon: payload.category.icon ?? null,
+        sortOrder: payload.category.sortOrder ?? 0,
+        parentId: payload.category.parentId ?? parentId,
+        parentName:
+          allCategories.find((cat) => cat.id === parentId)?.name ?? null,
+        productCount: 0,
+        subCategoryCount: 0,
+      };
+
+      setCreatedCategories((prev) => [...prev, created]);
+      setForm((prev) => ({
+        ...prev,
+        categoryIds: prev.categoryIds.includes(created.id)
+          ? prev.categoryIds
+          : [...prev.categoryIds, created.id],
+      }));
+      setCategoryError(false);
+      setNewSubName("");
+      setAddingSubForParentId(null);
+      router.refresh();
+    } catch {
+      setSubError("Could not reach the server. Try again.");
+    } finally {
+      setSubBusy(false);
+    }
+  }
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files;
@@ -443,7 +531,8 @@ export function ProductForm({
         </div>
 
         <p className="text-[12px] text-plum-muted">
-          Select which category (or categories) this product belongs to so shoppers can find it on the storefront.
+          Select a main category to choose or create its sub-categories, so shoppers can browse
+          and filter cleanly on the storefront.
         </p>
 
         {categoryError ? (
@@ -453,7 +542,7 @@ export function ProductForm({
           </div>
         ) : null}
 
-        {categories.length === 0 ? (
+        {allCategories.length === 0 ? (
           <div className="rounded-[10px] border border-amber-200 bg-amber-50 p-3 text-[13px] text-amber-800">
             No categories exist in the store yet. Please{" "}
             <a href="/admin/categories" target="_blank" className="font-bold underline">
@@ -463,46 +552,215 @@ export function ProductForm({
           </div>
         ) : (
           <>
-            {categories.length > 6 ? (
+            {allCategories.length > 6 ? (
               <input
                 type="text"
                 value={categorySearch}
                 onChange={(e) => setCategorySearch(e.target.value)}
-                placeholder="Search categories…"
+                placeholder="Search categories or sub-categories…"
                 className="max-w-xs rounded-[10px] border border-line bg-white px-3 py-1.5 text-[12.5px] text-plum outline-none focus:border-brand"
               />
             ) : null}
 
-            <div className="flex flex-wrap gap-2">
-              {categories
-                .filter((category) =>
-                  categorySearch.trim()
-                    ? category.name.toLowerCase().includes(categorySearch.trim().toLowerCase())
-                    : true,
-                )
-                .map((category) => {
-                  const checked = form.categoryIds.includes(category.id);
-                  return (
-                    <label
-                      key={category.id}
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition-all ${
-                        checked
-                          ? "border-brand bg-brand text-white shadow-sm ring-1 ring-brand"
-                          : "border-line bg-white text-plum hover:border-brand hover:text-brand"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        className="sr-only"
-                        checked={checked}
-                        onChange={() => toggleCategory(category.id)}
-                      />
-                      <span>{checked ? "✓" : "+"}</span>
-                      <span>{category.name}</span>
-                    </label>
-                  );
-                })}
-            </div>
+            {categorySearch.trim() ? (
+              <div className="flex flex-wrap gap-2">
+                {allCategories
+                  .filter((category) => {
+                    const q = categorySearch.trim().toLowerCase();
+                    return (
+                      category.name.toLowerCase().includes(q) ||
+                      (category.parentName?.toLowerCase().includes(q) ?? false)
+                    );
+                  })
+                  .map((category) => {
+                    const checked = form.categoryIds.includes(category.id);
+                    return (
+                      <label
+                        key={category.id}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition-all ${
+                          checked
+                            ? "border-brand bg-brand text-white shadow-sm ring-1 ring-brand"
+                            : "border-line bg-white text-plum hover:border-brand hover:text-brand"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="sr-only"
+                          checked={checked}
+                          onChange={() => toggleCategory(category.id)}
+                        />
+                        <span>{checked ? "✓" : "+"}</span>
+                        <span>
+                          {category.parentName
+                            ? `${category.parentName} › ${category.name}`
+                            : category.name}
+                        </span>
+                      </label>
+                    );
+                  })}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap gap-2">
+                  {mainCategories.map((category) => {
+                    const checked = form.categoryIds.includes(category.id);
+                    const subs = childrenByParent.get(category.id) ?? [];
+                    const selectedSubCount = subs.filter((s) =>
+                      form.categoryIds.includes(s.id),
+                    ).length;
+
+                    return (
+                      <label
+                        key={category.id}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition-all ${
+                          checked
+                            ? "border-brand bg-brand text-white shadow-sm ring-1 ring-brand"
+                            : "border-line bg-white text-plum hover:border-brand hover:text-brand"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="sr-only"
+                          checked={checked}
+                          onChange={() => toggleCategory(category.id)}
+                        />
+                        <span>{checked ? "✓" : "+"}</span>
+                        <span>{category.name}</span>
+                        {subs.length > 0 ? (
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-bold ${
+                              checked
+                                ? "bg-white/20 text-white"
+                                : "bg-section text-plum-muted"
+                            }`}
+                          >
+                            {selectedSubCount > 0
+                              ? `${selectedSubCount}/${subs.length} sub`
+                              : `${subs.length} sub`}
+                          </span>
+                        ) : null}
+                      </label>
+                    );
+                  })}
+                </div>
+
+                {/* Sub-categories selector & quick-creator for selected main categories */}
+                {mainCategories
+                  .filter((mainCat) => {
+                    const subs = childrenByParent.get(mainCat.id) ?? [];
+                    return (
+                      form.categoryIds.includes(mainCat.id) ||
+                      subs.some((s) => form.categoryIds.includes(s.id))
+                    );
+                  })
+                  .map((mainCat) => {
+                    const subs = childrenByParent.get(mainCat.id) ?? [];
+                    const isAddingHere = addingSubForParentId === mainCat.id;
+
+                    return (
+                      <div
+                        key={`subs-${mainCat.id}`}
+                        className="flex flex-col gap-2.5 rounded-[12px] border border-line bg-surface p-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[12px] font-bold text-plum">
+                            Sub-categories in{" "}
+                            <span className="text-brand">{mainCat.name}</span>
+                          </span>
+                          {!isAddingHere ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAddingSubForParentId(mainCat.id);
+                                setNewSubName("");
+                                setSubError(null);
+                              }}
+                              className="rounded-full border border-brand bg-white px-3 py-1 text-[11.5px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+                            >
+                              + Create Sub-Category
+                            </button>
+                          ) : null}
+                        </div>
+
+                        {subs.length > 0 ? (
+                          <div className="flex flex-wrap gap-2">
+                            {subs.map((sub) => {
+                              const subChecked = form.categoryIds.includes(sub.id);
+                              return (
+                                <label
+                                  key={sub.id}
+                                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-semibold transition-all ${
+                                    subChecked
+                                      ? "border-brand bg-brand text-white shadow-sm"
+                                      : "border-line bg-white text-plum hover:border-brand hover:text-brand"
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    className="sr-only"
+                                    checked={subChecked}
+                                    onChange={() => toggleCategory(sub.id)}
+                                  />
+                                  <span>{subChecked ? "✓" : "+"}</span>
+                                  <span>{sub.name}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="text-[12px] text-plum-muted">
+                            No sub-categories under {mainCat.name} yet. Click &ldquo;+ Create
+                            Sub-Category&rdquo; to add one.
+                          </p>
+                        )}
+
+                        {isAddingHere ? (
+                          <div className="flex flex-col gap-2 rounded-[10px] border border-line bg-white p-2.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <input
+                                type="text"
+                                value={newSubName}
+                                onChange={(e) => setNewSubName(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    void handleCreateSubCategory(mainCat.id);
+                                  }
+                                }}
+                                placeholder={`New sub-category under ${mainCat.name} (e.g. Birthday Edition)`}
+                                maxLength={120}
+                                className="min-w-[220px] flex-1 rounded-[10px] border border-line bg-white px-3 py-1.5 text-[13px] text-plum outline-none focus:border-brand"
+                              />
+                              <button
+                                type="button"
+                                disabled={subBusy}
+                                onClick={() => void handleCreateSubCategory(mainCat.id)}
+                                className="rounded-full bg-brand px-3.5 py-1.5 text-[12px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                              >
+                                {subBusy ? "Creating…" : "Create & Select"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={subBusy}
+                                onClick={() => {
+                                  setAddingSubForParentId(null);
+                                  setSubError(null);
+                                }}
+                                className="rounded-full border border-line bg-white px-3 py-1.5 text-[12px] font-semibold text-plum-muted hover:text-plum"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                            {subError ? (
+                              <p className="text-[12px] font-semibold text-red-600">{subError}</p>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
           </>
         )}
       </fieldset>

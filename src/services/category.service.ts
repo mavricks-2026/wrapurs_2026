@@ -38,11 +38,12 @@ function toTile(row: {
   };
 }
 
-/** All categories in catalogue order (sortOrder ascending). Empty on DB failure. */
+/** Top-level categories in catalogue order (sortOrder ascending). Empty on DB failure. */
 export async function getAllCategories(): Promise<CollectionTile[]> {
   try {
     const rows = await prisma.category.findMany({
-      orderBy: { sortOrder: "asc" },
+      where: { parentId: null },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: { slug: true, name: true, description: true, icon: true },
     });
     return rows.map(toTile);
@@ -58,10 +59,13 @@ export type CategoryAdminRow = {
   description: string | null;
   icon: string | null;
   sortOrder: number;
+  parentId: string | null;
+  parentName: string | null;
   productCount: number;
+  subCategoryCount: number;
 };
 
-/** Full rows (with id and nullables) for the admin screens. Empty on DB failure. */
+/** Full rows (with id, parent info, and counts) for the admin screens. Empty on DB failure. */
 export async function getAllCategoryRows(): Promise<CategoryAdminRow[]> {
   try {
     const rows = await prisma.category.findMany({
@@ -73,7 +77,9 @@ export async function getAllCategoryRows(): Promise<CategoryAdminRow[]> {
         description: true,
         icon: true,
         sortOrder: true,
-        _count: { select: { products: true } },
+        parentId: true,
+        parent: { select: { name: true } },
+        _count: { select: { products: true, children: true } },
       },
     });
     return rows.map((row) => ({
@@ -83,12 +89,21 @@ export async function getAllCategoryRows(): Promise<CategoryAdminRow[]> {
       description: row.description,
       icon: row.icon,
       sortOrder: row.sortOrder,
+      parentId: row.parentId,
+      parentName: row.parent?.name ?? null,
       productCount: row._count.products,
+      subCategoryCount: row._count.children,
     }));
   } catch {
     return [];
   }
 }
+
+export type CategoryDetails = CollectionTile & {
+  id: string;
+  parent: { slug: string; title: string } | null;
+  children: CollectionTile[];
+};
 
 /**
  * One category by its unique slug.
@@ -103,6 +118,37 @@ export async function getCategoryBySlug(slug: string): Promise<CollectionTile | 
       select: { slug: true, name: true, description: true, icon: true },
     });
     return row ? toTile(row) : null;
+  } catch (error) {
+    console.error(`[category.service] database read failed for slug "${slug}"`);
+    throw error;
+  }
+}
+
+/** Category by slug including parent breadcrumb info and child sub-categories. */
+export async function getCategoryDetailsBySlug(slug: string): Promise<CategoryDetails | null> {
+  try {
+    const row = await prisma.category.findUnique({
+      where: { slug },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        description: true,
+        icon: true,
+        parent: { select: { slug: true, name: true } },
+        children: {
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+          select: { slug: true, name: true, description: true, icon: true },
+        },
+      },
+    });
+    if (!row) return null;
+    return {
+      ...toTile(row),
+      id: row.id,
+      parent: row.parent ? { slug: row.parent.slug, title: row.parent.name } : null,
+      children: row.children.map(toTile),
+    };
   } catch (error) {
     console.error(`[category.service] database read failed for slug "${slug}"`);
     throw error;

@@ -93,7 +93,13 @@ export function ProductsManager({
           </button>
         ) : (
           <ProductForm
-            initial={createInitialProductForm(initialCategoryId ? [initialCategoryId] : [])}
+            initial={createInitialProductForm(
+              selectedFilterCategory
+                ? selectedFilterCategory.parentId
+                  ? [selectedFilterCategory.parentId, selectedFilterCategory.id]
+                  : [selectedFilterCategory.id]
+                : [],
+            )}
             categories={categories}
             busy={busy}
             error={error}
@@ -173,9 +179,11 @@ export function ProductsManager({
                           {row.categories.map((category) => (
                             <span
                               key={category.id}
-                              className="inline-block rounded-full bg-section px-2.5 py-0.5 text-[11.5px] font-semibold text-plum"
+                              className={`inline-block rounded-full bg-section px-2.5 py-0.5 text-[11.5px] font-semibold ${
+                                category.parentId ? "text-brand" : "text-plum"
+                              }`}
                             >
-                              {category.name}
+                              {category.parentId ? `↳ ${category.name}` : category.name}
                             </span>
                           ))}
                         </div>

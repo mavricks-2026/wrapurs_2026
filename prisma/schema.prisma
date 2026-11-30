@@ -95,8 +95,13 @@ model Category {
   icon        String?
   description String?
   sortOrder   Int     @default(0)
+  parentId    String?
 
+  parent   Category?         @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[]        @relation("CategoryHierarchy")
   products ProductCategory[]
+
+  @@index([parentId])
 }
 
 model Product {

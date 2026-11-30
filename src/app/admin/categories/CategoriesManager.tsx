@@ -17,9 +17,9 @@ import {
 
 /**
  * CategoriesManager — client-side CRUD for /admin/categories.
- * Categories are selectable: clicking a category (or "+ Add Product") opens an
- * inline workspace showing that category's products and allowing the admin to
- * add or edit products directly inside the selected category.
+ * Supports main categories and nested sub-categories. Selecting any category
+ * opens its inline workspace to manage/create sub-categories and add or edit
+ * products directly inside that category (or sub-category).
  */
 
 type FormState = {
@@ -28,6 +28,7 @@ type FormState = {
   description: string;
   icon: string;
   sortOrder: string;
+  parentId: string;
 };
 
 const EMPTY_FORM: FormState = {
@@ -36,7 +37,15 @@ const EMPTY_FORM: FormState = {
   description: "",
   icon: "",
   sortOrder: "0",
+  parentId: "",
 };
+
+function createEmptyForm(parentId = ""): FormState {
+  return {
+    ...EMPTY_FORM,
+    parentId,
+  };
+}
 
 function toForm(row: CategoryAdminRow): FormState {
   return {
@@ -45,6 +54,7 @@ function toForm(row: CategoryAdminRow): FormState {
     description: row.description ?? "",
     icon: row.icon ?? "",
     sortOrder: String(row.sortOrder),
+    parentId: row.parentId ?? "",
   };
 }
 
@@ -58,6 +68,43 @@ function slugify(value: string): string {
     .replace(/^-|-$/g, "");
 }
 
+function buildCategoryTreeOrder(categories: CategoryAdminRow[]): CategoryAdminRow[] {
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const childrenByParent = new Map<string, CategoryAdminRow[]>();
+  const roots: CategoryAdminRow[] = [];
+
+  for (const cat of categories) {
+    if (cat.parentId && byId.has(cat.parentId)) {
+      const list = childrenByParent.get(cat.parentId) ?? [];
+      list.push(cat);
+      childrenByParent.set(cat.parentId, list);
+    } else {
+      roots.push(cat);
+    }
+  }
+
+  const ordered: CategoryAdminRow[] = [];
+  const visited = new Set<string>();
+
+  function visit(node: CategoryAdminRow) {
+    if (visited.has(node.id)) return;
+    visited.add(node.id);
+    ordered.push(node);
+    const children = childrenByParent.get(node.id) ?? [];
+    for (const child of children) {
+      visit(child);
+    }
+  }
+
+  for (const root of roots) {
+    visit(root);
+  }
+  for (const cat of categories) {
+    visit(cat);
+  }
+  return ordered;
+}
+
 const ERROR_MESSAGES: Record<string, string> = {
   forbidden: "You are not authorized to manage categories.",
   duplicate_slug: "That slug is already in use by another category.",
@@ -68,6 +115,8 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 function CategoryForm({
   initial,
+  parentOptions,
+  lockedParentName,
   busy,
   error,
   submitLabel,
@@ -75,6 +124,8 @@ function CategoryForm({
   onCancel,
 }: {
   initial: FormState;
+  parentOptions: CategoryAdminRow[];
+  lockedParentName?: string;
   busy: boolean;
   error: string | null;
   submitLabel: string;
@@ -98,12 +149,21 @@ function CategoryForm({
 
   return (
     <form
-      className="flex flex-col gap-3 rounded-[16px] border border-line bg-section/60 p-4"
+      className="flex flex-col gap-3 rounded-[16px] border border-line bg-surface p-4"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit(form);
       }}
     >
+      {lockedParentName ? (
+        <div className="flex items-center justify-between gap-2 rounded-[10px] border border-brand bg-section px-3.5 py-2 text-[13px] font-semibold text-plum">
+          <span>
+            Creating sub-category inside:{" "}
+            <strong className="text-brand">{lockedParentName}</strong>
+          </span>
+        </div>
+      ) : null}
+
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-[12.5px] font-bold text-plum-muted">
           Name *
@@ -129,6 +189,23 @@ function CategoryForm({
             required
           />
         </label>
+        {!lockedParentName ? (
+          <label className="flex flex-col gap-1 text-[12.5px] font-bold text-plum-muted sm:col-span-2">
+            Parent Category (leave empty for top-level main category)
+            <select
+              className={inputClasses}
+              value={form.parentId}
+              onChange={(e) => set("parentId", e.target.value)}
+            >
+              <option value="">None (Top-level main category)</option>
+              {parentOptions.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <label className="flex flex-col gap-1 text-[12.5px] font-bold text-plum-muted">
           Icon (Material Symbols name)
           <input
@@ -185,14 +262,27 @@ function CategoryForm({
 function SelectedCategoryPanel({
   category,
   allCategories,
+  subCategories,
   products,
   loadingProducts,
   loadError,
+  addingSubCategory,
+  editingSubCategory,
+  subCategoryBusy,
+  subCategoryError,
   addingProduct,
+  initialProductCategoryIds,
   editingProduct,
   productBusy,
   productError,
   successMessage,
+  onStartAddSubCategory,
+  onStartEditSubCategory,
+  onCancelSubCategoryForm,
+  onSubmitCreateSubCategory,
+  onSubmitEditSubCategory,
+  onDeleteSubCategory,
+  onSelectCategory,
   onStartAddProduct,
   onStartEditProduct,
   onCancelProductForm,
@@ -204,15 +294,28 @@ function SelectedCategoryPanel({
 }: {
   category: CategoryAdminRow;
   allCategories: CategoryAdminRow[];
+  subCategories: CategoryAdminRow[];
   products: ProductAdminRow[];
   loadingProducts: boolean;
   loadError: string | null;
+  addingSubCategory: boolean;
+  editingSubCategory: CategoryAdminRow | null;
+  subCategoryBusy: boolean;
+  subCategoryError: string | null;
   addingProduct: boolean;
+  initialProductCategoryIds: string[];
   editingProduct: ProductAdminRow | null;
   productBusy: boolean;
   productError: string | null;
   successMessage: string | null;
-  onStartAddProduct: () => void;
+  onStartAddSubCategory: () => void;
+  onStartEditSubCategory: (sub: CategoryAdminRow) => void;
+  onCancelSubCategoryForm: () => void;
+  onSubmitCreateSubCategory: (form: FormState) => void;
+  onSubmitEditSubCategory: (id: string, form: FormState) => void;
+  onDeleteSubCategory: (sub: CategoryAdminRow) => void;
+  onSelectCategory: (id: string, openAddProduct?: boolean) => void;
+  onStartAddProduct: (categoryIds?: string[]) => void;
   onStartEditProduct: (product: ProductAdminRow) => void;
   onCancelProductForm: () => void;
   onSubmitCreateProduct: (form: ProductFormState) => void;
@@ -221,30 +324,60 @@ function SelectedCategoryPanel({
   onRetryLoad: () => void;
   onClose: () => void;
 }) {
+  const isTopLevel = !category.parentId;
+  const topLevelOptions = allCategories.filter((c) => !c.parentId && c.id !== editingSubCategory?.id);
+
   return (
-    <div className="flex flex-col gap-4 rounded-[16px] border border-brand bg-surface p-4 sm:p-5">
+    <div className="flex flex-col gap-5 rounded-[16px] border border-brand bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-brand px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
-              Selected Category
+              {isTopLevel ? "Selected Category" : "Selected Sub-Category"}
             </span>
+            {category.parentName ? (
+              <span className="text-[13px] font-semibold text-plum-muted">
+                {category.parentName} ›
+              </span>
+            ) : null}
             <h3 className="font-display text-[22px] text-plum">{category.name}</h3>
             <span className="font-mono text-[12px] text-plum-muted">
               /collections/{category.slug}
             </span>
           </div>
           <p className="mt-0.5 text-[13px] text-plum-muted">
-            Add new products directly to <strong>{category.name}</strong> or manage existing items
-            below.
+            {isTopLevel ? (
+              <>
+                Create or manage sub-categories under <strong>{category.name}</strong>, or add
+                products directly.
+              </>
+            ) : (
+              <>
+                Add new products directly to sub-category <strong>{category.name}</strong> or edit
+                existing items below.
+              </>
+            )}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isTopLevel && !addingSubCategory ? (
+            <button
+              type="button"
+              onClick={onStartAddSubCategory}
+              className="rounded-full border border-brand bg-white px-4 py-2 text-[13px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+            >
+              + Create Sub-Category
+            </button>
+          ) : null}
           {!addingProduct ? (
             <button
               type="button"
-              onClick={onStartAddProduct}
+              onClick={() =>
+                onStartAddProduct(
+                  category.parentId ? [category.parentId, category.id] : [category.id],
+                )
+              }
               className="rounded-full bg-brand px-4 py-2 text-[13px] font-semibold text-white shadow-soft transition-opacity hover:opacity-90"
             >
               + Add Product to {category.name}
@@ -279,10 +412,133 @@ function SelectedCategoryPanel({
         </div>
       ) : null}
 
+      {/* Sub-categories management section */}
+      {isTopLevel || subCategories.length > 0 ? (
+        <div className="flex flex-col gap-3 rounded-[14px] border border-line bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-[13px] font-bold uppercase tracking-wide text-plum-muted">
+                Sub-Categories under {category.name} ({subCategories.length})
+              </h4>
+              <p className="text-[12px] text-plum-muted">
+                Shoppers visiting <span className="font-mono">/collections/{category.slug}</span>{" "}
+                can filter by these sub-categories.
+              </p>
+            </div>
+            {!addingSubCategory ? (
+              <button
+                type="button"
+                onClick={onStartAddSubCategory}
+                className="rounded-full border border-brand bg-section px-3.5 py-1.5 text-[12.5px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+              >
+                + Create Sub-Category
+              </button>
+            ) : null}
+          </div>
+
+          {addingSubCategory ? (
+            <CategoryForm
+              key={`add-sub-${category.id}`}
+              initial={createEmptyForm(category.id)}
+              parentOptions={topLevelOptions}
+              lockedParentName={category.name}
+              busy={subCategoryBusy}
+              error={subCategoryError}
+              submitLabel={`Create Sub-Category in ${category.name}`}
+              onSubmit={onSubmitCreateSubCategory}
+              onCancel={onCancelSubCategoryForm}
+            />
+          ) : null}
+
+          {editingSubCategory ? (
+            <CategoryForm
+              key={`edit-sub-${editingSubCategory.id}`}
+              initial={toForm(editingSubCategory)}
+              parentOptions={topLevelOptions}
+              busy={subCategoryBusy}
+              error={subCategoryError}
+              submitLabel="Save sub-category changes"
+              onSubmit={(form) => onSubmitEditSubCategory(editingSubCategory.id, form)}
+              onCancel={onCancelSubCategoryForm}
+            />
+          ) : null}
+
+          {subCategories.length === 0 && !addingSubCategory ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-dashed border-line bg-surface px-4 py-3 text-[13px] text-plum-muted">
+              <span>
+                No sub-categories under <strong>{category.name}</strong> yet.
+              </span>
+              <button
+                type="button"
+                onClick={onStartAddSubCategory}
+                className="font-semibold text-brand underline hover:text-brand-dark"
+              >
+                + Create first sub-category
+              </button>
+            </div>
+          ) : subCategories.length > 0 ? (
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {subCategories.map((sub) => (
+                <div
+                  key={sub.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-line bg-surface px-3.5 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onSelectCategory(sub.id, false)}
+                        className="truncate text-left font-semibold text-plum hover:text-brand hover:underline"
+                      >
+                        ↳ {sub.name}
+                      </button>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                          sub.productCount > 0
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-white text-plum-muted"
+                        }`}
+                      >
+                        {sub.productCount} {sub.productCount === 1 ? "product" : "products"}
+                      </span>
+                    </div>
+                    <p className="font-mono text-[11.5px] text-plum-muted">{sub.slug}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onStartAddProduct([category.id, sub.id])}
+                      className="rounded-full border border-brand bg-white px-2.5 py-1 text-[11.5px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+                    >
+                      + Product
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onStartEditSubCategory(sub)}
+                      className="rounded-full border border-line bg-white px-2.5 py-1 text-[11.5px] font-semibold text-plum hover:border-brand hover:text-brand"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={subCategoryBusy}
+                      onClick={() => onDeleteSubCategory(sub)}
+                      className="rounded-full border border-line bg-white px-2.5 py-1 text-[11.5px] font-semibold text-red-600 hover:border-red-400 disabled:opacity-50"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {addingProduct ? (
         <ProductForm
-          key={`add-${category.id}`}
-          initial={createInitialProductForm([category.id])}
+          key={`add-${category.id}-${initialProductCategoryIds.join("-")}`}
+          initial={createInitialProductForm(initialProductCategoryIds)}
           categories={allCategories}
           busy={productBusy}
           error={productError}
@@ -337,7 +593,11 @@ function SelectedCategoryPanel({
             {!addingProduct ? (
               <button
                 type="button"
-                onClick={onStartAddProduct}
+                onClick={() =>
+                  onStartAddProduct(
+                    category.parentId ? [category.parentId, category.id] : [category.id],
+                  )
+                }
                 className="rounded-full bg-brand px-4 py-1.5 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90"
               >
                 + Add First Product to {category.name}
@@ -371,7 +631,7 @@ function SelectedCategoryPanel({
                     )}
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-plum">{product.title}</p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-plum-muted">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-plum-muted">
                         <span className="font-semibold text-plum">
                           ₹{product.priceInr.toLocaleString("en-IN")}
                         </span>
@@ -382,6 +642,16 @@ function SelectedCategoryPanel({
                         >
                           {product.status}
                         </span>
+                        {product.categories
+                          .filter((c) => c.parentId !== null)
+                          .map((sub) => (
+                            <span
+                              key={sub.id}
+                              className="rounded-full bg-section px-2 py-0.5 text-[10.5px] font-semibold text-brand"
+                            >
+                              {sub.name}
+                            </span>
+                          ))}
                       </div>
                     </div>
                   </div>
@@ -418,6 +688,9 @@ export function CategoriesManager({
   initialCategories: CategoryAdminRow[];
 }) {
   const router = useRouter();
+  const orderedCategories = buildCategoryTreeOrder(initialCategories);
+  const topLevelCategories = orderedCategories.filter((c) => !c.parentId);
+
   const [creating, setCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -428,7 +701,16 @@ export function CategoriesManager({
   const [categoryProducts, setCategoryProducts] = useState<ProductAdminRow[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Sub-category creation/edit inside SelectedCategoryPanel
+  const [addingSubCategory, setAddingSubCategory] = useState(false);
+  const [editingSubCategory, setEditingSubCategory] = useState<CategoryAdminRow | null>(null);
+  const [subCategoryBusy, setSubCategoryBusy] = useState(false);
+  const [subCategoryError, setSubCategoryError] = useState<string | null>(null);
+
+  // Product creation/edit inside SelectedCategoryPanel
   const [addingProduct, setAddingProduct] = useState(false);
+  const [initialProductCategoryIds, setInitialProductCategoryIds] = useState<string[]>([]);
   const [editingProduct, setEditingProduct] = useState<ProductAdminRow | null>(null);
   const [productBusy, setProductBusy] = useState(false);
   const [productError, setProductError] = useState<string | null>(null);
@@ -436,7 +718,10 @@ export function CategoriesManager({
   const fetchCounterRef = useRef(0);
 
   const selectedCategory =
-    initialCategories.find((category) => category.id === selectedId) ?? null;
+    orderedCategories.find((category) => category.id === selectedId) ?? null;
+  const selectedSubCategories = selectedCategory
+    ? orderedCategories.filter((category) => category.parentId === selectedCategory.id)
+    : [];
 
   async function loadCategoryProducts(categoryId: string) {
     const requestId = ++fetchCounterRef.current;
@@ -471,22 +756,35 @@ export function CategoriesManager({
     void loadCategoryProducts(selectedId);
   }, [selectedId]);
 
-  function selectCategory(categoryId: string, openAddForm = false) {
+  function selectCategory(
+    categoryId: string,
+    mode: "view" | "addProduct" | "addSubCategory" = "view",
+  ) {
+    const target = orderedCategories.find((c) => c.id === categoryId);
     setEditingId(null);
     setCreating(false);
     setError(null);
     setProductError(null);
+    setSubCategoryError(null);
     setSuccessMessage(null);
     setEditingProduct(null);
+    setEditingSubCategory(null);
 
-    if (selectedId === categoryId && !openAddForm) {
+    if (selectedId === categoryId && mode === "view") {
       setSelectedId(null);
       setAddingProduct(false);
+      setAddingSubCategory(false);
       return;
     }
 
     setSelectedId(categoryId);
-    setAddingProduct(openAddForm);
+    setAddingProduct(mode === "addProduct");
+    setAddingSubCategory(mode === "addSubCategory");
+    if (mode === "addProduct" && target) {
+      setInitialProductCategoryIds(
+        target.parentId ? [target.parentId, target.id] : [target.id],
+      );
+    }
   }
 
   async function send(url: string, method: string, body?: FormState) {
@@ -517,6 +815,44 @@ export function CategoriesManager({
       setError("Could not reach the server. Try again.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function submitSubCategory(url: string, method: string, body?: FormState) {
+    setSubCategoryBusy(true);
+    setSubCategoryError(null);
+    setSuccessMessage(null);
+    try {
+      const response = await fetch(url, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setSubCategoryError(
+          payload.detail ??
+            ERROR_MESSAGES[payload.error as string] ??
+            "Something went wrong. Try again.",
+        );
+        return;
+      }
+      setAddingSubCategory(false);
+      setEditingSubCategory(null);
+      if (method === "POST" && payload.category?.name && selectedCategory) {
+        setSuccessMessage(
+          `Sub-category "${payload.category.name}" created under "${selectedCategory.name}".`,
+        );
+      } else if (method === "PATCH" && payload.category?.name) {
+        setSuccessMessage(`Sub-category "${payload.category.name}" updated.`);
+      } else if (method === "DELETE") {
+        setSuccessMessage("Sub-category deleted.");
+      }
+      router.refresh();
+    } catch {
+      setSubCategoryError("Could not reach the server. Try again.");
+    } finally {
+      setSubCategoryBusy(false);
     }
   }
 
@@ -564,8 +900,19 @@ export function CategoriesManager({
   }
 
   function handleDelete(row: CategoryAdminRow) {
-    if (!window.confirm(`Delete the category "${row.name}"? This cannot be undone.`)) return;
+    const extra =
+      row.subCategoryCount > 0
+        ? ` Its ${row.subCategoryCount} sub-categor${row.subCategoryCount === 1 ? "y" : "ies"} will become top-level categories.`
+        : "";
+    if (!window.confirm(`Delete the category "${row.name}"?${extra} This cannot be undone.`)) {
+      return;
+    }
     void send(`/api/admin/categories/${row.id}`, "DELETE");
+  }
+
+  function handleDeleteSubCategory(sub: CategoryAdminRow) {
+    if (!window.confirm(`Delete the sub-category "${sub.name}"? This cannot be undone.`)) return;
+    void submitSubCategory(`/api/admin/categories/${sub.id}`, "DELETE");
   }
 
   function handleDeleteProduct(product: ProductAdminRow) {
@@ -591,7 +938,7 @@ export function CategoriesManager({
             </button>
           ) : null}
 
-          {initialCategories.length > 0 ? (
+          {orderedCategories.length > 0 ? (
             <label className="flex items-center gap-2 text-[13px] font-semibold text-plum-muted">
               <span>Select category:</span>
               <select
@@ -601,17 +948,20 @@ export function CategoriesManager({
                   if (!id) {
                     setSelectedId(null);
                     setAddingProduct(false);
+                    setAddingSubCategory(false);
                     setEditingProduct(null);
+                    setEditingSubCategory(null);
                   } else {
-                    selectCategory(id, false);
+                    selectCategory(id, "view");
                   }
                 }}
                 className="rounded-full border border-line bg-white px-3.5 py-1.5 text-[13px] font-semibold text-plum outline-none focus:border-brand"
               >
                 <option value="">Choose a category…</option>
-                {initialCategories.map((cat) => (
+                {orderedCategories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
-                    {cat.name} ({cat.productCount} {cat.productCount === 1 ? "product" : "products"})
+                    {cat.parentId ? `↳ ${cat.name}` : cat.name} ({cat.productCount}{" "}
+                    {cat.productCount === 1 ? "product" : "products"})
                   </option>
                 ))}
               </select>
@@ -620,10 +970,28 @@ export function CategoriesManager({
         </div>
 
         {selectedCategory ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {!selectedCategory.parentId ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setAddingSubCategory(true);
+                  setEditingSubCategory(null);
+                  setSubCategoryError(null);
+                }}
+                className="rounded-full border border-brand bg-white px-4 py-1.5 text-[13px] font-bold text-brand transition-colors hover:bg-brand hover:text-white"
+              >
+                + Create Sub-Category
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => {
+                setInitialProductCategoryIds(
+                  selectedCategory.parentId
+                    ? [selectedCategory.parentId, selectedCategory.id]
+                    : [selectedCategory.id],
+                );
                 setAddingProduct(true);
                 setEditingProduct(null);
                 setProductError(null);
@@ -635,7 +1003,7 @@ export function CategoriesManager({
           </div>
         ) : (
           <span className="text-[12.5px] font-medium text-plum-muted">
-            Click any category below to select it and add products
+            Click any category below to select it, create sub-categories, or add products
           </span>
         )}
       </div>
@@ -643,6 +1011,7 @@ export function CategoriesManager({
       {creating ? (
         <CategoryForm
           initial={EMPTY_FORM}
+          parentOptions={topLevelCategories}
           busy={busy}
           error={error}
           submitLabel="Create category"
@@ -655,7 +1024,7 @@ export function CategoriesManager({
       ) : null}
 
       <div className="overflow-x-auto rounded-[20px] border border-line bg-white shadow-soft">
-        <table className="w-full min-w-[780px] border-collapse text-left text-[14px]">
+        <table className="w-full min-w-[820px] border-collapse text-left text-[14px]">
           <thead>
             <tr className="border-b border-line bg-section/60 text-[12px] uppercase tracking-wide text-plum-muted">
               <th className="w-12 px-4 py-3 font-bold">Select</th>
@@ -669,16 +1038,17 @@ export function CategoriesManager({
             </tr>
           </thead>
           <tbody>
-            {initialCategories.length === 0 ? (
+            {orderedCategories.length === 0 ? (
               <tr>
                 <td colSpan={8} className="px-4 py-8 text-center text-plum-muted">
                   No categories found in the database.
                 </td>
               </tr>
             ) : (
-              initialCategories.map((row) => {
+              orderedCategories.map((row) => {
                 const isSelected = selectedId === row.id;
                 const isEditing = editingId === row.id;
+                const isSub = Boolean(row.parentId);
 
                 return (
                   <Fragment key={row.id}>
@@ -687,6 +1057,7 @@ export function CategoriesManager({
                         <td colSpan={8} className="p-4">
                           <CategoryForm
                             initial={toForm(row)}
+                            parentOptions={topLevelCategories.filter((c) => c.id !== row.id)}
                             busy={busy}
                             error={error}
                             submitLabel="Save changes"
@@ -702,12 +1073,14 @@ export function CategoriesManager({
                       </tr>
                     ) : (
                       <tr
-                        onClick={() => selectCategory(row.id, false)}
+                        onClick={() => selectCategory(row.id, "view")}
                         aria-selected={isSelected}
                         className={`cursor-pointer border-b border-line/60 transition-colors last:border-b-0 ${
                           isSelected
                             ? "bg-surface hover:bg-section"
-                            : "hover:bg-section"
+                            : isSub
+                              ? "bg-surface/60 hover:bg-section"
+                              : "hover:bg-section"
                         }`}
                       >
                         <td className="px-4 py-3">
@@ -716,7 +1089,7 @@ export function CategoriesManager({
                             aria-label={`Select ${row.name}`}
                             onClick={(e) => {
                               e.stopPropagation();
-                              selectCategory(row.id, false);
+                              selectCategory(row.id, "view");
                             }}
                             className={`flex h-5 w-5 items-center justify-center rounded-full border-2 text-[11px] font-bold transition-colors ${
                               isSelected
@@ -727,9 +1100,20 @@ export function CategoriesManager({
                             ✓
                           </button>
                         </td>
-                        <td className="px-4 py-3 font-semibold text-plum">
-                          <div className="flex items-center gap-2">
+                        <td className={`px-4 py-3 font-semibold text-plum ${isSub ? "pl-8" : ""}`}>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {isSub ? <span className="text-brand">↳</span> : null}
                             <span>{row.name}</span>
+                            {isSub && row.parentName ? (
+                              <span className="rounded-full bg-section px-2 py-0.5 text-[10.5px] font-bold text-plum-muted">
+                                in {row.parentName}
+                              </span>
+                            ) : null}
+                            {!isSub && row.subCategoryCount > 0 ? (
+                              <span className="rounded-full bg-section px-2 py-0.5 text-[10.5px] font-bold text-brand">
+                                {row.subCategoryCount} sub
+                              </span>
+                            ) : null}
                             {isSelected ? (
                               <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold uppercase text-white">
                                 Selected
@@ -753,18 +1137,30 @@ export function CategoriesManager({
                         </td>
                         <td className="px-4 py-3 text-plum-muted">{row.sortOrder}</td>
                         <td className="px-4 py-3 text-plum-muted">{row.icon ?? "—"}</td>
-                        <td className="max-w-[220px] truncate px-4 py-3 text-plum-muted">
+                        <td className="max-w-[200px] truncate px-4 py-3 text-plum-muted">
                           {row.description ?? "—"}
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex justify-end gap-2">
+                          <div className="flex flex-wrap justify-end gap-1.5">
+                            {!isSub ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  selectCategory(row.id, "addSubCategory");
+                                }}
+                                className="rounded-full border border-line bg-white px-3 py-1.5 text-[12px] font-semibold text-plum transition-colors hover:border-brand hover:text-brand"
+                              >
+                                + Sub-Category
+                              </button>
+                            ) : null}
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                selectCategory(row.id, true);
+                                selectCategory(row.id, "addProduct");
                               }}
-                              className="rounded-full border border-brand bg-section px-3.5 py-1.5 text-[12.5px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+                              className="rounded-full border border-brand bg-section px-3.5 py-1.5 text-[12px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
                             >
                               + Add Product
                             </button>
@@ -777,7 +1173,7 @@ export function CategoriesManager({
                                 setCreating(false);
                                 setError(null);
                               }}
-                              className="rounded-full border border-line bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-plum transition-colors hover:border-brand hover:text-brand"
+                              className="rounded-full border border-line bg-white px-3 py-1.5 text-[12px] font-semibold text-plum transition-colors hover:border-brand hover:text-brand"
                             >
                               Edit
                             </button>
@@ -788,7 +1184,7 @@ export function CategoriesManager({
                                 handleDelete(row);
                               }}
                               disabled={busy}
-                              className="rounded-full border border-line bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-red-600 transition-colors hover:border-red-400 disabled:opacity-50"
+                              className="rounded-full border border-line bg-white px-3 py-1.5 text-[12px] font-semibold text-red-600 transition-colors hover:border-red-400 disabled:opacity-50"
                             >
                               Delete
                             </button>
@@ -802,16 +1198,52 @@ export function CategoriesManager({
                         <td colSpan={8} className="border-b border-line bg-white p-4">
                           <SelectedCategoryPanel
                             category={row}
-                            allCategories={initialCategories}
+                            allCategories={orderedCategories}
+                            subCategories={selectedSubCategories}
                             products={categoryProducts}
                             loadingProducts={loadingProducts}
                             loadError={loadError}
+                            addingSubCategory={addingSubCategory}
+                            editingSubCategory={editingSubCategory}
+                            subCategoryBusy={subCategoryBusy}
+                            subCategoryError={subCategoryError}
                             addingProduct={addingProduct}
+                            initialProductCategoryIds={initialProductCategoryIds}
                             editingProduct={editingProduct}
                             productBusy={productBusy}
                             productError={productError}
                             successMessage={successMessage}
-                            onStartAddProduct={() => {
+                            onStartAddSubCategory={() => {
+                              setAddingSubCategory(true);
+                              setEditingSubCategory(null);
+                              setSubCategoryError(null);
+                              setSuccessMessage(null);
+                            }}
+                            onStartEditSubCategory={(sub) => {
+                              setEditingSubCategory(sub);
+                              setAddingSubCategory(false);
+                              setSubCategoryError(null);
+                              setSuccessMessage(null);
+                            }}
+                            onCancelSubCategoryForm={() => {
+                              setAddingSubCategory(false);
+                              setEditingSubCategory(null);
+                              setSubCategoryError(null);
+                            }}
+                            onSubmitCreateSubCategory={(form) =>
+                              void submitSubCategory("/api/admin/categories", "POST", form)
+                            }
+                            onSubmitEditSubCategory={(id, form) =>
+                              void submitSubCategory(`/api/admin/categories/${id}`, "PATCH", form)
+                            }
+                            onDeleteSubCategory={handleDeleteSubCategory}
+                            onSelectCategory={(id, openAddProduct) =>
+                              selectCategory(id, openAddProduct ? "addProduct" : "view")
+                            }
+                            onStartAddProduct={(catIds) => {
+                              setInitialProductCategoryIds(
+                                catIds && catIds.length > 0 ? catIds : [row.id],
+                              );
                               setAddingProduct(true);
                               setEditingProduct(null);
                               setProductError(null);
@@ -839,8 +1271,11 @@ export function CategoriesManager({
                             onClose={() => {
                               setSelectedId(null);
                               setAddingProduct(false);
+                              setAddingSubCategory(false);
                               setEditingProduct(null);
+                              setEditingSubCategory(null);
                               setProductError(null);
+                              setSubCategoryError(null);
                               setSuccessMessage(null);
                             }}
                           />

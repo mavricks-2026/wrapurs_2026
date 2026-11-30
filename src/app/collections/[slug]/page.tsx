@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { collections, shopFilters, shopHero } from "@/config/catalog";
-import { getCategoryBySlug } from "@/services/category.service";
+import { collections, shopFilters, shopHero, type FilterChip } from "@/config/catalog";
+import { getCategoryDetailsBySlug } from "@/services/category.service";
 import { getMergedProducts } from "@/services/product.service";
 import { ProductBrowser, ShopHero, SupportCta } from "@/features/shop";
 import { Container } from "@/components/ui/Container";
@@ -33,7 +33,7 @@ export async function generateMetadata({
     };
   }
 
-  const category = await getCategoryBySlug(slug);
+  const category = await getCategoryDetailsBySlug(slug);
   if (!category) return { title: "Collection" };
   return { title: `${category.title} Gifts`, description: category.description };
 }
@@ -44,11 +44,26 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
   /* ── Demo collections (config) — behaviour unchanged, plus DB products ── */
   const configCollection = collections[slug];
   if (configCollection) {
-    const all = await getMergedProducts();
+    const [all, dbCategory] = await Promise.all([
+      getMergedProducts(),
+      getCategoryDetailsBySlug(slug).catch(() => null),
+    ]);
     const products =
       !configCollection.tag || configCollection.tag === "all"
         ? all
         : all.filter((product) => product.tags.includes(configCollection.tag));
+    const subChips: FilterChip[] =
+      dbCategory && dbCategory.children.length > 0
+        ? [
+            { label: "All Products", tag: "all", icon: "apps" },
+            ...dbCategory.children.map((child) => ({
+              label: child.title,
+              tag: child.slug,
+              icon: child.icon || "category",
+            })),
+          ]
+        : shopFilters;
+
     return (
       <>
         <div className="pt-6">
@@ -73,8 +88,8 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
 
         <ProductBrowser
           products={products}
-          filters={shopFilters}
-          initialTag={configCollection.tag}
+          filters={subChips}
+          initialTag={dbCategory && dbCategory.children.length > 0 ? "all" : configCollection.tag}
           emptyMessage={`No ${configCollection.title.toLowerCase()} keepsakes are live yet — check back soon.`}
         />
 
@@ -84,23 +99,38 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
   }
 
   /* ── Real categories (database) — products tagged with the category slug ─ */
-  const category = await getCategoryBySlug(slug);
+  const category = await getCategoryDetailsBySlug(slug);
   if (!category) notFound();
 
   const all = await getMergedProducts();
   const products = all.filter((product) => product.tags.includes(slug));
 
+  const subFilters: FilterChip[] =
+    category.children.length > 0
+      ? [
+          { label: "All Products", tag: "all", icon: "apps" },
+          ...category.children.map((child) => ({
+            label: child.title,
+            tag: child.slug,
+            icon: child.icon || "category",
+          })),
+        ]
+      : shopFilters;
+
+  const breadcrumbItems = [
+    { label: "Home", href: "/" },
+    { label: "Shop", href: "/shop" },
+    ...(category.parent
+      ? [{ label: category.parent.title, href: `/collections/${category.parent.slug}` }]
+      : []),
+    { label: category.title },
+  ];
+
   return (
     <>
       <div className="pt-6">
         <Container>
-          <Breadcrumbs
-            items={[
-              { label: "Home", href: "/" },
-              { label: "Shop", href: "/shop" },
-              { label: category.title },
-            ]}
-          />
+          <Breadcrumbs items={breadcrumbItems} />
         </Container>
       </div>
 
@@ -114,7 +144,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
 
       <ProductBrowser
         products={products}
-        filters={shopFilters}
+        filters={subFilters}
         emptyMessage={`No ${category.title.toLowerCase()} keepsakes are live yet — check back soon.`}
       />
 

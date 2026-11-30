@@ -50,7 +50,7 @@ export type ProductAdminRow = {
   homeOrder: number | null;
   badge: string | null;
   updatedAt: string;
-  categories: { id: string; name: string; slug: string }[];
+  categories: { id: string; name: string; slug: string; parentId: string | null }[];
   images: { id: string; url: string; alt: string | null; isPrimary: boolean }[];
 };
 
@@ -87,7 +87,7 @@ const SELECT = {
   badge: true,
   updatedAt: true,
   categories: {
-    select: { category: { select: { id: true, name: true, slug: true } } },
+    select: { category: { select: { id: true, name: true, slug: true, parentId: true } } },
   },
   images: {
     orderBy: { sortOrder: "asc" as const },
@@ -306,7 +306,15 @@ export async function listProductsAdmin(options: {
 
   const where: Prisma.ProductWhereInput = {
     ...(status ? { status } : {}),
-    ...(categoryId ? { categories: { some: { categoryId } } } : {}),
+    ...(categoryId
+      ? {
+          categories: {
+            some: {
+              OR: [{ categoryId }, { category: { parentId: categoryId } }],
+            },
+          },
+        }
+      : {}),
     ...(q
       ? {
           OR: [

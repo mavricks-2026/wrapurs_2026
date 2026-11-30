@@ -36,7 +36,14 @@ const SELECT = {
     select: { url: true, isPrimary: true },
   },
   categories: {
-    select: { category: { select: { slug: true } } },
+    select: {
+      category: {
+        select: {
+          slug: true,
+          parent: { select: { slug: true, parent: { select: { slug: true } } } },
+        },
+      },
+    },
   },
 } satisfies import("@prisma/client").Prisma.ProductSelect;
 
@@ -49,7 +56,16 @@ function toProduct(row: ProductRow): CatalogProduct | null {
   // (next/image throws on an empty src, which would crash the page).
   if (!image) return null;
 
-  const categorySlugs = row.categories.map((entry) => entry.category.slug);
+  const categorySlugs = row.categories.flatMap((entry) => {
+    const slugs = [entry.category.slug];
+    if (entry.category.parent) {
+      slugs.push(entry.category.parent.slug);
+      if (entry.category.parent.parent) {
+        slugs.push(entry.category.parent.parent.slug);
+      }
+    }
+    return slugs;
+  });
   const tags = Array.from(new Set([...row.tags, ...categorySlugs]));
 
   return {

@@ -29,10 +29,17 @@ export default async function AdminProductsPage({
   const categoryId = (sp.categoryId ?? "").trim();
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
 
-  const [{ items, total, totalPages }, categories] = await Promise.all([
+  const [{ items, total, totalPages }, rawCategories] = await Promise.all([
     listProductsAdmin({ q, status, categoryId, page }),
     getAllCategoryRows(),
   ]);
+
+  const byId = new Map(rawCategories.map((c) => [c.id, c]));
+  const categories = [
+    ...rawCategories
+      .filter((c) => !c.parentId || !byId.has(c.parentId))
+      .flatMap((root) => [root, ...rawCategories.filter((c) => c.parentId === root.id)]),
+  ];
 
   const filter = { q, status, categoryId, page };
 
@@ -79,7 +86,7 @@ export default async function AdminProductsPage({
             <option value="">All categories</option>
             {categories.map((cat) => (
               <option key={cat.id} value={cat.id}>
-                {cat.name}
+                {cat.parentId ? `↳ ${cat.name}` : cat.name}
               </option>
             ))}
           </select>
