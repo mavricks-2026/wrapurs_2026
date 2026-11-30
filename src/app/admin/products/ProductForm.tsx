@@ -276,7 +276,7 @@ export function ProductForm({
       }}
     >
       {contextCategoryName ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-brand/30 bg-brand/10 px-3.5 py-2 text-[13px] font-semibold text-plum">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-brand bg-section px-3.5 py-2 text-[13px] font-semibold text-plum">
           <span>
             Adding product to category:{" "}
             <strong className="text-brand">{contextCategoryName}</strong>

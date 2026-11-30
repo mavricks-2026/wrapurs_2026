@@ -222,7 +222,7 @@ function SelectedCategoryPanel({
   onClose: () => void;
 }) {
   return (
-    <div className="flex flex-col gap-4 rounded-[16px] border border-brand/25 bg-section/50 p-4 sm:p-5">
+    <div className="flex flex-col gap-4 rounded-[16px] border border-brand bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -628,7 +628,7 @@ export function CategoriesManager({
                 setEditingProduct(null);
                 setProductError(null);
               }}
-              className="rounded-full border border-brand bg-brand/10 px-4 py-1.5 text-[13px] font-bold text-brand transition-colors hover:bg-brand hover:text-white"
+              className="rounded-full border border-brand bg-section px-4 py-1.5 text-[13px] font-bold text-brand transition-colors hover:bg-brand hover:text-white"
             >
               + Add Product to {selectedCategory.name}
             </button>
@@ -706,8 +706,8 @@ export function CategoriesManager({
                         aria-selected={isSelected}
                         className={`cursor-pointer border-b border-line/60 transition-colors last:border-b-0 ${
                           isSelected
-                            ? "bg-brand/10 hover:bg-brand/15"
-                            : "hover:bg-section/60"
+                            ? "bg-surface hover:bg-section"
+                            : "hover:bg-section"
                         }`}
                       >
                         <td className="px-4 py-3">
@@ -764,7 +764,7 @@ export function CategoriesManager({
                                 e.stopPropagation();
                                 selectCategory(row.id, true);
                               }}
-                              className="rounded-full border border-brand/40 bg-brand/10 px-3.5 py-1.5 text-[12.5px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+                              className="rounded-full border border-brand bg-section px-3.5 py-1.5 text-[12.5px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
                             >
                               + Add Product
                             </button>

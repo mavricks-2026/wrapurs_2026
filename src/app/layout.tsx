@@ -89,19 +89,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 --color-surface: ${theme.surfaceBg};
                 --color-section: ${theme.sectionBg};
               }
-              .bg-brand { background-color: var(--color-brand) !important; }
-              .bg-brand-dark { background-color: var(--color-brand-dark) !important; }
-              .text-brand { color: var(--color-brand) !important; }
-              .text-brand-dark { color: var(--color-brand-dark) !important; }
-              .border-brand { border-color: var(--color-brand) !important; }
-              .ring-brand { --tw-ring-color: var(--color-brand) !important; }
-              .bg-surface { background-color: var(--color-surface) !important; }
-              .bg-section { background-color: var(--color-section) !important; }
-              .text-section { color: var(--color-section) !important; }
-              .hover\\:bg-brand:hover { background-color: var(--color-brand) !important; }
-              .hover\\:bg-brand-dark:hover { background-color: var(--color-brand-dark) !important; }
-              .hover\\:text-brand:hover { color: var(--color-brand) !important; }
-              .hover\\:border-brand:hover { border-color: var(--color-brand) !important; }
             `,
           }}
         />
