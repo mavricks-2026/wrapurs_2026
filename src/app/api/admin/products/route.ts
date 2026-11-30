@@ -6,7 +6,7 @@ import {
   parseProductInput,
 } from "@/services/product-admin.service";
 
-/** GET /api/admin/products?q=&status=&page= — paginated product list (admin only). */
+/** GET /api/admin/products?q=&status=&categoryId=&page=&limit= — paginated product list (admin only). */
 export async function GET(request: Request) {
   if (!(await requireAdmin())) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -17,8 +17,10 @@ export async function GET(request: Request) {
   const status = url.searchParams.get("status") ?? "";
   const categoryId = url.searchParams.get("categoryId") ?? "";
   const page = Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1;
+  const limitRaw = url.searchParams.get("limit");
+  const limit = limitRaw ? Number.parseInt(limitRaw, 10) || undefined : undefined;
 
-  const result = await listProductsAdmin({ q, status, categoryId, page });
+  const result = await listProductsAdmin({ q, status, categoryId, page, limit });
   return NextResponse.json(result);
 }
 

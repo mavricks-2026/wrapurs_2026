@@ -58,12 +58,13 @@ export type CategoryAdminRow = {
   description: string | null;
   icon: string | null;
   sortOrder: number;
+  productCount: number;
 };
 
 /** Full rows (with id and nullables) for the admin screens. Empty on DB failure. */
 export async function getAllCategoryRows(): Promise<CategoryAdminRow[]> {
   try {
-    return await prisma.category.findMany({
+    const rows = await prisma.category.findMany({
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: {
         id: true,
@@ -72,8 +73,18 @@ export async function getAllCategoryRows(): Promise<CategoryAdminRow[]> {
         description: true,
         icon: true,
         sortOrder: true,
+        _count: { select: { products: true } },
       },
     });
+    return rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      description: row.description,
+      icon: row.icon,
+      sortOrder: row.sortOrder,
+      productCount: row._count.products,
+    }));
   } catch {
     return [];
   }

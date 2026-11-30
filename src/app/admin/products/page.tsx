@@ -5,7 +5,7 @@ import { ProductsManager } from "./ProductsManager";
 
 export const metadata: Metadata = { title: "Admin · Products" };
 
-type SearchParams = Promise<{ q?: string; status?: string; categoryId?: string; page?: string }>;
+type SearchParams = Promise<{ q?: string; status?: string; categoryId?: string; page?: string; new?: string }>;
 
 function pageHref(params: { q: string; status: string; categoryId: string; page: number }) {
   const search = new URLSearchParams();
@@ -101,7 +101,12 @@ export default async function AdminProductsPage({
       </form>
 
       <div className="mt-6">
-        <ProductsManager initialProducts={items} categories={categories} />
+        <ProductsManager
+          initialProducts={items}
+          categories={categories}
+          initialCategoryId={categoryId || undefined}
+          autoOpenNew={sp.new === "1"}
+        />
       </div>
 
       {totalPages > 1 ? (

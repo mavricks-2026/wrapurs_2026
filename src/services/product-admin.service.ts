@@ -270,6 +270,8 @@ function revalidateProductPages() {
   revalidatePath("/search");
   revalidatePath("/collections/[slug]", "page");
   revalidatePath("/product/[slug]", "page");
+  revalidatePath("/admin/categories");
+  revalidatePath("/admin/products");
 }
 
 function mapError(e: unknown): Result<never> {
@@ -286,6 +288,7 @@ export async function listProductsAdmin(options: {
   status?: string;
   categoryId?: string;
   page?: number;
+  limit?: number;
 }): Promise<{
   items: ProductAdminRow[];
   total: number;
@@ -299,6 +302,7 @@ export async function listProductsAdmin(options: {
       : undefined;
   const categoryId = (options.categoryId ?? "").trim() || undefined;
   const page = Math.max(1, options.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, options.limit ?? PAGE_SIZE));
 
   const where: Prisma.ProductWhereInput = {
     ...(status ? { status } : {}),
@@ -317,8 +321,8 @@ export async function listProductsAdmin(options: {
     prisma.product.findMany({
       where,
       orderBy: [{ updatedAt: "desc" }],
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      skip: (page - 1) * pageSize,
+      take: pageSize,
       select: SELECT,
     }),
     prisma.product.count({ where }),
@@ -328,7 +332,7 @@ export async function listProductsAdmin(options: {
     items: rows.map(toAdminRow),
     total,
     page,
-    totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
   };
 }
 

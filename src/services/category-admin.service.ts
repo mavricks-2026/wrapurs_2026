@@ -117,6 +117,8 @@ export function parseCategoryInput(raw: unknown): Result<CategoryInput> {
 function revalidateCategoryPages() {
   revalidatePath("/");
   revalidatePath("/collections/[slug]", "page");
+  revalidatePath("/admin/categories");
+  revalidatePath("/admin/products");
 }
 
 function mapError(e: unknown): Result<never> {

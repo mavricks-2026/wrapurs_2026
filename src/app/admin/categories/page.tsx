@@ -12,9 +12,9 @@ export default async function AdminCategoriesPage() {
     <div>
       <h1 className="font-display text-[32px] text-plum">Categories</h1>
       <p className="mt-1 text-[15px] text-plum-muted">
-        The {categories.length} catalogue categories stored in the database. The storefront
-        reads these on the Home page and at /collections/[slug] — changes here appear after
-        a refresh.
+        {categories.length} catalogue {categories.length === 1 ? "category" : "categories"} stored
+        in the database. Click any category row to select it, view its products, or add new
+        products directly into it.
       </p>
 
       <div className="mt-8">
