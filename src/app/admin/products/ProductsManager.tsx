@@ -138,6 +138,8 @@ function ProductForm({
   const [form, setForm] = useState<FormState>(initial);
   const [slugTouched, setSlugTouched] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [categoryError, setCategoryError] = useState(false);
+  const [categorySearch, setCategorySearch] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -199,12 +201,18 @@ function ProductForm({
   }
 
   function toggleCategory(id: string) {
-    setForm((prev) => ({
-      ...prev,
-      categoryIds: prev.categoryIds.includes(id)
+    setForm((prev) => {
+      const nextCategoryIds = prev.categoryIds.includes(id)
         ? prev.categoryIds.filter((existing) => existing !== id)
-        : [...prev.categoryIds, id],
-    }));
+        : [...prev.categoryIds, id];
+      if (nextCategoryIds.length > 0) {
+        setCategoryError(false);
+      }
+      return {
+        ...prev,
+        categoryIds: nextCategoryIds,
+      };
+    });
   }
 
   function updateImage(key: number, patch: Partial<FormState["images"][number]>) {
@@ -241,6 +249,11 @@ function ProductForm({
       className="flex flex-col gap-4 rounded-[16px] border border-line bg-section/60 p-4"
       onSubmit={(event) => {
         event.preventDefault();
+        if (form.categoryIds.length === 0) {
+          setCategoryError(true);
+          return;
+        }
+        setCategoryError(false);
         onSubmit(form);
       }}
     >
@@ -365,34 +378,100 @@ function ProductForm({
         </p>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="text-[12.5px] font-bold text-plum-muted">Categories</legend>
-        {categories.length === 0 ? (
-          <p className="text-[13px] text-plum-muted">No categories exist yet.</p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {categories.map((category) => {
-              const checked = form.categoryIds.includes(category.id);
-              return (
-                <label
-                  key={category.id}
-                  className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
-                    checked
-                      ? "border-brand bg-brand text-white"
-                      : "border-line bg-white text-plum hover:border-brand hover:text-brand"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    className="sr-only"
-                    checked={checked}
-                    onChange={() => toggleCategory(category.id)}
-                  />
-                  {category.name}
-                </label>
-              );
-            })}
+      <fieldset
+        className={`flex flex-col gap-3 rounded-[14px] border p-3.5 transition-colors ${
+          categoryError
+            ? "border-red-400 bg-red-50/40 ring-2 ring-red-300"
+            : "border-line bg-white/70"
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <legend className="px-1 text-[13px] font-bold text-plum">
+            Product Categories <span className="text-red-500">*</span>
+          </legend>
+          <div className="flex items-center gap-2">
+            {form.categoryIds.length === 0 ? (
+              <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-700">
+                0 selected (required)
+              </span>
+            ) : (
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                ✓ {form.categoryIds.length} selected
+              </span>
+            )}
+            <a
+              href="/admin/categories"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[12px] font-semibold text-brand underline hover:text-brand-dark"
+            >
+              + Manage categories
+            </a>
           </div>
+        </div>
+
+        <p className="text-[12px] text-plum-muted">
+          Select which category (or categories) this product belongs to so shoppers can find it on the storefront.
+        </p>
+
+        {categoryError ? (
+          <div className="flex items-center gap-2 rounded-[10px] bg-red-100/90 px-3 py-2 text-[12.5px] font-semibold text-red-700">
+            <span>⚠️</span>
+            <span>Please select at least one category for this product before saving.</span>
+          </div>
+        ) : null}
+
+        {categories.length === 0 ? (
+          <div className="rounded-[10px] border border-amber-200 bg-amber-50 p-3 text-[13px] text-amber-800">
+            No categories exist in the store yet. Please{" "}
+            <a href="/admin/categories" target="_blank" className="font-bold underline">
+              create a category first
+            </a>{" "}
+            before adding products.
+          </div>
+        ) : (
+          <>
+            {categories.length > 6 ? (
+              <input
+                type="text"
+                value={categorySearch}
+                onChange={(e) => setCategorySearch(e.target.value)}
+                placeholder="Search categories…"
+                className="max-w-xs rounded-[10px] border border-line bg-white px-3 py-1.5 text-[12.5px] text-plum outline-none focus:border-brand"
+              />
+            ) : null}
+
+            <div className="flex flex-wrap gap-2">
+              {categories
+                .filter((category) =>
+                  categorySearch.trim()
+                    ? category.name.toLowerCase().includes(categorySearch.trim().toLowerCase())
+                    : true,
+                )
+                .map((category) => {
+                  const checked = form.categoryIds.includes(category.id);
+                  return (
+                    <label
+                      key={category.id}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition-all ${
+                        checked
+                          ? "border-brand bg-brand text-white shadow-sm ring-1 ring-brand"
+                          : "border-line bg-white text-plum hover:border-brand hover:text-brand"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="sr-only"
+                        checked={checked}
+                        onChange={() => toggleCategory(category.id)}
+                      />
+                      <span>{checked ? "✓" : "+"}</span>
+                      <span>{category.name}</span>
+                    </label>
+                  );
+                })}
+            </div>
+          </>
         )}
       </fieldset>
 
@@ -646,10 +725,23 @@ export function ProductsManager({
                         {row.status}
                       </span>
                     </td>
-                    <td className="max-w-[220px] px-4 py-3 text-[12.5px] text-plum-muted">
-                      {row.categories.length > 0
-                        ? row.categories.map((category) => category.name).join(", ")
-                        : "—"}
+                    <td className="max-w-[240px] px-4 py-3">
+                      {row.categories.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {row.categories.map((category) => (
+                            <span
+                              key={category.id}
+                              className="inline-block rounded-full bg-section px-2.5 py-0.5 text-[11.5px] font-semibold text-plum"
+                            >
+                              {category.name}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="inline-block rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">
+                          ⚠️ No category
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-2">

@@ -34,6 +34,7 @@
 }
 
 @layer components {
+
   /* Google Material Symbols — icon set used by the design */
   .material-symbols-outlined {
     font-variation-settings:
@@ -56,6 +57,7 @@
   .skeleton {
     @apply relative overflow-hidden rounded-[14px] bg-section;
   }
+
   .skeleton::after {
     content: "";
     @apply absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/60 to-transparent;
@@ -67,6 +69,7 @@
   html {
     scroll-behavior: auto;
   }
+
   .animate-float,
   .animate-pulse-soft,
   .skeleton::after {

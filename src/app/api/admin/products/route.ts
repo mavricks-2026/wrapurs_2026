@@ -15,9 +15,10 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const q = url.searchParams.get("q")?.slice(0, 100) ?? "";
   const status = url.searchParams.get("status") ?? "";
+  const categoryId = url.searchParams.get("categoryId") ?? "";
   const page = Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1;
 
-  const result = await listProductsAdmin({ q, status, page });
+  const result = await listProductsAdmin({ q, status, categoryId, page });
   return NextResponse.json(result);
 }
 

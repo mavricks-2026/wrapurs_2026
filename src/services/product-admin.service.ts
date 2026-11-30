@@ -174,6 +174,8 @@ export async function parseProductInput(raw: unknown): Promise<Result<ProductInp
 
   const rawCategoryIds = Array.isArray(body.categoryIds) ? body.categoryIds : [];
   const categoryIds = [...new Set(rawCategoryIds.filter((id): id is string => typeof id === "string"))];
+  if (categoryIds.length === 0)
+    return validation("Please select at least one category for this product.");
   if (categoryIds.length > 20) return validation("A product can be in at most 20 categories.");
   if (categoryIds.length > 0) {
     const found = await prisma.category.findMany({
@@ -282,6 +284,7 @@ function mapError(e: unknown): Result<never> {
 export async function listProductsAdmin(options: {
   q?: string;
   status?: string;
+  categoryId?: string;
   page?: number;
 }): Promise<{
   items: ProductAdminRow[];
@@ -294,10 +297,12 @@ export async function listProductsAdmin(options: {
     options.status && PRODUCT_STATUSES.includes(options.status as ProductStatus)
       ? (options.status as ProductStatus)
       : undefined;
+  const categoryId = (options.categoryId ?? "").trim() || undefined;
   const page = Math.max(1, options.page ?? 1);
 
   const where: Prisma.ProductWhereInput = {
     ...(status ? { status } : {}),
+    ...(categoryId ? { categories: { some: { categoryId } } } : {}),
     ...(q
       ? {
           OR: [
