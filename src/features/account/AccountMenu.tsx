@@ -85,7 +85,7 @@ export function AccountMenu() {
               duration: animationConfig.duration.fast,
               ease: animationConfig.ease.out,
             }}
-            className="absolute right-0 mt-3 w-72 overflow-hidden rounded-[20px] border border-line bg-white shadow-card"
+            className="absolute right-0 mt-3 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-[20px] border border-line bg-white shadow-card"
           >
             <div className="flex flex-col gap-1 border-b border-line px-5 py-4">
               <p className="truncate font-body text-[15px] font-bold text-plum">

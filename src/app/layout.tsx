@@ -109,7 +109,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               Skip to content
             </a>
             <SiteHeader announcement={announcement} />
-            <main id="main">{children}</main>
+            <main id="main" className="overflow-x-clip">{children}</main>
             <SiteFooter />
             <WhatsAppButton />
             <CartDrawer />

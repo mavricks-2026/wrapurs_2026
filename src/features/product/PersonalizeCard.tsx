@@ -39,7 +39,7 @@ export function PersonalizeCard({
 
   return (
     <div className="flex flex-col gap-4 rounded-[24px] border border-line bg-white p-4 shadow-soft sm:p-5">
-      <div className="flex items-center justify-between border-b border-line pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
         <h2 className="flex items-center gap-2 font-body text-[17px] font-bold text-plum">
           <Icon name="auto_fix_high" className="text-[22px] text-brand" />
           Personalize Your Keepsake
@@ -49,7 +49,7 @@ export function PersonalizeCard({
 
       {/* 1. Upload photo */}
       <div className="flex flex-col gap-1.5">
-        <label className="flex items-center justify-between font-body text-[14px] font-bold text-plum">
+        <label className="flex flex-wrap items-center justify-between gap-1 font-body text-[14px] font-bold text-plum">
           <span>
             1. Upload your photo for laser etching <span className="text-brand">*</span>
           </span>
@@ -96,7 +96,7 @@ export function PersonalizeCard({
       <div className="flex flex-col gap-1.5">
         <label
           htmlFor="gift-name"
-          className="flex items-center justify-between font-body text-[14px] font-bold text-plum"
+          className="flex flex-wrap items-center justify-between gap-1 font-body text-[14px] font-bold text-plum"
         >
           <span>
             2. Names or commemorative message <span className="text-brand">*</span>
@@ -160,7 +160,7 @@ export function PersonalizeCard({
       <div className="flex flex-col gap-1.5">
         <label
           htmlFor="gift-notes"
-          className="flex items-center justify-between font-body text-[14px] font-bold text-plum"
+          className="flex flex-wrap items-center justify-between gap-1 font-body text-[14px] font-bold text-plum"
         >
           <span>4. Custom Cropping or Layout Notes</span>
           <span className="text-[12px] font-normal text-plum-muted">Optional</span>

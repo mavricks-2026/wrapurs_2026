@@ -99,7 +99,7 @@ export function ProductBrowser({
             of <span className="font-semibold text-plum">{filtered.length}</span> keepsakes
           </p>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {tag !== "all" ? (
               <button
                 type="button"
@@ -137,7 +137,9 @@ export function ProductBrowser({
         {visible.length ? (
           <StaggerGroup
             key={`${tag}-${sort}-${safePage}`}
-            className="mt-6 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4"
+            immediate
+            stagger={0.03}
+            className="mt-6 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4"
           >
             {visible.map((product) => (
               <StaggerItem key={product.id} className="h-full">

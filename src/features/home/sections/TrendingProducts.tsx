@@ -19,9 +19,9 @@ export function TrendingProducts({ products }: { products: Product[] }) {
   const visible = products.slice(0, trendingSection.visibleCount);
 
   return (
-    <section className="py-16">
+    <section className="py-12 sm:py-16">
       <Container>
-        <div className="mb-12 text-center">
+        <div className="mb-8 text-center sm:mb-12">
           <AnimatedText
             as="h2"
             text={trendingSection.title}
@@ -29,13 +29,13 @@ export function TrendingProducts({ products }: { products: Product[] }) {
             className="font-display text-[32px] leading-tight text-plum sm:text-[38px] lg:text-[42px]"
           />
           <Reveal delay={0.15}>
-            <p className="mt-1 font-body text-[16px] text-plum-muted">
+            <p className="mt-1 font-body text-[15px] text-plum-muted sm:text-[16px]">
               {trendingSection.subtitle}
             </p>
           </Reveal>
         </div>
 
-        <StaggerGroup className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+        <StaggerGroup stagger={0.04} className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
           {visible.map((product) => (
             <StaggerItem key={product.id}>
               <ProductCard product={product} />

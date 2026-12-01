@@ -48,14 +48,14 @@ export function FrequentlyBought({ product, related }: { product: Product; relat
 
       <Reveal delay={0.05}>
         <div className="flex flex-col gap-5 rounded-[24px] border border-line bg-white p-4 shadow-soft sm:p-5 lg:flex-row lg:items-center">
-          <div className="flex flex-1 flex-wrap items-center gap-3">
+          <div className="flex flex-1 flex-wrap items-center gap-2 sm:gap-3">
             {items.map((p, i) => (
-              <div key={p.id} className="flex items-center gap-3">
+              <div key={p.id} className="flex items-center gap-2 sm:gap-3">
                 {i > 0 ? (
-                  <span className="font-display text-[24px] leading-none text-brand">+</span>
+                  <span className="font-display text-[20px] leading-none text-brand sm:text-[24px]">+</span>
                 ) : null}
-                <Link href={`/product/${p.slug}`} className="group flex w-[132px] flex-col gap-1.5">
-                  <span className="relative aspect-square w-full overflow-hidden rounded-[16px] border border-line bg-surface">
+                <Link href={`/product/${p.slug}`} className="group flex w-[92px] flex-col gap-1.5 sm:w-[132px]">
+                  <span className="relative aspect-square w-full overflow-hidden rounded-[14px] border border-line bg-surface sm:rounded-[16px]">
                     <Image
                       src={p.image}
                       alt={p.title}

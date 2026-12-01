@@ -107,13 +107,13 @@ export function PaymentSection({
                       }}
                       className="overflow-hidden"
                     >
-                      <div className="flex flex-col gap-3 px-5 pb-5 pl-16">
+                      <div className="flex flex-col gap-3 px-4 pb-5 sm:px-5 sm:pl-16">
                         {method.upi ? (
                           <>
                             <p className="font-body text-[12px] text-plum-muted">
                               {method.upi.prompt}
                             </p>
-                            <div className="flex max-w-md gap-2">
+                            <div className="flex max-w-md flex-wrap gap-2">
                               <input
                                 id="checkout-upi"
                                 name="upi"
@@ -122,7 +122,7 @@ export function PaymentSection({
                                 onChange={(e) => onUpiIdChange(e.target.value)}
                                 placeholder={method.upi.placeholder}
                                 aria-label="UPI ID or VPA"
-                                className="flex-1 rounded-[14px] border border-line bg-white px-3.5 py-2 font-body text-[14px] text-plum outline-none transition-all placeholder:text-plum-muted/60 focus:border-brand focus:ring-2 focus:ring-brand/20"
+                                className="min-w-[160px] flex-1 rounded-[14px] border border-line bg-white px-3.5 py-2 font-body text-[14px] text-plum outline-none transition-all placeholder:text-plum-muted/60 focus:border-brand focus:ring-2 focus:ring-brand/20"
                               />
                               <button
                                 type="button"
@@ -184,7 +184,7 @@ export function PaymentSection({
             type="button"
             onClick={onPay}
             disabled={placing}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-brand px-8 py-4 font-mono uppercase tracking-[0.12em] text-[17px] font-bold text-white shadow-glow transition-all hover:bg-brand-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-brand px-5 py-3.5 font-mono text-[14px] font-bold uppercase tracking-[0.1em] text-white shadow-glow transition-all hover:bg-brand-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 sm:px-8 sm:py-4 sm:text-[17px] sm:tracking-[0.12em]"
           >
             {placing ? (
               <>

@@ -22,17 +22,20 @@ export function CategoryGrid({ categories = defaultCategories }: { categories?: 
       <Container>
         <SectionHeading title={categoriesSection.title} highlight={categoriesSection.highlight} />
 
-        <StaggerGroup className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6 lg:gap-5">
+        <StaggerGroup
+          stagger={0.04}
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6 lg:gap-5"
+        >
           {categories.map((cat) => (
             <StaggerItem key={cat.name}>
               <Link
                 href={cat.href}
-                className="group flex flex-col items-center rounded-[24px] border border-line bg-white p-5 text-center shadow-soft transition-all duration-300 hover:-translate-y-1 hover:shadow-cardHover"
+                className="group flex h-full flex-col items-center rounded-[20px] border border-line bg-white p-3.5 text-center shadow-soft transition-all duration-300 hover:-translate-y-1 hover:shadow-cardHover sm:rounded-[24px] sm:p-5"
               >
-                <div className="mb-3 flex h-20 w-20 items-center justify-center rounded-full border border-line bg-surface text-brand transition-colors duration-300 group-hover:bg-brand group-hover:text-white">
-                  <Icon name={cat.icon} className="text-[36px]" />
+                <div className="mb-2.5 flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-brand transition-colors duration-300 group-hover:bg-brand group-hover:text-white sm:mb-3 sm:h-20 sm:w-20">
+                  <Icon name={cat.icon} className="text-[28px] sm:text-[36px]" />
                 </div>
-                <h3 className="font-display text-[21px] text-plum transition-colors group-hover:text-brand">
+                <h3 className="font-display text-[17px] leading-snug text-plum transition-colors group-hover:text-brand sm:text-[21px]">
                   {cat.name}
                 </h3>
               </Link>

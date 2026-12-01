@@ -25,7 +25,7 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
   };
 
   return (
-    <section className="relative overflow-hidden bg-surface pb-12 pt-12 sm:pt-14">
+    <section className="relative overflow-hidden bg-surface pb-10 pt-8 sm:pb-12 sm:pt-14">
       {/* soft decorative blobs */}
       <div
         aria-hidden
@@ -37,7 +37,7 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
       />
 
       <Container>
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+        <div className="grid grid-cols-1 items-center gap-8 sm:gap-10 lg:grid-cols-12">
           {/* Copy */}
           <div className="lg:col-span-6 lg:pr-4">
             <AnimatedText
@@ -45,31 +45,36 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
               text={content.title}
               highlight={content.highlight}
               delay={0.1}
-              className="font-display text-[40px] leading-[1.12] tracking-tight text-plum sm:text-[52px] lg:text-[56px]"
+              className="font-display text-[36px] leading-[1.12] tracking-tight text-plum sm:text-[52px] lg:text-[56px]"
             />
 
             <Reveal delay={0.25}>
-              <p className="mt-5 max-w-lg font-body text-[18px] leading-[1.7] text-plum-muted">
+              <p className="mt-4 max-w-lg font-body text-[16px] leading-[1.7] text-plum-muted sm:mt-5 sm:text-[18px]">
                 {content.subtitle}
               </p>
             </Reveal>
 
-            <Reveal delay={0.35} className="mt-9 flex flex-wrap items-center gap-4">
-              <ButtonLink href={content.primaryCta.href} size="lg">
+            <Reveal delay={0.35} className="mt-7 flex flex-wrap items-center gap-3 sm:mt-9 sm:gap-4">
+              <ButtonLink href={content.primaryCta.href} size="lg" className="w-full sm:w-auto">
                 {content.primaryCta.label}
                 <Icon name="arrow_forward" className="text-[20px]" />
               </ButtonLink>
-              <ButtonLink href={content.secondaryCta.href} size="lg" variant="outline">
+              <ButtonLink
+                href={content.secondaryCta.href}
+                size="lg"
+                variant="outline"
+                className="w-full sm:w-auto"
+              >
                 {content.secondaryCta.label}
               </ButtonLink>
             </Reveal>
           </div>
 
           {/* Image (arch) */}
-          <div className="lg:col-span-6 lg:flex lg:justify-end">
-            <Reveal from="right" delay={0.2} className="relative w-full max-w-[490px]">
-              <div className="rounded-t-[180px] rounded-b-[24px] border border-line bg-white p-3 shadow-card">
-                <div className="relative h-[400px] overflow-hidden rounded-t-[170px] rounded-b-[18px] bg-section sm:h-[520px]">
+          <div className="flex justify-center lg:col-span-6 lg:justify-end">
+            <Reveal from="right" delay={0.2} className="relative w-full max-w-[360px] sm:max-w-[490px]">
+              <div className="rounded-b-[24px] rounded-t-[150px] border border-line bg-white p-2.5 shadow-card sm:rounded-t-[180px] sm:p-3">
+                <div className="relative h-[320px] overflow-hidden rounded-b-[18px] rounded-t-[140px] bg-section sm:h-[520px] sm:rounded-t-[170px]">
                   <Image
                     src={content.image}
                     alt="Handcrafted personalized gift keepsake"

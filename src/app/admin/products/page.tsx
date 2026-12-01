@@ -52,21 +52,21 @@ export default async function AdminProductsPage({
       </p>
 
       <form method="get" action="/admin/products" className="mt-6 flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-[12.5px] font-bold text-plum-muted">
+        <label className="flex w-full flex-col gap-1 text-[12.5px] font-bold text-plum-muted sm:w-auto">
           Search
           <input
             name="q"
             defaultValue={q}
             placeholder="Title or slug"
-            className="w-56 rounded-[12px] border border-line bg-white px-3 py-2 text-[14px] text-plum outline-none focus:border-brand"
+            className="w-full rounded-[12px] border border-line bg-white px-3 py-2 text-[14px] text-plum outline-none focus:border-brand sm:w-56"
           />
         </label>
-        <label className="flex flex-col gap-1 text-[12.5px] font-bold text-plum-muted">
+        <label className="flex w-full flex-col gap-1 text-[12.5px] font-bold text-plum-muted sm:w-auto">
           Status
           <select
             name="status"
             defaultValue={status}
-            className="rounded-[12px] border border-line bg-white px-3 py-2 text-[14px] text-plum outline-none focus:border-brand"
+            className="w-full rounded-[12px] border border-line bg-white px-3 py-2 text-[14px] text-plum outline-none focus:border-brand sm:w-auto"
           >
             <option value="">All statuses</option>
             {PRODUCT_STATUSES.map((value) => (
@@ -76,12 +76,12 @@ export default async function AdminProductsPage({
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-[12.5px] font-bold text-plum-muted">
+        <label className="flex w-full flex-col gap-1 text-[12.5px] font-bold text-plum-muted sm:w-auto">
           Category
           <select
             name="categoryId"
             defaultValue={categoryId}
-            className="rounded-[12px] border border-line bg-white px-3 py-2 text-[14px] text-plum outline-none focus:border-brand"
+            className="w-full rounded-[12px] border border-line bg-white px-3 py-2 text-[14px] text-plum outline-none focus:border-brand sm:w-auto"
           >
             <option value="">All categories</option>
             {categories.map((cat) => (

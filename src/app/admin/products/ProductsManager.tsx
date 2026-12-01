@@ -74,6 +74,23 @@ export function ProductsManager({
     void send(`/api/admin/products/${row.id}`, "DELETE");
   }
 
+  function renderEditForm(row: ProductAdminRow) {
+    return (
+      <ProductForm
+        initial={toProductForm(row)}
+        categories={categories}
+        busy={busy}
+        error={error}
+        submitLabel="Save changes"
+        onSubmit={(form) => void send(`/api/admin/products/${row.id}`, "PATCH", form)}
+        onCancel={() => {
+          setEditingId(null);
+          setError(null);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -114,7 +131,94 @@ export function ProductsManager({
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-[20px] border border-line bg-white shadow-soft">
+      {/* Mobile card list */}
+      <div className="flex flex-col gap-3 md:hidden">
+        {initialProducts.length === 0 ? (
+          <div className="rounded-[20px] border border-line bg-white p-6 text-center text-[14px] text-plum-muted shadow-soft">
+            No products found.
+          </div>
+        ) : (
+          initialProducts.map((row) =>
+            editingId === row.id ? (
+              <div key={row.id}>{renderEditForm(row)}</div>
+            ) : (
+              <div
+                key={row.id}
+                className="flex flex-col gap-2.5 rounded-[18px] border border-line bg-white p-4 shadow-soft"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-plum">{row.title}</p>
+                    <p className="truncate font-mono text-[12px] text-plum-muted">{row.slug}</p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide ${
+                      PRODUCT_STATUS_STYLES[row.status] ?? "bg-gray-100 text-gray-600"
+                    }`}
+                  >
+                    {row.status}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <span className="text-[15px] font-bold text-plum">
+                    ₹{row.priceInr.toLocaleString("en-IN")}
+                  </span>
+                  {row.compareAtInr !== null ? (
+                    <span className="text-[12px] text-plum-muted line-through">
+                      ₹{row.compareAtInr.toLocaleString("en-IN")}
+                    </span>
+                  ) : null}
+                </div>
+
+                {row.categories.length > 0 ? (
+                  <div className="flex flex-wrap gap-1">
+                    {row.categories.map((category) => (
+                      <span
+                        key={category.id}
+                        className={`inline-block rounded-full bg-section px-2.5 py-0.5 text-[11px] font-semibold ${
+                          category.parentId ? "text-brand" : "text-plum"
+                        }`}
+                      >
+                        {category.parentId ? `↳ ${category.name}` : category.name}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="inline-block w-fit rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">
+                    ⚠️ No category
+                  </span>
+                )}
+
+                <div className="flex justify-end gap-2 border-t border-line/60 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingId(row.id);
+                      setCreating(false);
+                      setError(null);
+                    }}
+                    className="rounded-full border border-line px-3.5 py-1.5 text-[12.5px] font-semibold text-plum transition-colors hover:border-brand hover:text-brand"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(row)}
+                    disabled={busy}
+                    className="rounded-full border border-line px-3.5 py-1.5 text-[12.5px] font-semibold text-red-600 transition-colors hover:border-red-400 disabled:opacity-50"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ),
+          )
+        )}
+      </div>
+
+      {/* Desktop table */}
+      <div className="hidden overflow-x-auto rounded-[20px] border border-line bg-white shadow-soft md:block">
         <table className="w-full min-w-[760px] border-collapse text-left text-[14px]">
           <thead>
             <tr className="border-b border-line bg-section/60 text-[12px] uppercase tracking-wide text-plum-muted">
@@ -138,18 +242,7 @@ export function ProductsManager({
                 editingId === row.id ? (
                   <tr key={row.id}>
                     <td colSpan={6} className="p-4">
-                      <ProductForm
-                        initial={toProductForm(row)}
-                        categories={categories}
-                        busy={busy}
-                        error={error}
-                        submitLabel="Save changes"
-                        onSubmit={(form) => void send(`/api/admin/products/${row.id}`, "PATCH", form)}
-                        onCancel={() => {
-                          setEditingId(null);
-                          setError(null);
-                        }}
-                      />
+                      {renderEditForm(row)}
                     </td>
                   </tr>
                 ) : (

@@ -77,7 +77,11 @@ export function WishlistView({ suggested }: { suggested: Product[] }) {
         </div>
 
         {items.length ? (
-          <StaggerGroup className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+          <StaggerGroup
+            immediate
+            stagger={0.03}
+            className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4"
+          >
             {items.map((product) => (
               <StaggerItem key={product.id} className="h-full">
                 <ShopProductCard product={product} />
@@ -128,7 +132,11 @@ export function WishlistView({ suggested }: { suggested: Product[] }) {
               </Reveal>
             </div>
 
-            <StaggerGroup className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <StaggerGroup
+              immediate
+              stagger={0.03}
+              className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4"
+            >
               {suggested.map((product) => (
                 <StaggerItem key={product.id} className="h-full">
                   <ShopProductCard product={product} />

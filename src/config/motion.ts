@@ -40,8 +40,8 @@ export const animationConfig = {
   stagger: 0.08,
   /** Only animate the first time an element enters the viewport */
   viewportOnce: true,
-  /** How much of the element must be visible before animating */
-  viewportAmount: 0.2,
+  /** Trigger as soon as any portion enters the viewport (prevents tall mobile grids staying hidden) */
+  viewportAmount: "some" as const,
 } as const;
 
 /** Resolved scaled values (used by the motion primitives) */

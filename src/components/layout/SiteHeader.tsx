@@ -40,27 +40,27 @@ export function SiteHeader({
   return (
     <header className="sticky top-0 z-50 w-full border-b border-line bg-white shadow-soft">
       {announcement?.enabled && announcement?.text ? (
-        <div className="bg-brand py-2 px-4 text-center font-body text-[13px] font-semibold text-white transition-colors">
+        <div className="bg-brand px-3 py-2 text-center font-body text-[11.5px] font-semibold text-white transition-colors sm:px-4 sm:text-[13px]">
           {announcement.link ? (
-            <Link href={announcement.link} className="hover:underline inline-flex items-center justify-center gap-1.5">
+            <Link href={announcement.link} className="inline-flex items-center justify-center gap-1.5 hover:underline">
               <span>{announcement.text}</span>
-              <Icon name="arrow_forward" className="text-[15px]" />
+              <Icon name="arrow_forward" className="shrink-0 text-[15px]" />
             </Link>
           ) : (
             <span>{announcement.text}</span>
           )}
         </div>
       ) : null}
-      <div className="mx-auto flex h-20 max-w-site items-center justify-between px-5 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-site items-center justify-between px-4 sm:h-20 sm:px-6">
         {/* Logo — white lockup inside a brand badge */}
-        <Link href="/" className="group flex items-center" aria-label={`${site.name} home`}>
-          <span className="flex items-center gap-2.5 rounded-full bg-brand py-2 pl-2 pr-4 shadow-soft transition-all duration-300 group-hover:bg-brand-dark group-hover:shadow-card">
+        <Link href="/" className="group flex shrink-0 items-center" aria-label={`${site.name} home`}>
+          <span className="flex items-center gap-2 rounded-full bg-brand py-1.5 pl-1.5 pr-3 shadow-soft transition-all duration-300 group-hover:bg-brand-dark group-hover:shadow-card sm:gap-2.5 sm:py-2 sm:pl-2 sm:pr-4">
             <Image
               src="/images/logo/mark-white.png"
               alt=""
               width={507}
               height={506}
-              className="h-8 w-auto object-contain"
+              className="h-7 w-auto object-contain sm:h-8"
               priority
             />
             <Image

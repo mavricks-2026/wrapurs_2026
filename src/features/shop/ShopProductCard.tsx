@@ -53,11 +53,11 @@ export function ShopProductCard({
   return (
     <article
       className={cn(
-        "group relative flex h-full flex-col rounded-[20px] border border-line bg-white p-3.5 shadow-soft transition-all duration-300 hover:-translate-y-1 hover:shadow-cardHover",
+        "group relative flex h-full flex-col rounded-[18px] border border-line bg-white p-2.5 shadow-soft transition-all duration-300 hover:-translate-y-1 hover:shadow-cardHover sm:rounded-[20px] sm:p-3.5",
         className,
       )}
     >
-      <div className="relative mb-3 aspect-square overflow-hidden rounded-[18px] border border-line bg-surface">
+      <div className="relative mb-2.5 aspect-square overflow-hidden rounded-[14px] border border-line bg-surface sm:mb-3 sm:rounded-[18px]">
         <Link
           href={`/product/${product.slug}`}
           aria-label={product.title}
@@ -73,7 +73,7 @@ export function ShopProductCard({
         </Link>
 
         {product.badge ? (
-          <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-brand px-2.5 py-0.5 font-mono uppercase tracking-[0.12em] text-[11px] font-bold text-white shadow-soft">
+          <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-brand px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-white shadow-soft sm:left-2.5 sm:top-2.5 sm:px-2.5 sm:text-[11px]">
             {product.badge}
           </span>
         ) : null}
@@ -86,26 +86,26 @@ export function ShopProductCard({
           aria-label={
             liked ? `Remove ${product.title} from wishlist` : `Add ${product.title} to wishlist`
           }
-          className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-brand shadow-soft transition-colors hover:bg-white"
+          className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-brand shadow-soft transition-colors hover:bg-white sm:right-2.5 sm:top-2.5 sm:h-8 sm:w-8"
         >
           <motion.span
             className="inline-flex"
             animate={liked ? { scale: [1, 1.4, 1] } : { scale: 1 }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
           >
-            <Icon name="favorite" filled={liked} className="text-[18px]" />
+            <Icon name="favorite" filled={liked} className="text-[16px] sm:text-[18px]" />
           </motion.span>
         </motion.button>
       </div>
 
       <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="inline-flex items-center gap-1 rounded-full bg-section px-2 py-0.5 font-body text-[11px] font-semibold text-brand-dark">
-          <Icon name="auto_fix_high" className="text-[13px]" />
+        <span className="inline-flex items-center gap-1 rounded-full bg-section px-2 py-0.5 font-body text-[10.5px] font-semibold text-brand-dark sm:text-[11px]">
+          <Icon name="auto_fix_high" className="text-[12px] sm:text-[13px]" />
           Customizable
         </span>
         {product.rating ? (
-          <span className="inline-flex items-center gap-1 font-body text-[12px] font-semibold text-plum-muted">
-            <Icon name="star" filled className="text-star text-[14px]" />
+          <span className="inline-flex items-center gap-1 font-body text-[11.5px] font-semibold text-plum-muted sm:text-[12px]">
+            <Icon name="star" filled className="text-star text-[13px] sm:text-[14px]" />
             {product.rating.toFixed(1)}
             {product.reviewCount ? (
               <span className="font-normal text-plum-muted/70">({product.reviewCount})</span>
@@ -114,26 +114,26 @@ export function ShopProductCard({
         ) : null}
       </div>
 
-      <h3 className="mb-0.5 line-clamp-1 font-body text-[16px] font-bold text-plum">
+      <h3 className="mb-0.5 line-clamp-1 font-body text-[14px] font-bold text-plum sm:text-[16px]">
         <Link href={`/product/${product.slug}`} className="transition-colors hover:text-brand">
           {product.title}
         </Link>
       </h3>
-      <p className="mb-2 line-clamp-1 font-body text-[13px] text-plum-muted">
+      <p className="mb-2 line-clamp-1 font-body text-[12px] text-plum-muted sm:text-[13px]">
         {product.description}
       </p>
 
-      <div className="mb-3 mt-auto flex items-baseline gap-2">
-        <span className="font-body text-[22px] font-bold leading-none text-brand-dark">
+      <div className="mb-2.5 mt-auto flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 sm:mb-3 sm:gap-x-2">
+        <span className="font-body text-[17px] font-bold leading-none text-brand-dark sm:text-[22px]">
           {formatPrice(product.price)}
         </span>
         {product.compareAt > product.price ? (
-          <span className="font-body text-[13px] leading-none text-plum-muted line-through">
+          <span className="font-body text-[11.5px] leading-none text-plum-muted line-through sm:text-[13px]">
             {formatPrice(product.compareAt)}
           </span>
         ) : null}
         {discount > 0 ? (
-          <span className="ml-auto font-body text-[12px] font-bold text-brand">
+          <span className="ml-auto font-body text-[10.5px] font-bold text-brand sm:text-[12px]">
             {discount}% OFF
           </span>
         ) : null}
@@ -143,9 +143,9 @@ export function ShopProductCard({
         size="sm"
         onClick={handleAdd}
         aria-label={`Add ${product.title} to cart`}
-        className="w-full"
+        className="w-full px-3 py-2 text-[10.5px] tracking-[0.1em] sm:px-5 sm:py-2.5 sm:text-[11px]"
       >
-        <Icon name={added ? "check" : "shopping_bag"} className="text-[16px]" />
+        <Icon name={added ? "check" : "shopping_bag"} className="text-[15px] sm:text-[16px]" />
         {added ? "Added to Cart" : ctaLabel}
       </Button>
     </article>

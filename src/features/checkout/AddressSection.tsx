@@ -83,7 +83,7 @@ export function AddressSection({
   return (
     <Reveal>
       <article className="rounded-[24px] border-2 border-brand bg-white p-5 shadow-soft md:p-7">
-        <header className="flex items-center justify-between gap-3 border-b border-line pb-5">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-5 sm:gap-3">
           <div className="flex items-center gap-3">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-bold text-white">
               2
@@ -152,8 +152,8 @@ export function AddressSection({
                       }}
                       className="overflow-hidden"
                     >
-                      <div className="mt-4 border-t border-line pt-3 pl-8">
-                        <span className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 font-mono uppercase tracking-[0.12em] text-[13px] font-bold text-white shadow-soft">
+                      <div className="mt-4 border-t border-line pt-3 sm:pl-8">
+                        <span className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-white shadow-soft sm:px-5 sm:py-2.5 sm:text-[13px]">
                           <Icon name="check_circle" className="text-[16px]" />
                           {checkoutContent.address.useAddress}
                         </span>

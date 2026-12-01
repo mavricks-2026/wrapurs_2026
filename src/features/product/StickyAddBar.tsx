@@ -49,7 +49,7 @@ export function StickyAddBar({
           transition={{ duration: 0.35, ease: animationConfig.ease.out }}
           className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 shadow-[0_-8px_30px_rgba(43,26,41,0.10)] backdrop-blur"
         >
-          <div className="mx-auto flex w-full max-w-site items-center gap-3 px-5 py-3 sm:px-6">
+          <div className="mx-auto flex w-full max-w-site items-center gap-2.5 px-4 py-2.5 pr-[72px] sm:gap-3 sm:px-6 sm:py-3 sm:pr-6">
             <div className="relative hidden h-12 w-12 shrink-0 overflow-hidden rounded-[12px] border border-line bg-surface sm:block">
               <Image src={image} alt="" fill sizes="48px" className="object-cover" />
             </div>

@@ -53,21 +53,21 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
       </p>
 
       <form method="get" action="/admin/orders" className="mt-6 flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-[12.5px] font-bold text-plum-muted">
+        <label className="flex w-full flex-col gap-1 text-[12.5px] font-bold text-plum-muted sm:w-auto">
           Search
           <input
             name="q"
             defaultValue={q}
             placeholder="Order number or email"
-            className="w-64 rounded-[12px] border border-line bg-white px-3 py-2 text-[14px] text-plum outline-none focus:border-brand"
+            className="w-full rounded-[12px] border border-line bg-white px-3 py-2 text-[14px] text-plum outline-none focus:border-brand sm:w-64"
           />
         </label>
-        <label className="flex flex-col gap-1 text-[12.5px] font-bold text-plum-muted">
+        <label className="flex w-full flex-col gap-1 text-[12.5px] font-bold text-plum-muted sm:w-auto">
           Status
           <select
             name="status"
             defaultValue={status}
-            className="rounded-[12px] border border-line bg-white px-3 py-2 text-[14px] text-plum outline-none focus:border-brand"
+            className="w-full rounded-[12px] border border-line bg-white px-3 py-2 text-[14px] text-plum outline-none focus:border-brand sm:w-auto"
           >
             <option value="">All statuses</option>
             {ORDER_STATUSES.map((value) => (
@@ -93,7 +93,62 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         ) : null}
       </form>
 
-      <div className="mt-6 overflow-x-auto rounded-[20px] border border-line bg-white shadow-soft">
+      {/* Mobile card list */}
+      <div className="mt-6 flex flex-col gap-3 md:hidden">
+        {items.length === 0 ? (
+          <div className="rounded-[20px] border border-line bg-white p-6 text-center text-[14px] text-plum-muted shadow-soft">
+            No orders found.
+          </div>
+        ) : (
+          items.map((order) => (
+            <div
+              key={order.id}
+              className="flex flex-col gap-2.5 rounded-[18px] border border-line bg-white p-4 shadow-soft"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-mono text-[13px] font-bold text-plum">{order.orderNumber}</p>
+                  <p className="truncate text-[12.5px] text-plum-muted">{order.email}</p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide ${
+                    STATUS_STYLES[order.status] ?? "bg-section text-plum-muted"
+                  }`}
+                >
+                  {order.status}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                <span className="font-bold text-plum">{formatPrice(order.total)}</span>
+                <span className="text-plum-muted">
+                  {order.itemCount} item{order.itemCount === 1 ? "" : "s"} · {order.paymentMethod}{" "}
+                  <span
+                    className={
+                      order.paid
+                        ? "ml-1 rounded-full bg-green-50 px-2 py-0.5 text-[10.5px] font-bold text-green-700"
+                        : "ml-1 rounded-full bg-section px-2 py-0.5 text-[10.5px] font-bold text-plum-muted"
+                    }
+                  >
+                    {order.paid ? "Paid" : "Unpaid"}
+                  </span>
+                </span>
+              </div>
+              <div className="flex items-center justify-between border-t border-line/60 pt-2 text-[12px] text-plum-muted">
+                <span>{formatDate(order.createdAt)}</span>
+                <Link
+                  href={`/admin/orders/${order.id}`}
+                  className="rounded-full border border-line px-3.5 py-1 font-semibold text-plum transition-colors hover:border-brand hover:text-brand"
+                >
+                  View
+                </Link>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Desktop table */}
+      <div className="mt-6 hidden overflow-x-auto rounded-[20px] border border-line bg-white shadow-soft md:block">
         <table className="w-full min-w-[860px] border-collapse text-left text-[14px]">
           <thead>
             <tr className="border-b border-line bg-section/60 text-[12px] uppercase tracking-wide text-plum-muted">

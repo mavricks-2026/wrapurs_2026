@@ -12,6 +12,8 @@ type StaggerGroupProps = {
   stagger?: number;
   delay?: number;
   once?: boolean;
+  /** Animate immediately on mount instead of waiting for IntersectionObserver */
+  immediate?: boolean;
   as?: "div" | "ul" | "section";
 };
 
@@ -25,6 +27,7 @@ export function StaggerGroup({
   stagger,
   delay = 0,
   once = animationConfig.viewportOnce,
+  immediate = false,
 }: StaggerGroupProps) {
   const reduce = useReducedMotion();
   const preset = motionPreset();
@@ -35,8 +38,12 @@ export function StaggerGroup({
     <motion.div
       className={className}
       initial="hidden"
-      whileInView="visible"
-      viewport={{ once, amount: animationConfig.viewportAmount }}
+      {...(immediate
+        ? { animate: "visible" }
+        : {
+            whileInView: "visible",
+            viewport: { once, amount: animationConfig.viewportAmount },
+          })}
       variants={{
         hidden: {},
         visible: {

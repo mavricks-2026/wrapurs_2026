@@ -729,7 +729,7 @@ export function ProductForm({
                                 }}
                                 placeholder={`New sub-category under ${mainCat.name} (e.g. Birthday Edition)`}
                                 maxLength={120}
-                                className="min-w-[220px] flex-1 rounded-[10px] border border-line bg-white px-3 py-1.5 text-[13px] text-plum outline-none focus:border-brand"
+                                className="w-full min-w-0 rounded-[10px] border border-line bg-white px-3 py-1.5 text-[13px] text-plum outline-none focus:border-brand sm:w-auto sm:min-w-[220px] sm:flex-1"
                               />
                               <button
                                 type="button"
@@ -788,14 +788,14 @@ export function ProductForm({
               </div>
             ) : null}
             <input
-              className={`${inputClasses} min-w-[200px] flex-1`}
+              className={`${inputClasses} w-full min-w-0 sm:w-auto sm:flex-1`}
               value={image.url}
               placeholder="/uploads/… or /images/products/…"
               onChange={(e) => updateImage(image.key, { url: e.target.value })}
               maxLength={500}
             />
             <input
-              className={`${inputClasses} w-36`}
+              className={`${inputClasses} w-full sm:w-36`}
               value={image.alt ?? ""}
               placeholder="Alt text"
               onChange={(e) => updateImage(image.key, { alt: e.target.value })}
