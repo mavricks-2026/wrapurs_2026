@@ -4,6 +4,11 @@ import { hero } from "@/config/content";
 import { colors } from "@/config/theme";
 import { site } from "@/config/site";
 
+export type HeroSlide = {
+  imageUrl: string;
+  href: string;
+};
+
 export type SiteSettings = {
   theme: {
     brandColor: string;
@@ -21,6 +26,7 @@ export type SiteSettings = {
     secondaryCtaHref: string;
     imageUrl: string;
     images: string[];
+    slides: HeroSlide[];
   };
   announcement: {
     enabled: boolean;
@@ -51,6 +57,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     secondaryCtaHref: hero.secondaryCta.href,
     imageUrl: hero.image,
     images: [hero.image],
+    slides: [{ imageUrl: hero.image, href: hero.primaryCta.href || "/shop" }],
   },
   announcement: {
     enabled: true,
@@ -64,15 +71,47 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   },
 };
 
+function sanitizeSlideHref(raw: unknown, fallback = "/shop"): string {
+  const val = typeof raw === "string" ? raw.trim() : "";
+  if (val.startsWith("/") || val.startsWith("https://")) return val;
+  return fallback;
+}
+
 function normalizeHero(raw: Partial<SiteSettings["hero"]>): SiteSettings["hero"] {
   const merged = { ...DEFAULT_SETTINGS.hero, ...raw };
+  const defaultHref = sanitizeSlideHref(merged.primaryCtaHref, "/shop");
+
+  const rawSlides = Array.isArray(raw.slides)
+    ? raw.slides
+        .map((s) => ({
+          imageUrl: typeof s?.imageUrl === "string" ? s.imageUrl.trim() : "",
+          href: sanitizeSlideHref(s?.href, defaultHref),
+        }))
+        .filter((s) => Boolean(s.imageUrl))
+    : [];
+
   const rawImages = Array.isArray(raw.images)
     ? raw.images.map((u) => (typeof u === "string" ? u.trim() : "")).filter(Boolean)
     : [];
+
   const fallbackPrimary = (merged.imageUrl || DEFAULT_SETTINGS.hero.imageUrl).trim();
-  const images = rawImages.length > 0 ? rawImages : fallbackPrimary ? [fallbackPrimary] : [hero.image];
+
+  let slides: HeroSlide[];
+  if (rawSlides.length > 0) {
+    slides = rawSlides;
+  } else if (rawImages.length > 0) {
+    slides = rawImages.map((u) => ({ imageUrl: u, href: defaultHref }));
+  } else if (fallbackPrimary) {
+    slides = [{ imageUrl: fallbackPrimary, href: defaultHref }];
+  } else {
+    slides = [{ imageUrl: hero.image, href: defaultHref }];
+  }
+
+  const images = slides.map((s) => s.imageUrl);
+
   return {
     ...merged,
+    slides,
     images,
     imageUrl: images[0] ?? DEFAULT_SETTINGS.hero.imageUrl,
   };
@@ -103,6 +142,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
       hero: normalizeHero({
         ...DEFAULT_SETTINGS.hero,
         ...heroContent,
+        slides: Array.isArray(heroContent.slides) ? heroContent.slides : undefined,
         images: Array.isArray(heroContent.images)
           ? heroContent.images
           : heroContent.imageUrl
@@ -125,7 +165,12 @@ export async function getSiteSettings(): Promise<SiteSettings> {
  */
 export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<SiteSettings> {
   const normalizedHero = input.hero
-    ? normalizeHero({ ...memorySettings.hero, ...input.hero })
+    ? normalizeHero({
+        ...memorySettings.hero,
+        ...input.hero,
+        slides: Array.isArray(input.hero.slides) ? input.hero.slides : undefined,
+        images: Array.isArray(input.hero.images) ? input.hero.images : undefined,
+      })
     : undefined;
 
   // Update memory cache immediately

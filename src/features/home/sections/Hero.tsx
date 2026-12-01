@@ -1,14 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { AnimatedText, Reveal } from "@/components/motion";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { Icon } from "@/components/ui/Icon";
 import { hero as defaultHero } from "@/config/content";
-import type { SiteSettings } from "@/services/settings.service";
+import type { HeroSlide, SiteSettings } from "@/services/settings.service";
 
 const slideVariants = {
   enter: (direction: number) => ({
@@ -25,16 +26,42 @@ const slideVariants = {
   }),
 };
 
+function slideCtaLabel(href: string): string {
+  if (href.startsWith("/product/")) return "View Product";
+  if (href.startsWith("/collections/")) return "Explore Category";
+  return "Shop Collection";
+}
+
 export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } = {}) {
-  const rawImages = (settings?.images ?? []).map((u) => u.trim()).filter(Boolean);
-  const heroImages =
-    rawImages.length > 0 ? rawImages : [settings?.imageUrl || defaultHero.image];
+  const router = useRouter();
+  const fallbackHref = settings?.primaryCtaHref || defaultHero.primaryCta.href || "/shop";
+
+  const heroSlides: HeroSlide[] = (() => {
+    const fromSlides = (settings?.slides ?? [])
+      .map((s) => ({
+        imageUrl: typeof s?.imageUrl === "string" ? s.imageUrl.trim() : "",
+        href: typeof s?.href === "string" && s.href.trim() ? s.href.trim() : fallbackHref,
+      }))
+      .filter((s) => Boolean(s.imageUrl));
+
+    if (fromSlides.length > 0) return fromSlides;
+
+    const fromImages = (settings?.images ?? [])
+      .map((u) => (typeof u === "string" ? u.trim() : ""))
+      .filter(Boolean)
+      .map((imageUrl) => ({ imageUrl, href: fallbackHref }));
+
+    if (fromImages.length > 0) return fromImages;
+
+    return [{ imageUrl: settings?.imageUrl || defaultHero.image, href: fallbackHref }];
+  })();
 
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [paused, setPaused] = useState(false);
+  const draggedRef = useRef(false);
 
-  const count = heroImages.length;
+  const count = heroSlides.length;
   const hasMultiple = count > 1;
   const safeIndex = ((index % count) + count) % count;
 
@@ -74,7 +101,21 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
     },
   };
 
-  const currentSrc = heroImages[safeIndex] ?? defaultHero.image;
+  const currentSlide = heroSlides[safeIndex] ?? {
+    imageUrl: defaultHero.image,
+    href: fallbackHref,
+  };
+  const currentSrc = currentSlide.imageUrl;
+  const currentHref = currentSlide.href || fallbackHref;
+
+  function openSlideTarget() {
+    if (draggedRef.current) return;
+    if (/^https?:\/\//i.test(currentHref)) {
+      window.open(currentHref, "_blank", "noopener,noreferrer");
+    } else {
+      router.push(currentHref);
+    }
+  }
 
   return (
     <section className="relative overflow-hidden bg-surface pb-10 pt-8 sm:pb-12 sm:pt-14">
@@ -122,7 +163,7 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
             </Reveal>
           </div>
 
-          {/* Image (arch swipeable carousel) */}
+          {/* Image (arch clickable + swipeable carousel) */}
           <div className="flex justify-center lg:col-span-6 lg:justify-end">
             <Reveal
               from="right"
@@ -137,8 +178,18 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
                 className="group rounded-b-[24px] rounded-t-[150px] border border-line bg-white p-2.5 shadow-card sm:rounded-t-[180px] sm:p-3"
               >
                 <div
-                  className={`relative h-[320px] overflow-hidden rounded-b-[18px] rounded-t-[140px] bg-section sm:h-[520px] sm:rounded-t-[170px] ${
-                    hasMultiple ? "cursor-grab touch-pan-y active:cursor-grabbing" : ""
+                  role="link"
+                  tabIndex={0}
+                  aria-label={`${slideCtaLabel(currentHref)}: slide ${safeIndex + 1}`}
+                  onClick={openSlideTarget}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      openSlideTarget();
+                    }
+                  }}
+                  className={`relative h-[320px] cursor-pointer overflow-hidden rounded-b-[18px] rounded-t-[140px] bg-section sm:h-[520px] sm:rounded-t-[170px] ${
+                    hasMultiple ? "touch-pan-y" : ""
                   }`}
                 >
                   <AnimatePresence initial={false} custom={direction} mode="popLayout">
@@ -153,13 +204,20 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
                       drag={hasMultiple ? "x" : false}
                       dragConstraints={{ left: 0, right: 0 }}
                       dragElastic={0.22}
+                      onDragStart={() => {
+                        draggedRef.current = true;
+                      }}
                       onDragEnd={(_, info) => {
-                        if (!hasMultiple) return;
-                        if (info.offset.x < -40 || info.velocity.x < -300) {
-                          next();
-                        } else if (info.offset.x > 40 || info.velocity.x > 300) {
-                          prev();
+                        if (hasMultiple) {
+                          if (info.offset.x < -40 || info.velocity.x < -300) {
+                            next();
+                          } else if (info.offset.x > 40 || info.velocity.x > 300) {
+                            prev();
+                          }
                         }
+                        window.setTimeout(() => {
+                          draggedRef.current = false;
+                        }, 120);
                       }}
                       className="absolute inset-0"
                     >
@@ -171,16 +229,29 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
                         unoptimized={/^https?:\/\//i.test(currentSrc)}
                         sizes="(max-width: 1024px) 100vw, 490px"
                         draggable={false}
-                        className="pointer-events-none select-none object-cover object-center"
+                        className="pointer-events-none select-none object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
                       />
                     </motion.div>
                   </AnimatePresence>
+
+                  {/* Subtle click-to-product pill */}
+                  <span
+                    className={`pointer-events-none absolute left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-white/90 px-3.5 py-1.5 font-body text-[11.5px] font-bold text-brand-dark shadow-soft backdrop-blur-sm transition-all duration-300 sm:opacity-0 sm:group-hover:opacity-100 ${
+                      hasMultiple ? "bottom-12" : "bottom-4"
+                    }`}
+                  >
+                    <span>{slideCtaLabel(currentHref)}</span>
+                    <Icon name="arrow_forward" className="text-[14px]" />
+                  </span>
 
                   {hasMultiple ? (
                     <>
                       <button
                         type="button"
-                        onClick={prev}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          prev();
+                        }}
                         aria-label="Previous hero photo"
                         className="absolute left-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-plum shadow-soft backdrop-blur-sm transition-all hover:bg-brand hover:text-white sm:h-10 sm:w-10"
                       >
@@ -188,15 +259,21 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
                       </button>
                       <button
                         type="button"
-                        onClick={next}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          next();
+                        }}
                         aria-label="Next hero photo"
                         className="absolute right-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-plum shadow-soft backdrop-blur-sm transition-all hover:bg-brand hover:text-white sm:h-10 sm:w-10"
                       >
                         <Icon name="chevron_right" className="text-[22px]" />
                       </button>
 
-                      <div className="absolute bottom-3.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/85 px-3 py-1.5 shadow-soft backdrop-blur-sm">
-                        {heroImages.map((_, i) => {
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute bottom-3.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/85 px-3 py-1.5 shadow-soft backdrop-blur-sm"
+                      >
+                        {heroSlides.map((_, i) => {
                           const active = i === safeIndex;
                           return (
                             <button
@@ -204,7 +281,10 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
                               type="button"
                               aria-label={`Show hero photo ${i + 1}`}
                               aria-current={active ? "true" : undefined}
-                              onClick={() => goTo(i, i >= safeIndex ? 1 : -1)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                goTo(i, i >= safeIndex ? 1 : -1);
+                              }}
                               className={`h-2 rounded-full transition-all duration-300 ${
                                 active
                                   ? "w-5 bg-brand"

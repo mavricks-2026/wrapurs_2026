@@ -1,11 +1,32 @@
 import type { Metadata } from "next";
 import { getSiteSettings } from "@/services/settings.service";
-import { SettingsManager } from "./SettingsManager";
+import { getAllCategoryRows } from "@/services/category.service";
+import { getMergedProducts } from "@/services/product.service";
+import { SettingsManager, type HeroLinkOption } from "./SettingsManager";
 
 export const metadata: Metadata = { title: "Admin · Main Screen & Theme" };
 
 export default async function AdminSettingsPage() {
-  const settings = await getSiteSettings();
+  const [settings, categories, products] = await Promise.all([
+    getSiteSettings(),
+    getAllCategoryRows(),
+    getMergedProducts(),
+  ]);
+
+  const linkOptions: HeroLinkOption[] = [
+    { label: "All Products (Shop)", href: "/shop", group: "Pages" },
+    { label: "Special Offers", href: "/offers", group: "Pages" },
+    ...categories.map((cat) => ({
+      label: cat.parentName ? `${cat.parentName} › ${cat.name}` : cat.name,
+      href: `/collections/${cat.slug}`,
+      group: "Categories" as const,
+    })),
+    ...products.map((product) => ({
+      label: product.title,
+      href: `/product/${product.slug}`,
+      group: "Products" as const,
+    })),
+  ];
 
   return (
     <div>
@@ -15,7 +36,7 @@ export default async function AdminSettingsPage() {
       </p>
 
       <div className="mt-8">
-        <SettingsManager initialSettings={settings} />
+        <SettingsManager initialSettings={settings} linkOptions={linkOptions} />
       </div>
     </div>
   );

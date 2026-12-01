@@ -4,8 +4,14 @@ import { useState, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { SiteSettings } from "@/services/settings.service";
+import type { HeroSlide, SiteSettings } from "@/services/settings.service";
 import { DEFAULT_SETTINGS } from "@/services/settings.service";
+
+export type HeroLinkOption = {
+  label: string;
+  href: string;
+  group: "Pages" | "Categories" | "Products";
+};
 
 const COLOR_PRESETS = [
   { name: "WrapUrs Plum (Default)", brand: "#B96CB4", dark: "#854880", surface: "#FCF6FC" },
@@ -17,26 +23,63 @@ const COLOR_PRESETS = [
 ];
 
 const HERO_IMAGE_PRESETS = [
-  { label: "Default Hero Keepsake", url: "/images/home/hero.jpg" },
-  { label: "Glowing Heart Lamp", url: "/images/products/heart-photo-lamp.jpg" },
-  { label: "Couple Eye Frame", url: "/images/products/couple-eye-frame.jpg" },
-  { label: "Luxury Gift Hamper", url: "/images/products/luxury-chocolate-rose-hamper.jpg" },
+  { label: "Default Hero Keepsake", url: "/images/home/hero.jpg", href: "/shop" },
+  {
+    label: "Glowing Heart Lamp",
+    url: "/images/products/heart-photo-lamp.jpg",
+    href: "/product/heart-photo-lamp",
+  },
+  {
+    label: "Couple Eye Frame",
+    url: "/images/products/couple-eye-frame.jpg",
+    href: "/product/couple-eye-frame",
+  },
+  {
+    label: "Luxury Gift Hamper",
+    url: "/images/products/luxury-chocolate-rose-hamper.jpg",
+    href: "/product/luxury-chocolate-rose-hamper",
+  },
 ];
 
-export function SettingsManager({ initialSettings }: { initialSettings: SiteSettings }) {
+function resolveInitialSlides(hero: SiteSettings["hero"]): HeroSlide[] {
+  const defaultHref = hero.primaryCtaHref || "/shop";
+  if (Array.isArray(hero.slides) && hero.slides.length > 0) {
+    return hero.slides.map((s) => ({
+      imageUrl: s.imageUrl,
+      href: s.href || defaultHref,
+    }));
+  }
+  const rawImgs = Array.isArray(hero.images) ? hero.images.filter(Boolean) : [];
+  if (rawImgs.length > 0) {
+    return rawImgs.map((imageUrl) => ({ imageUrl, href: defaultHref }));
+  }
+  return [
+    {
+      imageUrl: hero.imageUrl || DEFAULT_SETTINGS.hero.imageUrl,
+      href: defaultHref,
+    },
+  ];
+}
+
+export function SettingsManager({
+  initialSettings,
+  linkOptions = [
+    { label: "All Products (Shop)", href: "/shop", group: "Pages" },
+    { label: "Special Offers", href: "/offers", group: "Pages" },
+  ],
+}: {
+  initialSettings: SiteSettings;
+  linkOptions?: HeroLinkOption[];
+}) {
   const router = useRouter();
   const [settings, setSettings] = useState<SiteSettings>(() => {
-    const rawImgs = Array.isArray(initialSettings.hero.images)
-      ? initialSettings.hero.images.filter(Boolean)
-      : [];
-    const imgs =
-      rawImgs.length > 0
-        ? rawImgs
-        : [initialSettings.hero.imageUrl || DEFAULT_SETTINGS.hero.imageUrl];
+    const slides = resolveInitialSlides(initialSettings.hero);
+    const imgs = slides.map((s) => s.imageUrl);
     return {
       ...initialSettings,
       hero: {
         ...initialSettings.hero,
+        slides,
         images: imgs,
         imageUrl: imgs[0] ?? DEFAULT_SETTINGS.hero.imageUrl,
       },
@@ -49,18 +92,20 @@ export function SettingsManager({ initialSettings }: { initialSettings: SiteSett
   const heroFileInputRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
 
-  const heroImages = settings.hero.images ?? (settings.hero.imageUrl ? [settings.hero.imageUrl] : []);
+  const heroSlides = resolveInitialSlides(settings.hero);
 
-  function updateHeroImages(updater: (prevImages: string[]) => string[]) {
+  function updateHeroSlides(updater: (prevSlides: HeroSlide[]) => HeroSlide[]) {
     setSettings((prev) => {
-      const current = prev.hero.images ?? (prev.hero.imageUrl ? [prev.hero.imageUrl] : []);
+      const current = resolveInitialSlides(prev.hero);
       const next = updater(current);
-      const firstNonEmpty = next.find((u) => u.trim()) ?? "";
+      const nextImages = next.map((s) => s.imageUrl);
+      const firstNonEmpty = nextImages.find((u) => u.trim()) ?? "";
       return {
         ...prev,
         hero: {
           ...prev.hero,
-          images: next,
+          slides: next,
+          images: nextImages,
           imageUrl: firstNonEmpty,
         },
       };
@@ -88,12 +133,16 @@ export function SettingsManager({ initialSettings }: { initialSettings: SiteSett
         uploadedUrls.push(data.url);
       }
 
-      updateHeroImages((prev) => {
-        const cleaned = prev.filter((u) => u.trim() !== "");
-        return [...cleaned, ...uploadedUrls];
+      const defaultHref = settings.hero.primaryCtaHref || "/shop";
+      updateHeroSlides((prev) => {
+        const cleaned = prev.filter((s) => s.imageUrl.trim() !== "");
+        return [
+          ...cleaned,
+          ...uploadedUrls.map((imageUrl) => ({ imageUrl, href: defaultHref })),
+        ];
       });
       setMessage({
-        text: `${uploadedUrls.length} hero photo${uploadedUrls.length === 1 ? "" : "s"} uploaded! Click "Save All Changes" to publish.`,
+        text: `${uploadedUrls.length} hero photo${uploadedUrls.length === 1 ? "" : "s"} uploaded! Select which product each photo opens, then click "Save All Changes".`,
         type: "success",
       });
     } catch (err) {
@@ -381,11 +430,11 @@ export function SettingsManager({ initialSettings }: { initialSettings: SiteSett
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <label className="block text-[13.5px] font-bold text-plum">
-                        Hero Carousel Photos ({heroImages.filter((u) => u.trim()).length})
+                        Hero Carousel Photos ({heroSlides.filter((s) => s.imageUrl.trim()).length})
                       </label>
                       <p className="text-[12px] text-plum-muted">
-                        Add multiple photos — shoppers can swipe or click arrows through them on
-                        the homepage.
+                        Add multiple photos and choose which product or collection each photo opens
+                        when clicked.
                       </p>
                     </div>
                   </div>
@@ -409,101 +458,190 @@ export function SettingsManager({ initialSettings }: { initialSettings: SiteSett
                     </button>
                     <button
                       type="button"
-                      onClick={() => updateHeroImages((prev) => [...prev, ""])}
+                      onClick={() =>
+                        updateHeroSlides((prev) => [
+                          ...prev,
+                          { imageUrl: "", href: settings.hero.primaryCtaHref || "/shop" },
+                        ])
+                      }
                       className="rounded-full border border-line bg-white px-3.5 py-2 text-[12.5px] font-semibold text-plum transition-colors hover:border-brand hover:text-brand"
                     >
                       + Add Photo URL
                     </button>
                   </div>
 
-                  <div className="mt-3 flex flex-col gap-2.5">
-                    {heroImages.length === 0 ? (
+                  <div className="mt-3 flex flex-col gap-3">
+                    {heroSlides.length === 0 ? (
                       <div className="rounded-[12px] border border-dashed border-line bg-white p-4 text-center text-[13px] text-plum-muted">
                         No hero photos added yet. Upload photos or pick a preset below.
                       </div>
                     ) : (
-                      heroImages.map((imgUrl, idx) => (
-                        <div
-                          key={idx}
-                          className="flex flex-wrap items-center gap-2.5 rounded-[12px] border border-line bg-white p-2.5"
-                        >
-                          <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-[8px] border border-line bg-section">
-                            {imgUrl.trim() ? (
-                              /* eslint-disable-next-line @next/next/no-img-element */
-                              <img
-                                src={imgUrl}
-                                alt={`Hero slide ${idx + 1}`}
-                                className="h-full w-full object-cover"
-                                onError={(e) => {
-                                  (e.currentTarget as HTMLImageElement).style.display = "none";
-                                }}
-                              />
-                            ) : null}
-                          </div>
+                      heroSlides.map((slide, idx) => {
+                        const pageLinks = linkOptions.filter((o) => o.group === "Pages");
+                        const categoryLinks = linkOptions.filter((o) => o.group === "Categories");
+                        const productLinks = linkOptions.filter((o) => o.group === "Products");
+                        const isKnownHref = linkOptions.some((o) => o.href === slide.href);
 
-                          <div className="min-w-0 flex-1">
-                            <div className="mb-1 flex items-center gap-2">
-                              <span className="rounded-full bg-section px-2 py-0.5 text-[10.5px] font-bold text-brand">
-                                {idx === 0 ? "Slide 1 (Main)" : `Slide ${idx + 1}`}
-                              </span>
+                        return (
+                          <div
+                            key={idx}
+                            className="flex flex-col gap-2.5 rounded-[14px] border border-line bg-white p-3"
+                          >
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-[8px] border border-line bg-section">
+                                {slide.imageUrl.trim() ? (
+                                  /* eslint-disable-next-line @next/next/no-img-element */
+                                  <img
+                                    src={slide.imageUrl}
+                                    alt={`Hero slide ${idx + 1}`}
+                                    className="h-full w-full object-cover"
+                                    onError={(e) => {
+                                      (e.currentTarget as HTMLImageElement).style.display = "none";
+                                    }}
+                                  />
+                                ) : null}
+                              </div>
+
+                              <div className="min-w-0 flex-1">
+                                <div className="mb-1 flex items-center gap-2">
+                                  <span className="rounded-full bg-section px-2 py-0.5 text-[10.5px] font-bold text-brand">
+                                    {idx === 0 ? "Slide 1 (Main)" : `Slide ${idx + 1}`}
+                                  </span>
+                                </div>
+                                <input
+                                  type="text"
+                                  value={slide.imageUrl}
+                                  placeholder="/uploads/… or /images/home/hero.jpg"
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    updateHeroSlides((prev) =>
+                                      prev.map((item, i) =>
+                                        i === idx ? { ...item, imageUrl: val } : item,
+                                      ),
+                                    );
+                                  }}
+                                  className="w-full rounded-[10px] border border-line bg-white px-3 py-1.5 text-[13px] text-plum outline-none focus:border-brand"
+                                />
+                              </div>
+
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={idx === 0}
+                                  aria-label={`Move slide ${idx + 1} up`}
+                                  onClick={() =>
+                                    updateHeroSlides((prev) => {
+                                      const next = [...prev];
+                                      [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                      return next;
+                                    })
+                                  }
+                                  className="rounded-full border border-line bg-white px-2.5 py-1 text-[12px] font-bold text-plum hover:border-brand hover:text-brand disabled:opacity-30"
+                                >
+                                  ↑
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={idx === heroSlides.length - 1}
+                                  aria-label={`Move slide ${idx + 1} down`}
+                                  onClick={() =>
+                                    updateHeroSlides((prev) => {
+                                      const next = [...prev];
+                                      [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+                                      return next;
+                                    })
+                                  }
+                                  className="rounded-full border border-line bg-white px-2.5 py-1 text-[12px] font-bold text-plum hover:border-brand hover:text-brand disabled:opacity-30"
+                                >
+                                  ↓
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateHeroSlides((prev) => prev.filter((_, i) => i !== idx))
+                                  }
+                                  className="rounded-full border border-line bg-white px-3 py-1 text-[12px] font-semibold text-red-600 hover:border-red-400"
+                                >
+                                  Remove
+                                </button>
+                              </div>
                             </div>
-                            <input
-                              type="text"
-                              value={imgUrl}
-                              placeholder="/uploads/… or /images/home/hero.jpg"
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                updateHeroImages((prev) =>
-                                  prev.map((item, i) => (i === idx ? val : item)),
-                                );
-                              }}
-                              className="w-full rounded-[10px] border border-line bg-white px-3 py-1.5 text-[13px] text-plum outline-none focus:border-brand"
-                            />
-                          </div>
 
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              disabled={idx === 0}
-                              aria-label={`Move slide ${idx + 1} up`}
-                              onClick={() =>
-                                updateHeroImages((prev) => {
-                                  const next = [...prev];
-                                  [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
-                                  return next;
-                                })
-                              }
-                              className="rounded-full border border-line bg-white px-2.5 py-1 text-[12px] font-bold text-plum hover:border-brand hover:text-brand disabled:opacity-30"
-                            >
-                              ↑
-                            </button>
-                            <button
-                              type="button"
-                              disabled={idx === heroImages.length - 1}
-                              aria-label={`Move slide ${idx + 1} down`}
-                              onClick={() =>
-                                updateHeroImages((prev) => {
-                                  const next = [...prev];
-                                  [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
-                                  return next;
-                                })
-                              }
-                              className="rounded-full border border-line bg-white px-2.5 py-1 text-[12px] font-bold text-plum hover:border-brand hover:text-brand disabled:opacity-30"
-                            >
-                              ↓
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                updateHeroImages((prev) => prev.filter((_, i) => i !== idx))
-                              }
-                              className="rounded-full border border-line bg-white px-3 py-1 text-[12px] font-semibold text-red-600 hover:border-red-400"
-                            >
-                              Remove
-                            </button>
+                            <div className="flex flex-col gap-1.5 border-t border-line/60 pt-2 sm:flex-row sm:items-center">
+                              <label className="shrink-0 text-[12px] font-bold text-plum-muted">
+                                Click goes to:
+                              </label>
+                              <select
+                                value={isKnownHref ? slide.href : "__custom__"}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  updateHeroSlides((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx
+                                        ? {
+                                            ...item,
+                                            href:
+                                              val === "__custom__"
+                                                ? isKnownHref
+                                                  ? ""
+                                                  : item.href
+                                                : val,
+                                          }
+                                        : item,
+                                    ),
+                                  );
+                                }}
+                                className="flex-1 rounded-[10px] border border-line bg-surface px-3 py-1.5 text-[12.5px] font-semibold text-plum outline-none focus:border-brand"
+                              >
+                                {pageLinks.length > 0 ? (
+                                  <optgroup label="Store Pages">
+                                    {pageLinks.map((opt) => (
+                                      <option key={opt.href} value={opt.href}>
+                                        {opt.label} ({opt.href})
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                ) : null}
+                                {productLinks.length > 0 ? (
+                                  <optgroup label="Products (Direct Product Page)">
+                                    {productLinks.map((opt) => (
+                                      <option key={opt.href} value={opt.href}>
+                                        {opt.label}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                ) : null}
+                                {categoryLinks.length > 0 ? (
+                                  <optgroup label="Categories">
+                                    {categoryLinks.map((opt) => (
+                                      <option key={opt.href} value={opt.href}>
+                                        {opt.label}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                ) : null}
+                                <option value="__custom__">Custom URL…</option>
+                              </select>
+                              {!isKnownHref ? (
+                                <input
+                                  type="text"
+                                  value={slide.href}
+                                  placeholder="/product/your-slug or /shop"
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    updateHeroSlides((prev) =>
+                                      prev.map((item, i) =>
+                                        i === idx ? { ...item, href: val } : item,
+                                      ),
+                                    );
+                                  }}
+                                  className="sm:w-52 rounded-[10px] border border-line bg-white px-3 py-1.5 text-[12.5px] text-plum outline-none focus:border-brand"
+                                />
+                              ) : null}
+                            </div>
                           </div>
-                        </div>
-                      ))
+                        );
+                      })
                     )}
                   </div>
 
@@ -514,11 +652,11 @@ export function SettingsManager({ initialSettings }: { initialSettings: SiteSett
                         key={preset.url}
                         type="button"
                         onClick={() =>
-                          updateHeroImages((prev) => {
-                            const cleaned = prev.filter((u) => u.trim() !== "");
-                            return cleaned.includes(preset.url)
+                          updateHeroSlides((prev) => {
+                            const cleaned = prev.filter((s) => s.imageUrl.trim() !== "");
+                            return cleaned.some((s) => s.imageUrl === preset.url)
                               ? cleaned
-                              : [...cleaned, preset.url];
+                              : [...cleaned, { imageUrl: preset.url, href: preset.href }];
                           })
                         }
                         className="rounded-full border border-line bg-white px-2.5 py-1 text-plum transition-colors hover:border-brand hover:text-brand"
@@ -562,58 +700,66 @@ export function SettingsManager({ initialSettings }: { initialSettings: SiteSett
                   </div>
 
                   {(() => {
-                    const validImgs = heroImages.filter((u) => u.trim());
+                    const validSlides = heroSlides.filter((s) => s.imageUrl.trim());
                     const previewList =
-                      validImgs.length > 0 ? validImgs : ["/images/home/hero.jpg"];
+                      validSlides.length > 0
+                        ? validSlides
+                        : [{ imageUrl: "/images/home/hero.jpg", href: "/shop" }];
                     const safeIdx = previewSlide % previewList.length;
-                    const activePreviewSrc = previewList[safeIdx] ?? "/images/home/hero.jpg";
+                    const activePreview = previewList[safeIdx] ?? previewList[0];
+                    const activePreviewSrc = activePreview.imageUrl;
 
                     return (
-                      <div className="relative mt-2 h-44 w-full overflow-hidden rounded-t-[90px] rounded-b-[14px] border border-line bg-white shadow-soft">
-                        <Image
-                          src={activePreviewSrc}
-                          alt="Hero preview"
-                          fill
-                          unoptimized={/^https?:\/\//i.test(activePreviewSrc)}
-                          className="object-cover"
-                        />
-                        {previewList.length > 1 ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPreviewSlide(
-                                  (safeIdx - 1 + previewList.length) % previewList.length,
-                                )
-                              }
-                              aria-label="Previous preview photo"
-                              className="absolute left-2 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-[14px] font-bold text-plum shadow-sm hover:bg-brand hover:text-white"
-                            >
-                              ‹
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setPreviewSlide((safeIdx + 1) % previewList.length)}
-                              aria-label="Next preview photo"
-                              className="absolute right-2 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-[14px] font-bold text-plum shadow-sm hover:bg-brand hover:text-white"
-                            >
-                              ›
-                            </button>
-                            <div className="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 gap-1 rounded-full bg-white/85 px-2 py-1">
-                              {previewList.map((_, i) => (
-                                <button
-                                  key={i}
-                                  type="button"
-                                  aria-label={`Preview slide ${i + 1}`}
-                                  onClick={() => setPreviewSlide(i)}
-                                  className={`h-1.5 rounded-full transition-all ${
-                                    i === safeIdx ? "w-4 bg-brand" : "w-1.5 bg-plum-muted/40"
-                                  }`}
-                                />
-                              ))}
-                            </div>
-                          </>
-                        ) : null}
+                      <div>
+                        <div className="relative mt-2 h-44 w-full overflow-hidden rounded-t-[90px] rounded-b-[14px] border border-line bg-white shadow-soft">
+                          <Image
+                            src={activePreviewSrc}
+                            alt="Hero preview"
+                            fill
+                            unoptimized={/^https?:\/\//i.test(activePreviewSrc)}
+                            className="object-cover"
+                          />
+                          {previewList.length > 1 ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPreviewSlide(
+                                    (safeIdx - 1 + previewList.length) % previewList.length,
+                                  )
+                                }
+                                aria-label="Previous preview photo"
+                                className="absolute left-2 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-[14px] font-bold text-plum shadow-sm hover:bg-brand hover:text-white"
+                              >
+                                ‹
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPreviewSlide((safeIdx + 1) % previewList.length)}
+                                aria-label="Next preview photo"
+                                className="absolute right-2 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-[14px] font-bold text-plum shadow-sm hover:bg-brand hover:text-white"
+                              >
+                                ›
+                              </button>
+                              <div className="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 gap-1 rounded-full bg-white/85 px-2 py-1">
+                                {previewList.map((_, i) => (
+                                  <button
+                                    key={i}
+                                    type="button"
+                                    aria-label={`Preview slide ${i + 1}`}
+                                    onClick={() => setPreviewSlide(i)}
+                                    className={`h-1.5 rounded-full transition-all ${
+                                      i === safeIdx ? "w-4 bg-brand" : "w-1.5 bg-plum-muted/40"
+                                    }`}
+                                  />
+                                ))}
+                              </div>
+                            </>
+                          ) : null}
+                        </div>
+                        <p className="mt-1.5 truncate text-center text-[11px] font-semibold text-plum-muted">
+                          Click opens: <span className="text-brand">{activePreview.href || "/shop"}</span>
+                        </p>
                       </div>
                     );
                   })()}
