@@ -27,7 +27,7 @@ const FALLBACK_NAV_CATEGORIES: NavCategoryItem[] = defaultCategories
     children: [],
   }));
 
-const MAX_BAR_CATEGORIES = 6;
+const MAX_BAR_CATEGORIES = 7;
 
 export function SiteHeader({
   announcement,
@@ -224,7 +224,7 @@ export function SiteHeader({
         >
           <nav
             aria-label="Shop categories"
-            className="mx-auto flex max-w-site items-center justify-center gap-5 px-6"
+            className="mx-auto flex max-w-site items-center justify-center gap-6 px-6"
           >
             {primaryCategories.map((cat) => {
               const hasSubs = cat.children.length > 0;
@@ -237,8 +237,10 @@ export function SiteHeader({
                     key={cat.id}
                     href={`/collections/${cat.slug}`}
                     className={cn(
-                      "whitespace-nowrap py-2.5 font-body text-[13.5px] font-medium transition-colors",
-                      active ? "font-bold text-brand" : "text-plum hover:text-brand",
+                      "whitespace-nowrap border-b-2 py-2.5 font-body text-[13.5px] transition-colors",
+                      active
+                        ? "border-brand-dark font-semibold text-brand-dark"
+                        : "border-transparent font-medium text-plum hover:border-brand hover:text-brand",
                     )}
                   >
                     {cat.name}
@@ -253,13 +255,20 @@ export function SiteHeader({
                   onMouseEnter={() => setOpenDropdown(cat.id)}
                   onMouseLeave={() => setOpenDropdown((cur) => (cur === cat.id ? null : cur))}
                 >
-                  <div className="flex items-center">
+                  <div
+                    className={cn(
+                      "flex items-center border-b-2 transition-colors",
+                      active || isOpen
+                        ? "border-brand-dark text-brand-dark"
+                        : "border-transparent text-plum hover:border-brand hover:text-brand",
+                    )}
+                  >
                     <Link
                       href={`/collections/${cat.slug}`}
                       onClick={() => setOpenDropdown(null)}
                       className={cn(
-                        "whitespace-nowrap py-2.5 font-body text-[13.5px] font-medium transition-colors",
-                        active || isOpen ? "font-bold text-brand" : "text-plum hover:text-brand",
+                        "whitespace-nowrap py-2.5 font-body text-[13.5px] transition-colors",
+                        active || isOpen ? "font-semibold" : "font-medium",
                       )}
                     >
                       {cat.name}
@@ -269,10 +278,7 @@ export function SiteHeader({
                       aria-label={`Toggle ${cat.name} sub-categories`}
                       aria-expanded={isOpen}
                       onClick={() => setOpenDropdown((cur) => (cur === cat.id ? null : cat.id))}
-                      className={cn(
-                        "ml-0.5 flex items-center py-2.5 transition-colors",
-                        active || isOpen ? "text-brand" : "text-plum-muted hover:text-brand",
-                      )}
+                      className="ml-0.5 flex items-center py-2.5 text-current"
                     >
                       <Icon
                         name="expand_more"
@@ -285,32 +291,32 @@ export function SiteHeader({
                   </div>
 
                   {isOpen ? (
-                    <div className="absolute left-0 top-full z-50 min-w-[220px] rounded-[16px] border border-line bg-white p-2 shadow-cardHover">
-                      <Link
-                        href={`/collections/${cat.slug}`}
-                        onClick={() => setOpenDropdown(null)}
-                        className="mb-1 flex items-center justify-between rounded-[10px] border-b border-line/60 px-3 py-2 font-body text-[13px] font-bold text-brand transition-colors hover:bg-section"
-                      >
-                        <span>All {cat.name}</span>
-                        <Icon name="arrow_forward" className="text-[15px]" />
-                      </Link>
-                      <div className="flex flex-col gap-0.5">
+                    <div className="absolute left-0 top-full z-50 w-[250px] border-x border-b-2 border-t border-line border-b-brand-dark bg-white py-2.5 shadow-cardHover">
+                      <div className="flex flex-col">
                         {cat.children.map((sub) => (
                           <Link
                             key={sub.id}
                             href={`/collections/${sub.slug}`}
                             onClick={() => setOpenDropdown(null)}
                             className={cn(
-                              "rounded-[10px] px-3 py-2 font-body text-[13px] transition-colors",
+                              "block px-5 py-2 font-body text-[13.5px] leading-snug transition-colors",
                               pathname === `/collections/${sub.slug}`
-                                ? "bg-section font-bold text-brand"
-                                : "font-medium text-plum hover:bg-section hover:text-brand",
+                                ? "bg-surface font-semibold text-brand-dark"
+                                : "font-normal text-plum-muted hover:bg-surface hover:text-plum",
                             )}
                           >
                             {sub.name}
                           </Link>
                         ))}
                       </div>
+                      <Link
+                        href={`/collections/${cat.slug}`}
+                        onClick={() => setOpenDropdown(null)}
+                        className="mt-1.5 flex items-center justify-between border-t border-line/70 px-5 pt-2.5 pb-1 font-body text-[12.5px] font-semibold text-brand transition-colors hover:text-brand-dark"
+                      >
+                        <span>All {cat.name}</span>
+                        <Icon name="arrow_forward" className="text-[14px]" />
+                      </Link>
                     </div>
                   ) : null}
                 </div>
@@ -330,8 +336,10 @@ export function SiteHeader({
                     setOpenDropdown((cur) => (cur === "__more__" ? null : "__more__"))
                   }
                   className={cn(
-                    "flex items-center gap-0.5 whitespace-nowrap py-2.5 font-body text-[13.5px] font-medium transition-colors",
-                    openDropdown === "__more__" ? "font-bold text-brand" : "text-plum hover:text-brand",
+                    "flex items-center gap-0.5 whitespace-nowrap border-b-2 py-2.5 font-body text-[13.5px] transition-colors",
+                    openDropdown === "__more__"
+                      ? "border-brand-dark font-semibold text-brand-dark"
+                      : "border-transparent font-medium text-plum hover:border-brand hover:text-brand",
                   )}
                 >
                   <span>More Categories</span>
@@ -347,13 +355,13 @@ export function SiteHeader({
                 {openDropdown === "__more__" ? (
                   <div
                     className={cn(
-                      "absolute right-0 top-full z-50 rounded-[16px] border border-line bg-white p-3 shadow-cardHover",
-                      moreCategories.length > 5 ? "w-[420px]" : "min-w-[240px]",
+                      "absolute right-0 top-full z-50 border-x border-b-2 border-t border-line border-b-brand-dark bg-white py-3 shadow-cardHover",
+                      moreCategories.length > 5 ? "w-[440px] px-4" : "w-[260px] px-2",
                     )}
                   >
                     <div
                       className={cn(
-                        "grid gap-1.5",
+                        "grid gap-1",
                         moreCategories.length > 5 ? "grid-cols-2" : "grid-cols-1",
                       )}
                     >
@@ -363,10 +371,10 @@ export function SiteHeader({
                             href={`/collections/${cat.slug}`}
                             onClick={() => setOpenDropdown(null)}
                             className={cn(
-                              "rounded-[10px] px-3 py-1.5 font-body text-[13px] font-semibold transition-colors",
+                              "px-3 py-1.5 font-body text-[13.5px] leading-snug transition-colors",
                               pathname === `/collections/${cat.slug}`
-                                ? "bg-section text-brand"
-                                : "text-plum hover:bg-section hover:text-brand",
+                                ? "bg-surface font-semibold text-brand-dark"
+                                : "font-medium text-plum hover:bg-surface hover:text-brand-dark",
                             )}
                           >
                             {cat.name}
@@ -378,7 +386,7 @@ export function SiteHeader({
                                   key={sub.id}
                                   href={`/collections/${sub.slug}`}
                                   onClick={() => setOpenDropdown(null)}
-                                  className="rounded-[8px] px-2 py-1 font-body text-[12px] text-plum-muted transition-colors hover:bg-section hover:text-brand"
+                                  className="px-2 py-1 font-body text-[12.5px] leading-snug text-plum-muted transition-colors hover:bg-surface hover:text-plum"
                                 >
                                   {sub.name}
                                 </Link>
@@ -388,14 +396,14 @@ export function SiteHeader({
                         </div>
                       ))}
                     </div>
-                    <div className="mt-2 border-t border-line pt-2">
+                    <div className="mt-2 border-t border-line/70 pt-2">
                       <Link
                         href="/shop"
                         onClick={() => setOpenDropdown(null)}
-                        className="flex items-center justify-between rounded-[10px] px-3 py-1.5 font-body text-[12.5px] font-bold text-brand hover:bg-section"
+                        className="flex items-center justify-between px-3 py-1.5 font-body text-[12.5px] font-semibold text-brand hover:text-brand-dark"
                       >
                         <span>View All Products</span>
-                        <Icon name="arrow_forward" className="text-[15px]" />
+                        <Icon name="arrow_forward" className="text-[14px]" />
                       </Link>
                     </div>
                   </div>
