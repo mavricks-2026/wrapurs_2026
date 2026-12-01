@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Product } from "@/config/catalog";
 import type { ProductDetail } from "@/config/product-details";
+import {
+  DEFAULT_CUSTOMIZATION_CONFIG,
+  hasAnyCustomizationInput,
+} from "@/config/personalization";
 import { productTrustBadges } from "@/config/product-details";
 import { AnimatedText, Reveal } from "@/components/motion";
 import { Icon } from "@/components/ui/Icon";
@@ -13,7 +17,7 @@ import { useWishlistStore } from "@/features/wishlist/useWishlistStore";
 import { useMounted } from "@/hooks/useMounted";
 import { discountPercent, formatPrice } from "@/lib/utils";
 import { ProductGallery } from "./ProductGallery";
-import { PersonalizeCard } from "./PersonalizeCard";
+import { PersonalizeCard, type UploadedCustomerPhoto } from "./PersonalizeCard";
 import { PreviewModal } from "./PreviewModal";
 import { StickyAddBar } from "./StickyAddBar";
 
@@ -48,12 +52,21 @@ export function ProductDetailView({
   const inWishlist = useWishlistStore((s) => s.items.some((i) => i.id === product.id));
   const toggleWishlist = useWishlistStore((s) => s.toggle);
 
+  const config = product.customization ?? DEFAULT_CUSTOMIZATION_CONFIG;
+  const showPersonalize = hasAnyCustomizationInput(config) || Boolean(detail.ledColors?.length);
+
   const [activeImage, setActiveImage] = useState(0);
   const [qty, setQty] = useState(1);
-  const [photoName, setPhotoName] = useState("");
+  const [photos, setPhotos] = useState<UploadedCustomerPhoto[]>([]);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [name, setName] = useState("");
+  const [musicText, setMusicText] = useState("");
+  const [audioUrl, setAudioUrl] = useState("");
+  const [audioName, setAudioName] = useState("");
+  const [uploadingAudio, setUploadingAudio] = useState(false);
   const [ledColor, setLedColor] = useState(detail.ledColors?.[0]?.name ?? "");
   const [notes, setNotes] = useState("");
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [pincode, setPincode] = useState("");
   const [deliveryChecked, setDeliveryChecked] = useState(false);
@@ -66,9 +79,94 @@ export function ProductDetailView({
   const { rating, total } = detail.reviewSummary;
   const discount = discountPercent(product.price, product.compareAt);
 
-  function handleAdd() {
+  async function uploadCustomerPhotos(files: FileList) {
+    const remaining = Math.max(0, config.photo.maxFiles - photos.length);
+    const chosen = Array.from(files).slice(0, remaining);
+    if (chosen.length === 0) return;
+
+    setUploadingPhoto(true);
+    setValidationError(null);
+    const uploaded: UploadedCustomerPhoto[] = [];
+    try {
+      for (const file of chosen) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch("/api/upload", { method: "POST", body: formData });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok || !payload.url) {
+          throw new Error(payload.message || "Could not upload photo. Please try a JPG/PNG under 10 MB.");
+        }
+        uploaded.push({ url: payload.url as string, name: file.name });
+      }
+      if (uploaded.length > 0) {
+        setPhotos((prev) => [...prev, ...uploaded].slice(0, config.photo.maxFiles));
+      }
+    } catch (err) {
+      setValidationError(
+        err instanceof Error ? err.message : "Could not upload photo. Please try again.",
+      );
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
+  async function uploadCustomerAudio(file: File) {
+    setUploadingAudio(true);
+    setValidationError(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok || !payload.url) {
+        throw new Error(payload.message || "Could not upload audio clip. Please try MP3/M4A/WAV.");
+      }
+      setAudioUrl(payload.url as string);
+      setAudioName(file.name);
+    } catch (err) {
+      setValidationError(
+        err instanceof Error ? err.message : "Could not upload audio file.",
+      );
+    } finally {
+      setUploadingAudio(false);
+    }
+  }
+
+  function validatePersonalization(): boolean {
+    if (uploadingPhoto || uploadingAudio) {
+      setValidationError("Please wait a moment for your file upload to finish.");
+      scrollToPersonalize();
+      return false;
+    }
+    if (config.photo.enabled && config.photo.required && photos.length === 0) {
+      setValidationError("Please upload at least 1 photo before adding to cart.");
+      scrollToPersonalize();
+      return false;
+    }
+    if (config.text.enabled && config.text.required && !name.trim()) {
+      setValidationError(`Please enter "${config.text.label}" before continuing.`);
+      scrollToPersonalize();
+      return false;
+    }
+    if (config.music.enabled && config.music.required && !musicText.trim() && !audioUrl) {
+      setValidationError("Please enter a song name / link or upload an audio clip.");
+      scrollToPersonalize();
+      return false;
+    }
+    setValidationError(null);
+    return true;
+  }
+
+  function handleAdd(): boolean {
+    if (!validatePersonalization()) return false;
+
+    const photoUrls = photos.map((p) => p.url);
+    const trimmedName = name.trim();
+    const trimmedMusic = musicText.trim();
+    const trimmedNotes = notes.trim();
+
     add({
-      id: `${product.id}::${name}::${ledColor}`,
+      id: `${product.id}::${trimmedName}::${ledColor}::${trimmedMusic}::${audioUrl}::${photoUrls.join(",")}`,
       productId: product.id,
       slug: product.slug,
       title: product.title,
@@ -78,19 +176,24 @@ export function ProductDetailView({
       qty,
       variant: ledColor || undefined,
       personalization: {
-        ...(photoName ? { photo: photoName } : {}),
-        ...(name ? { name } : {}),
+        ...(photoUrls[0] ? { photo: photoUrls[0] } : {}),
+        ...(photoUrls.length > 0 ? { photos: photoUrls.join("\n") } : {}),
+        ...(trimmedName ? { name: trimmedName } : {}),
+        ...(trimmedMusic ? { music: trimmedMusic } : {}),
+        ...(audioUrl ? { audio: audioUrl } : {}),
         ...(ledColor ? { led: ledColor } : {}),
-        ...(notes ? { notes } : {}),
+        ...(trimmedNotes ? { notes: trimmedNotes } : {}),
       },
     });
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1600);
+    return true;
   }
 
   function handleBuyNow() {
-    handleAdd();
-    router.push("/checkout");
+    if (handleAdd()) {
+      router.push("/checkout");
+    }
   }
 
   function scrollToPersonalize() {
@@ -147,8 +250,11 @@ export function ProductDetailView({
                   {total.toLocaleString("en-IN")} verified ratings
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-section px-3 py-1 font-body text-[12px] font-semibold text-brand-dark">
-                  <Icon name="auto_fix_high" className="text-[14px]" />
-                  Customizable Keepsake
+                  <Icon
+                    name={showPersonalize ? "auto_fix_high" : "featured_seasonal_and_gifts"}
+                    className="text-[14px]"
+                  />
+                  {showPersonalize ? "Customizable Keepsake" : "Ready-to-Gift Keepsake"}
                 </span>
               </div>
             </Reveal>
@@ -200,22 +306,46 @@ export function ProductDetailView({
           </Reveal>
 
           {/* Personalize */}
-          <Reveal delay={0.24}>
-            <div id="personalize" className="scroll-mt-28">
-              <PersonalizeCard
-                photoName={photoName}
-                onPhotoSelect={setPhotoName}
-                name={name}
-                onNameChange={setName}
-                ledColors={detail.ledColors}
-                ledColor={ledColor}
-                onLedColorChange={setLedColor}
-                notes={notes}
-                onNotesChange={setNotes}
-                onPreview={() => setPreviewing(true)}
-              />
-            </div>
-          </Reveal>
+          {showPersonalize ? (
+            <Reveal delay={0.24}>
+              <div id="personalize" className="scroll-mt-28">
+                <PersonalizeCard
+                  config={config}
+                  photos={photos}
+                  uploadingPhoto={uploadingPhoto}
+                  onUploadPhotos={uploadCustomerPhotos}
+                  onRemovePhoto={(url) =>
+                    setPhotos((prev) => prev.filter((item) => item.url !== url))
+                  }
+                  name={name}
+                  onNameChange={(val) => {
+                    setName(val);
+                    if (validationError) setValidationError(null);
+                  }}
+                  musicText={musicText}
+                  onMusicTextChange={(val) => {
+                    setMusicText(val);
+                    if (validationError) setValidationError(null);
+                  }}
+                  audioUrl={audioUrl}
+                  audioName={audioName}
+                  uploadingAudio={uploadingAudio}
+                  onUploadAudio={uploadCustomerAudio}
+                  onRemoveAudio={() => {
+                    setAudioUrl("");
+                    setAudioName("");
+                  }}
+                  ledColors={detail.ledColors}
+                  ledColor={ledColor}
+                  onLedColorChange={setLedColor}
+                  notes={notes}
+                  onNotesChange={setNotes}
+                  validationError={validationError}
+                  onPreview={() => setPreviewing(true)}
+                />
+              </div>
+            </Reveal>
+          ) : null}
 
           {/* Quantity + delivery */}
           <Reveal delay={0.28}>

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { getAllCategoryRows } from "@/services/category.service";
 import { listProductsAdmin, PRODUCT_STATUSES } from "@/services/product-admin.service";
+import { getAllBuiltinCustomizations } from "@/services/personalization.service";
+import { catalog } from "@/config/catalog";
+import { BuiltinCustomizationPanel } from "./BuiltinCustomizationPanel";
 import { ProductsManager } from "./ProductsManager";
 
 export const metadata: Metadata = { title: "Admin · Products" };
@@ -29,9 +32,10 @@ export default async function AdminProductsPage({
   const categoryId = (sp.categoryId ?? "").trim();
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
 
-  const [{ items, total, totalPages }, rawCategories] = await Promise.all([
+  const [{ items, total, totalPages }, rawCategories, builtinRules] = await Promise.all([
     listProductsAdmin({ q, status, categoryId, page }),
     getAllCategoryRows(),
+    getAllBuiltinCustomizations(),
   ]);
 
   const byId = new Map(rawCategories.map((c) => [c.id, c]));
@@ -133,6 +137,11 @@ export default async function AdminProductsPage({
           ) : null}
         </nav>
       ) : null}
+
+      <BuiltinCustomizationPanel
+        products={catalog.map((p) => ({ slug: p.slug, title: p.title, image: p.image }))}
+        initialRules={builtinRules}
+      />
     </div>
   );
 }

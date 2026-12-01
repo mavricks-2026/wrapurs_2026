@@ -124,8 +124,9 @@ model Product {
   longDescription  String[] @default([])
   features         String[] @default([])
   care             String[] @default([])
-  offers           String[] @default([])
-  reviewBreakdown  Json?
+  offers              String[] @default([])
+  reviewBreakdown     Json?
+  customizationConfig Json?
 
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt

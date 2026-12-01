@@ -1,5 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { catalog, featuredProducts, type CatalogProduct, type Product } from "@/config/catalog";
+import { normalizeCustomizationConfig } from "@/config/personalization";
+import {
+  getAllBuiltinCustomizations,
+  getCustomizationForBuiltinSlug,
+} from "@/services/personalization.service";
 
 /**
  * product.service.ts — read-only access to the Product table for the storefront.
@@ -31,6 +36,7 @@ const SELECT = {
   tags: true,
   isFeatured: true,
   homeOrder: true,
+  customizationConfig: true,
   images: {
     orderBy: { sortOrder: "asc" as const },
     select: { url: true, isPrimary: true },
@@ -82,6 +88,7 @@ function toProduct(row: ProductRow): CatalogProduct | null {
     tags,
     featured: row.isFeatured,
     homeOrder: row.homeOrder ?? undefined,
+    customization: normalizeCustomizationConfig(row.customizationConfig),
   };
 }
 
@@ -128,7 +135,15 @@ export function mergeProducts(staticProducts: Product[], dbProducts: Product[]):
 
 /** The full public catalogue: static products + ACTIVE database products. */
 export async function getMergedProducts(): Promise<Product[]> {
-  return mergeProducts(catalog, await getStorefrontProducts());
+  const [dbProducts, builtinRules] = await Promise.all([
+    getStorefrontProducts(),
+    getAllBuiltinCustomizations(),
+  ]);
+  const enrichedStatic = catalog.map((product) => ({
+    ...product,
+    customization: builtinRules[product.slug],
+  }));
+  return mergeProducts(enrichedStatic, dbProducts);
 }
 
 /**
@@ -153,7 +168,12 @@ export async function getTrendingProducts(): Promise<Product[]> {
 
 /** One product by slug, preferring the static catalogue, else the database. */
 export async function getMergedProductBySlug(slug: string): Promise<Product | null> {
-  return catalog.find((product) => product.slug === slug) ?? (await getStorefrontProductBySlug(slug));
+  const staticProduct = catalog.find((product) => product.slug === slug);
+  if (staticProduct) {
+    const customization = await getCustomizationForBuiltinSlug(slug);
+    return { ...staticProduct, customization };
+  }
+  return getStorefrontProductBySlug(slug);
 }
 
 /**

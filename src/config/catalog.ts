@@ -9,6 +9,8 @@
  * page consumes the selectors below, never the raw array.
  */
 
+import type { ProductCustomizationConfig } from "./personalization";
+
 export type Product = {
   id: string;
   /** URL slug */
@@ -26,6 +28,8 @@ export type Product = {
   reviewCount?: number;
   /** Filter tags used by the shop / collections / search */
   tags: string[];
+  /** Customer personalization requirements (photo, name/text, music, notes) */
+  customization?: ProductCustomizationConfig;
 };
 
 export type CatalogProduct = Product & {

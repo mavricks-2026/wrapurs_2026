@@ -66,7 +66,7 @@ function normalizeStringMap(value: unknown): Record<string, string> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const entries = Object.entries(value as Record<string, unknown>)
     .filter(([, v]) => typeof v === "string")
-    .map(([k, v]) => [k.slice(0, 40), (v as string).trim().slice(0, 500)] as const)
+    .map(([k, v]) => [k.slice(0, 40), (v as string).trim().slice(0, 2500)] as const)
     .filter(([, v]) => v.length > 0)
     .slice(0, 20);
   return entries.length > 0 ? Object.fromEntries(entries) : null;

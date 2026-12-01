@@ -20,13 +20,18 @@ export function CartLineItem({ line }: { line: CartLine }) {
   const saveForLater = useCartStore((s) => s.saveForLater);
 
   const p = line.personalization ?? {};
+  const photoList = p.photos ? p.photos.split("\n").filter(Boolean) : p.photo ? [p.photo] : [];
   const details: string[] = [];
-  if (p.photo) details.push(`${cartContent.line.photoPrefix}: ${p.photo} uploaded ♥`);
+  if (photoList.length > 1) details.push(`${photoList.length} photos uploaded ♥`);
+  else if (photoList.length === 1)
+    details.push(`${cartContent.line.photoPrefix}: uploaded ♥`);
   if (p.name)
     details.push(
       `${cartContent.line.engravingPrefix}: '${p.name}'${line.variant ? ` · ${line.variant}` : ""}`,
     );
   else if (line.variant) details.push(`${cartContent.line.engravingPrefix}: ${line.variant}`);
+  if (p.music) details.push(`Song: ${p.music}`);
+  if (p.audio) details.push("Audio clip attached ♫");
   if (p.notes) details.push(`${cartContent.line.notesPrefix}: ${p.notes}`);
 
   const discount = discountPercent(line.price, line.compareAt ?? 0);

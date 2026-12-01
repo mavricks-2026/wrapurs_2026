@@ -9,6 +9,7 @@
  */
 
 import type { Product } from "./catalog";
+import { hasAnyCustomizationInput, summarizeCustomizationConfig } from "./personalization";
 
 export type LedColor = { name: string; hex: string };
 
@@ -195,22 +196,29 @@ export const productDetails: Record<string, Partial<ProductDetail>> = {
 /** Merge bespoke overrides with the generic PDP template for any product. */
 export function getProductDetail(product: Product): ProductDetail {
   const override = productDetails[product.slug] ?? {};
+  const defaultPersonalizationSpec =
+    product.customization && !hasAnyCustomizationInput(product.customization)
+      ? "Ready-made keepsake (no custom upload required)"
+      : product.customization
+        ? summarizeCustomizationConfig(product.customization).join(" · ")
+        : "Upload your photo, name or message at checkout";
+
   return {
     gallery: override.gallery ?? [product.image],
     storyImage: override.storyImage ?? product.image,
     previewImage: override.previewImage ?? override.gallery?.[0] ?? product.image,
     longDescription: override.longDescription ?? [
       product.description + ".",
-      "Handcrafted to order in our boutique studio and finished with a keepsake gift box — personalised with your photo, name or message so it becomes theirs alone.",
+      "Handcrafted to order in our boutique studio and finished with a keepsake gift box — crafted with care so it becomes theirs alone.",
     ],
     features: override.features ?? [
-      "100% handcrafted & fully personalisable",
+      "100% handcrafted & carefully finished",
       "Premium materials with a boutique finish",
       "Arrives in a keepsake gift box",
       "Made with love in India",
     ],
     specs: override.specs ?? [
-      { label: "Personalization", value: "Upload your photo, name or message at checkout" },
+      { label: "Personalization", value: defaultPersonalizationSpec },
       { label: "Materials", value: "Hand-finished premium materials" },
       { label: "Packaging", value: "Keepsake gift box, ready to gift" },
       { label: "Care", value: "Wipe gently with a soft dry cloth. Avoid water and sprays." },

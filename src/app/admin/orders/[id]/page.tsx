@@ -112,19 +112,133 @@ export default async function AdminOrderDetailPage({
           <section className="rounded-[20px] border border-line bg-white p-5 shadow-soft">
             <h2 className="font-display text-[19px] text-plum">Items</h2>
             <div className="mt-3 divide-y divide-line/60">
-              {order.items.map((item) => (
-                <div key={item.id} className="flex items-center justify-between gap-4 py-3">
-                  <div>
-                    <p className="font-semibold text-plum">{item.title}</p>
-                    <p className="font-mono text-[12px] text-plum-muted">
-                      {item.slug} · Qty {item.qty}
-                    </p>
+              {order.items.map((item) => {
+                const p =
+                  item.personalization &&
+                  typeof item.personalization === "object" &&
+                  !Array.isArray(item.personalization)
+                    ? (item.personalization as Record<string, string>)
+                    : null;
+                const photoList = p?.photos
+                  ? p.photos.split("\n").filter(Boolean)
+                  : p?.photo
+                    ? [p.photo]
+                    : [];
+                const hasPersonalization = Boolean(
+                  photoList.length > 0 || p?.name || p?.music || p?.audio || p?.led || p?.notes,
+                );
+
+                return (
+                  <div key={item.id} className="flex flex-col gap-2.5 py-3">
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <p className="font-semibold text-plum">{item.title}</p>
+                        <p className="font-mono text-[12px] text-plum-muted">
+                          {item.slug} · Qty {item.qty}
+                        </p>
+                      </div>
+                      <p className="shrink-0 font-semibold text-plum">
+                        {money(item.unitPriceInr * item.qty, currency)}
+                      </p>
+                    </div>
+
+                    {hasPersonalization && p ? (
+                      <div className="rounded-[14px] border border-line bg-surface/70 p-3 text-[13px]">
+                        <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-brand-dark">
+                          Customer Personalization Inputs
+                        </p>
+                        <div className="space-y-1 text-plum">
+                          {p.name ? (
+                            <p>
+                              <span className="font-semibold text-plum-muted">Name / Text: </span>
+                              {p.name}
+                            </p>
+                          ) : null}
+                          {p.music ? (
+                            <p>
+                              <span className="font-semibold text-plum-muted">Music / Song: </span>
+                              {/^https?:\/\//i.test(p.music) ? (
+                                <a
+                                  href={p.music}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="font-semibold text-brand underline"
+                                >
+                                  {p.music}
+                                </a>
+                              ) : (
+                                p.music
+                              )}
+                            </p>
+                          ) : null}
+                          {p.audio ? (
+                            <div className="pt-1">
+                              <span className="font-semibold text-plum-muted">Audio Clip: </span>
+                              <div className="mt-1 flex flex-wrap items-center gap-2">
+                                <audio controls src={p.audio} className="h-8 max-w-xs" />
+                                <a
+                                  href={p.audio}
+                                  download
+                                  className="rounded-full border border-line bg-white px-3 py-1 text-[12px] font-semibold text-brand hover:border-brand"
+                                >
+                                  Download audio
+                                </a>
+                              </div>
+                            </div>
+                          ) : null}
+                          {p.led ? (
+                            <p>
+                              <span className="font-semibold text-plum-muted">LED Color: </span>
+                              {p.led}
+                            </p>
+                          ) : null}
+                          {p.notes ? (
+                            <p>
+                              <span className="font-semibold text-plum-muted">Notes: </span>
+                              {p.notes}
+                            </p>
+                          ) : null}
+                          {photoList.length > 0 ? (
+                            <div className="pt-1.5">
+                              <p className="mb-1.5 font-semibold text-plum-muted">
+                                Uploaded Photos ({photoList.length}):
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                {photoList.map((src, idx) =>
+                                  src.startsWith("/") || /^https?:\/\//i.test(src) ? (
+                                    <a
+                                      key={`${src}-${idx}`}
+                                      href={src}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="group relative block h-16 w-16 overflow-hidden rounded-[10px] border border-line bg-white shadow-sm"
+                                      title="Click to open full-size photo"
+                                    >
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        src={src}
+                                        alt={`Customer upload ${idx + 1}`}
+                                        className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                                      />
+                                    </a>
+                                  ) : (
+                                    <span
+                                      key={`${src}-${idx}`}
+                                      className="rounded-full border border-line bg-white px-2.5 py-1 text-[12px] text-plum"
+                                    >
+                                      {src}
+                                    </span>
+                                  ),
+                                )}
+                              </div>
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
-                  <p className="shrink-0 font-semibold text-plum">
-                    {money(item.unitPriceInr * item.qty, currency)}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
 

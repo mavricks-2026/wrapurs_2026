@@ -4,6 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState, useRef } from "react";
 import type { CategoryAdminRow } from "@/services/category.service";
 import type { ProductAdminRow, ProductImageInput } from "@/services/product-admin.service";
+import {
+  DEFAULT_CUSTOMIZATION_CONFIG,
+  type ProductCustomizationConfig,
+} from "@/config/personalization";
+import { CustomizationBuilder } from "./CustomizationBuilder";
 
 /**
  * ProductForm — shared create/edit product form used by both
@@ -42,6 +47,7 @@ export type ProductFormState = {
   /** String so the input can be blank; converted to number | null on submit. */
   homeOrder: string;
   badge: string;
+  customizationConfig: ProductCustomizationConfig;
 };
 
 export const EMPTY_PRODUCT_FORM: ProductFormState = {
@@ -57,6 +63,7 @@ export const EMPTY_PRODUCT_FORM: ProductFormState = {
   isFeatured: false,
   homeOrder: "",
   badge: "",
+  customizationConfig: DEFAULT_CUSTOMIZATION_CONFIG,
 };
 
 let imageKey = 0;
@@ -88,6 +95,7 @@ export function toProductForm(row: ProductAdminRow): ProductFormState {
     isFeatured: row.isFeatured,
     homeOrder: row.homeOrder === null ? "" : String(row.homeOrder),
     badge: row.badge ?? "",
+    customizationConfig: row.customizationConfig ?? DEFAULT_CUSTOMIZATION_CONFIG,
   };
 }
 
@@ -121,6 +129,7 @@ export function toProductPayload(form: ProductFormState) {
     isFeatured: form.isFeatured,
     homeOrder,
     badge: form.badge.trim(),
+    customizationConfig: form.customizationConfig,
   };
 }
 
@@ -852,6 +861,18 @@ export function ProductForm({
             + Add URL Manually
           </button>
         </div>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-3 rounded-[14px] border border-line bg-white/70 p-3">
+        <legend className="px-1 text-[12.5px] font-bold text-plum-muted">
+          Customer Personalization Inputs (What buyers must provide for this product)
+        </legend>
+        <CustomizationBuilder
+          value={form.customizationConfig}
+          onChange={(next) =>
+            setForm((prev) => ({ ...prev, customizationConfig: next }))
+          }
+        />
       </fieldset>
 
       {error ? <p className="text-[13px] font-semibold text-red-600">{error}</p> : null}

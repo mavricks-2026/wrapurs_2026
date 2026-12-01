@@ -2,6 +2,11 @@ import { Prisma, type ProductStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { catalog } from "@/config/catalog";
+import {
+  DEFAULT_CUSTOMIZATION_CONFIG,
+  normalizeCustomizationConfig,
+  type ProductCustomizationConfig,
+} from "@/config/personalization";
 
 /**
  * product-admin.service.ts — validated, admin-side access to the Product
@@ -35,6 +40,8 @@ export type ProductInput = {
   homeOrder: number | null;
   /** Optional ribbon badge, e.g. "Bestseller". */
   badge: string | null;
+  /** Customer personalization requirements (photo, name/text, music, notes). */
+  customizationConfig: ProductCustomizationConfig;
 };
 
 export type ProductAdminRow = {
@@ -49,6 +56,7 @@ export type ProductAdminRow = {
   isFeatured: boolean;
   homeOrder: number | null;
   badge: string | null;
+  customizationConfig: ProductCustomizationConfig;
   updatedAt: string;
   categories: { id: string; name: string; slug: string; parentId: string | null }[];
   images: { id: string; url: string; alt: string | null; isPrimary: boolean }[];
@@ -85,6 +93,7 @@ const SELECT = {
   isFeatured: true,
   homeOrder: true,
   badge: true,
+  customizationConfig: true,
   updatedAt: true,
   categories: {
     select: { category: { select: { id: true, name: true, slug: true, parentId: true } } },
@@ -110,6 +119,10 @@ function toAdminRow(row: ProductWithRelations): ProductAdminRow {
     isFeatured: row.isFeatured,
     homeOrder: row.homeOrder,
     badge: row.badge,
+    customizationConfig: normalizeCustomizationConfig(
+      row.customizationConfig,
+      DEFAULT_CUSTOMIZATION_CONFIG,
+    ),
     updatedAt: row.updatedAt.toISOString(),
     categories: row.categories.map((link) => link.category),
     images: row.images,
@@ -244,6 +257,11 @@ export async function parseProductInput(raw: unknown): Promise<Result<ProductInp
     badge = trimmed || null;
   }
 
+  const customizationConfig = normalizeCustomizationConfig(
+    body.customizationConfig,
+    DEFAULT_CUSTOMIZATION_CONFIG,
+  );
+
   return {
     ok: true,
     data: {
@@ -259,6 +277,7 @@ export async function parseProductInput(raw: unknown): Promise<Result<ProductInp
       isFeatured,
       homeOrder,
       badge,
+      customizationConfig,
     },
   };
 }
@@ -364,6 +383,7 @@ export async function createProduct(
         isFeatured: input.isFeatured,
         homeOrder: input.homeOrder,
         badge: input.badge,
+        customizationConfig: input.customizationConfig as unknown as Prisma.InputJsonValue,
         categories: {
           create: input.categoryIds.map((categoryId) => ({ categoryId })),
         },
@@ -412,6 +432,7 @@ export async function updateProduct(
           isFeatured: input.isFeatured,
           homeOrder: input.homeOrder,
           badge: input.badge,
+          customizationConfig: input.customizationConfig as unknown as Prisma.InputJsonValue,
         },
       });
       await tx.productCategory.deleteMany({ where: { productId: id } });

@@ -13,8 +13,12 @@ export function personalizationSummary(
 ): string {
   const p = personalization ?? {};
   const parts: string[] = [];
-  if (p.photo) parts.push(`Photo: ${p.photo}`);
+  const photoList = p.photos ? p.photos.split("\n").filter(Boolean) : p.photo ? [p.photo] : [];
+  if (photoList.length > 1) parts.push(`${photoList.length} photos uploaded`);
+  else if (photoList.length === 1) parts.push("Photo uploaded");
   if (p.name) parts.push(`Name: ${p.name}`);
+  if (p.music) parts.push(`Song: ${p.music}`);
+  if (p.audio) parts.push("Audio clip attached");
   if (p.charm) parts.push(`Charm: '${p.charm}'`);
   if (p.led) parts.push(`LED: ${p.led}`);
   if (p.notes) parts.push(p.notes);
