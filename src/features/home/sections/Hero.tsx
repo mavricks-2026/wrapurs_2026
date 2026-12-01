@@ -1,6 +1,8 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
+import { AnimatePresence, motion } from "framer-motion";
 import { AnimatedText, Reveal } from "@/components/motion";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
@@ -8,7 +10,56 @@ import { Icon } from "@/components/ui/Icon";
 import { hero as defaultHero } from "@/config/content";
 import type { SiteSettings } from "@/services/settings.service";
 
+const slideVariants = {
+  enter: (direction: number) => ({
+    x: direction > 0 ? "100%" : "-100%",
+    opacity: 0.4,
+  }),
+  center: {
+    x: "0%",
+    opacity: 1,
+  },
+  exit: (direction: number) => ({
+    x: direction > 0 ? "-100%" : "100%",
+    opacity: 0.4,
+  }),
+};
+
 export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } = {}) {
+  const rawImages = (settings?.images ?? []).map((u) => u.trim()).filter(Boolean);
+  const heroImages =
+    rawImages.length > 0 ? rawImages : [settings?.imageUrl || defaultHero.image];
+
+  const [index, setIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
+  const [paused, setPaused] = useState(false);
+
+  const count = heroImages.length;
+  const hasMultiple = count > 1;
+  const safeIndex = ((index % count) + count) % count;
+
+  const goTo = useCallback(
+    (nextIdx: number, dir: number) => {
+      setDirection(dir);
+      setIndex(((nextIdx % count) + count) % count);
+    },
+    [count],
+  );
+
+  const next = useCallback(() => {
+    goTo(safeIndex + 1, 1);
+  }, [goTo, safeIndex]);
+
+  const prev = useCallback(() => {
+    goTo(safeIndex - 1, -1);
+  }, [goTo, safeIndex]);
+
+  useEffect(() => {
+    if (!hasMultiple || paused) return;
+    const timer = window.setInterval(next, 4500);
+    return () => window.clearInterval(timer);
+  }, [hasMultiple, paused, next]);
+
   const content = {
     title: settings?.title || defaultHero.title,
     highlight: settings?.highlight || defaultHero.highlight,
@@ -21,8 +72,9 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
       label: settings?.secondaryCtaLabel || defaultHero.secondaryCta.label,
       href: settings?.secondaryCtaHref || defaultHero.secondaryCta.href,
     },
-    image: settings?.imageUrl || defaultHero.image,
   };
+
+  const currentSrc = heroImages[safeIndex] ?? defaultHero.image;
 
   return (
     <section className="relative overflow-hidden bg-surface pb-10 pt-8 sm:pb-12 sm:pt-14">
@@ -70,19 +122,100 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
             </Reveal>
           </div>
 
-          {/* Image (arch) */}
+          {/* Image (arch swipeable carousel) */}
           <div className="flex justify-center lg:col-span-6 lg:justify-end">
-            <Reveal from="right" delay={0.2} className="relative w-full max-w-[360px] sm:max-w-[490px]">
-              <div className="rounded-b-[24px] rounded-t-[150px] border border-line bg-white p-2.5 shadow-card sm:rounded-t-[180px] sm:p-3">
-                <div className="relative h-[320px] overflow-hidden rounded-b-[18px] rounded-t-[140px] bg-section sm:h-[520px] sm:rounded-t-[170px]">
-                  <Image
-                    src={content.image}
-                    alt="Handcrafted personalized gift keepsake"
-                    fill
-                    priority
-                    sizes="(max-width: 1024px) 100vw, 490px"
-                    className="object-cover object-center"
-                  />
+            <Reveal
+              from="right"
+              delay={0.2}
+              className="relative w-full max-w-[360px] sm:max-w-[490px]"
+            >
+              <div
+                onMouseEnter={() => setPaused(true)}
+                onMouseLeave={() => setPaused(false)}
+                onTouchStart={() => setPaused(true)}
+                onTouchEnd={() => setPaused(false)}
+                className="group rounded-b-[24px] rounded-t-[150px] border border-line bg-white p-2.5 shadow-card sm:rounded-t-[180px] sm:p-3"
+              >
+                <div
+                  className={`relative h-[320px] overflow-hidden rounded-b-[18px] rounded-t-[140px] bg-section sm:h-[520px] sm:rounded-t-[170px] ${
+                    hasMultiple ? "cursor-grab touch-pan-y active:cursor-grabbing" : ""
+                  }`}
+                >
+                  <AnimatePresence initial={false} custom={direction} mode="popLayout">
+                    <motion.div
+                      key={`${safeIndex}-${currentSrc}`}
+                      custom={direction}
+                      variants={slideVariants}
+                      initial="enter"
+                      animate="center"
+                      exit="exit"
+                      transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                      drag={hasMultiple ? "x" : false}
+                      dragConstraints={{ left: 0, right: 0 }}
+                      dragElastic={0.22}
+                      onDragEnd={(_, info) => {
+                        if (!hasMultiple) return;
+                        if (info.offset.x < -40 || info.velocity.x < -300) {
+                          next();
+                        } else if (info.offset.x > 40 || info.velocity.x > 300) {
+                          prev();
+                        }
+                      }}
+                      className="absolute inset-0"
+                    >
+                      <Image
+                        src={currentSrc}
+                        alt={`Handcrafted personalized gift keepsake ${safeIndex + 1}`}
+                        fill
+                        priority={safeIndex === 0}
+                        unoptimized={/^https?:\/\//i.test(currentSrc)}
+                        sizes="(max-width: 1024px) 100vw, 490px"
+                        draggable={false}
+                        className="pointer-events-none select-none object-cover object-center"
+                      />
+                    </motion.div>
+                  </AnimatePresence>
+
+                  {hasMultiple ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={prev}
+                        aria-label="Previous hero photo"
+                        className="absolute left-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-plum shadow-soft backdrop-blur-sm transition-all hover:bg-brand hover:text-white sm:h-10 sm:w-10"
+                      >
+                        <Icon name="chevron_left" className="text-[22px]" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={next}
+                        aria-label="Next hero photo"
+                        className="absolute right-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-plum shadow-soft backdrop-blur-sm transition-all hover:bg-brand hover:text-white sm:h-10 sm:w-10"
+                      >
+                        <Icon name="chevron_right" className="text-[22px]" />
+                      </button>
+
+                      <div className="absolute bottom-3.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/85 px-3 py-1.5 shadow-soft backdrop-blur-sm">
+                        {heroImages.map((_, i) => {
+                          const active = i === safeIndex;
+                          return (
+                            <button
+                              key={i}
+                              type="button"
+                              aria-label={`Show hero photo ${i + 1}`}
+                              aria-current={active ? "true" : undefined}
+                              onClick={() => goTo(i, i >= safeIndex ? 1 : -1)}
+                              className={`h-2 rounded-full transition-all duration-300 ${
+                                active
+                                  ? "w-5 bg-brand"
+                                  : "w-2 bg-plum-muted/40 hover:bg-plum-muted"
+                              }`}
+                            />
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : null}
                 </div>
               </div>
             </Reveal>

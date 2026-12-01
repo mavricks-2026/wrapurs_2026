@@ -20,6 +20,7 @@ export type SiteSettings = {
     secondaryCtaLabel: string;
     secondaryCtaHref: string;
     imageUrl: string;
+    images: string[];
   };
   announcement: {
     enabled: boolean;
@@ -49,6 +50,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     secondaryCtaLabel: hero.secondaryCta.label,
     secondaryCtaHref: hero.secondaryCta.href,
     imageUrl: hero.image,
+    images: [hero.image],
   },
   announcement: {
     enabled: true,
@@ -61,6 +63,20 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     hours: site.contact.hours,
   },
 };
+
+function normalizeHero(raw: Partial<SiteSettings["hero"]>): SiteSettings["hero"] {
+  const merged = { ...DEFAULT_SETTINGS.hero, ...raw };
+  const rawImages = Array.isArray(raw.images)
+    ? raw.images.map((u) => (typeof u === "string" ? u.trim() : "")).filter(Boolean)
+    : [];
+  const fallbackPrimary = (merged.imageUrl || DEFAULT_SETTINGS.hero.imageUrl).trim();
+  const images = rawImages.length > 0 ? rawImages : fallbackPrimary ? [fallbackPrimary] : [hero.image];
+  return {
+    ...merged,
+    images,
+    imageUrl: images[0] ?? DEFAULT_SETTINGS.hero.imageUrl,
+  };
+}
 
 // In-memory fallback cache so settings work seamlessly even during DB cold-starts or connection blips
 let memorySettings: SiteSettings = { ...DEFAULT_SETTINGS };
@@ -84,7 +100,15 @@ export async function getSiteSettings(): Promise<SiteSettings> {
 
     memorySettings = {
       theme: { ...DEFAULT_SETTINGS.theme, ...memorySettings.theme, ...theme },
-      hero: { ...DEFAULT_SETTINGS.hero, ...memorySettings.hero, ...heroContent },
+      hero: normalizeHero({
+        ...DEFAULT_SETTINGS.hero,
+        ...heroContent,
+        images: Array.isArray(heroContent.images)
+          ? heroContent.images
+          : heroContent.imageUrl
+            ? [heroContent.imageUrl]
+            : DEFAULT_SETTINGS.hero.images,
+      }),
       announcement: { ...DEFAULT_SETTINGS.announcement, ...memorySettings.announcement, ...announcement },
       contact: { ...DEFAULT_SETTINGS.contact, ...memorySettings.contact, ...contact },
     };
@@ -100,9 +124,13 @@ export async function getSiteSettings(): Promise<SiteSettings> {
  * Updates site appearance, hero, announcement and contact settings.
  */
 export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<SiteSettings> {
+  const normalizedHero = input.hero
+    ? normalizeHero({ ...memorySettings.hero, ...input.hero })
+    : undefined;
+
   // Update memory cache immediately
   if (input.theme) memorySettings.theme = { ...memorySettings.theme, ...input.theme };
-  if (input.hero) memorySettings.hero = { ...memorySettings.hero, ...input.hero };
+  if (normalizedHero) memorySettings.hero = normalizedHero;
   if (input.announcement) memorySettings.announcement = { ...memorySettings.announcement, ...input.announcement };
   if (input.contact) memorySettings.contact = { ...memorySettings.contact, ...input.contact };
 
@@ -121,8 +149,8 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
       );
     }
 
-    if (input.hero) {
-      const val = input.hero as unknown as Prisma.InputJsonValue;
+    if (normalizedHero) {
+      const val = normalizedHero as unknown as Prisma.InputJsonValue;
       promises.push(
         prisma.setting.upsert({
           where: { key: "hero" },

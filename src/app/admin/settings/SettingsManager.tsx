@@ -25,34 +25,77 @@ const HERO_IMAGE_PRESETS = [
 
 export function SettingsManager({ initialSettings }: { initialSettings: SiteSettings }) {
   const router = useRouter();
-  const [settings, setSettings] = useState<SiteSettings>(initialSettings);
+  const [settings, setSettings] = useState<SiteSettings>(() => {
+    const rawImgs = Array.isArray(initialSettings.hero.images)
+      ? initialSettings.hero.images.filter(Boolean)
+      : [];
+    const imgs =
+      rawImgs.length > 0
+        ? rawImgs
+        : [initialSettings.hero.imageUrl || DEFAULT_SETTINGS.hero.imageUrl];
+    return {
+      ...initialSettings,
+      hero: {
+        ...initialSettings.hero,
+        images: imgs,
+        imageUrl: imgs[0] ?? DEFAULT_SETTINGS.hero.imageUrl,
+      },
+    };
+  });
   const [activeTab, setActiveTab] = useState<"hero" | "theme" | "announcement" | "contact">("hero");
   const [saving, setSaving] = useState(false);
   const [uploadingHero, setUploadingHero] = useState(false);
+  const [previewSlide, setPreviewSlide] = useState(0);
   const heroFileInputRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
 
+  const heroImages = settings.hero.images ?? (settings.hero.imageUrl ? [settings.hero.imageUrl] : []);
+
+  function updateHeroImages(updater: (prevImages: string[]) => string[]) {
+    setSettings((prev) => {
+      const current = prev.hero.images ?? (prev.hero.imageUrl ? [prev.hero.imageUrl] : []);
+      const next = updater(current);
+      const firstNonEmpty = next.find((u) => u.trim()) ?? "";
+      return {
+        ...prev,
+        hero: {
+          ...prev.hero,
+          images: next,
+          imageUrl: firstNonEmpty,
+        },
+      };
+    });
+  }
+
   async function handleHeroUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    if (files.length === 0) return;
     setUploadingHero(true);
     setMessage(null);
+    const uploadedUrls: string[] = [];
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/admin/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Failed to upload image");
+      for (const file of files) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch("/api/admin/upload", {
+          method: "POST",
+          body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.message || data.error || "Failed to upload image");
+        }
+        uploadedUrls.push(data.url);
       }
-      setSettings((prev) => ({
-        ...prev,
-        hero: { ...prev.hero, imageUrl: data.url },
-      }));
-      setMessage({ text: "Hero photo uploaded successfully!", type: "success" });
+
+      updateHeroImages((prev) => {
+        const cleaned = prev.filter((u) => u.trim() !== "");
+        return [...cleaned, ...uploadedUrls];
+      });
+      setMessage({
+        text: `${uploadedUrls.length} hero photo${uploadedUrls.length === 1 ? "" : "s"} uploaded! Click "Save All Changes" to publish.`,
+        type: "success",
+      });
     } catch (err) {
       setMessage({
         text: err instanceof Error ? err.message : "Upload failed",
@@ -334,28 +377,25 @@ export function SettingsManager({ initialSettings }: { initialSettings: SiteSett
                   </div>
                 </div>
 
-                <div>
-                  <div className="flex items-center justify-between">
-                    <label className="block text-[13px] font-bold text-plum">Hero Image</label>
-                    <span className="text-[12px] text-plum-muted">Upload from files or enter URL</span>
+                <div className="rounded-[16px] border border-line bg-surface p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <label className="block text-[13.5px] font-bold text-plum">
+                        Hero Carousel Photos ({heroImages.filter((u) => u.trim()).length})
+                      </label>
+                      <p className="text-[12px] text-plum-muted">
+                        Add multiple photos — shoppers can swipe or click arrows through them on
+                        the homepage.
+                      </p>
+                    </div>
                   </div>
-                  <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
-                    <input
-                      type="text"
-                      value={settings.hero.imageUrl}
-                      placeholder="e.g. /images/home/hero.jpg or https://..."
-                      onChange={(e) =>
-                        setSettings((prev) => ({
-                          ...prev,
-                          hero: { ...prev.hero, imageUrl: e.target.value },
-                        }))
-                      }
-                      className="flex-1 rounded-[12px] border border-line px-3.5 py-2 text-[14px] outline-none focus:border-brand"
-                    />
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
                     <input
                       ref={heroFileInputRef}
                       type="file"
                       accept="image/*"
+                      multiple
                       onChange={handleHeroUpload}
                       className="hidden"
                     />
@@ -363,45 +403,127 @@ export function SettingsManager({ initialSettings }: { initialSettings: SiteSett
                       type="button"
                       disabled={uploadingHero}
                       onClick={() => heroFileInputRef.current?.click()}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-[12px] border border-brand bg-brand/10 px-4 py-2 text-[13px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-bold text-white shadow-soft transition-colors hover:bg-brand-dark disabled:opacity-50"
                     >
-                      {uploadingHero ? "Uploading…" : "📁 Upload Photo from Files"}
+                      {uploadingHero ? "Uploading…" : "📁 Upload Photos from Files"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateHeroImages((prev) => [...prev, ""])}
+                      className="rounded-full border border-line bg-white px-3.5 py-2 text-[12.5px] font-semibold text-plum transition-colors hover:border-brand hover:text-brand"
+                    >
+                      + Add Photo URL
                     </button>
                   </div>
-                  {settings.hero.imageUrl ? (
-                    <div className="mt-3 flex items-center gap-3 rounded-[12px] border border-line bg-section p-2.5">
-                      <div className="relative h-14 w-20 overflow-hidden rounded-[8px] bg-white border border-line flex-shrink-0">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={settings.hero.imageUrl}
-                          alt="Hero preview"
-                          className="h-full w-full object-cover"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).style.display = "none";
-                          }}
-                        />
+
+                  <div className="mt-3 flex flex-col gap-2.5">
+                    {heroImages.length === 0 ? (
+                      <div className="rounded-[12px] border border-dashed border-line bg-white p-4 text-center text-[13px] text-plum-muted">
+                        No hero photos added yet. Upload photos or pick a preset below.
                       </div>
-                      <div className="min-w-0 flex-1 text-[12px] text-plum">
-                        <p className="font-semibold">Current hero image</p>
-                        <p className="truncate text-plum-muted">{settings.hero.imageUrl}</p>
-                      </div>
-                    </div>
-                  ) : null}
-                  <div className="mt-2 flex flex-wrap gap-2 text-[12px]">
-                    <span className="font-semibold text-plum-muted">Presets:</span>
+                    ) : (
+                      heroImages.map((imgUrl, idx) => (
+                        <div
+                          key={idx}
+                          className="flex flex-wrap items-center gap-2.5 rounded-[12px] border border-line bg-white p-2.5"
+                        >
+                          <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-[8px] border border-line bg-section">
+                            {imgUrl.trim() ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={imgUrl}
+                                alt={`Hero slide ${idx + 1}`}
+                                className="h-full w-full object-cover"
+                                onError={(e) => {
+                                  (e.currentTarget as HTMLImageElement).style.display = "none";
+                                }}
+                              />
+                            ) : null}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="mb-1 flex items-center gap-2">
+                              <span className="rounded-full bg-section px-2 py-0.5 text-[10.5px] font-bold text-brand">
+                                {idx === 0 ? "Slide 1 (Main)" : `Slide ${idx + 1}`}
+                              </span>
+                            </div>
+                            <input
+                              type="text"
+                              value={imgUrl}
+                              placeholder="/uploads/… or /images/home/hero.jpg"
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                updateHeroImages((prev) =>
+                                  prev.map((item, i) => (i === idx ? val : item)),
+                                );
+                              }}
+                              className="w-full rounded-[10px] border border-line bg-white px-3 py-1.5 text-[13px] text-plum outline-none focus:border-brand"
+                            />
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              aria-label={`Move slide ${idx + 1} up`}
+                              onClick={() =>
+                                updateHeroImages((prev) => {
+                                  const next = [...prev];
+                                  [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                  return next;
+                                })
+                              }
+                              className="rounded-full border border-line bg-white px-2.5 py-1 text-[12px] font-bold text-plum hover:border-brand hover:text-brand disabled:opacity-30"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === heroImages.length - 1}
+                              aria-label={`Move slide ${idx + 1} down`}
+                              onClick={() =>
+                                updateHeroImages((prev) => {
+                                  const next = [...prev];
+                                  [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+                                  return next;
+                                })
+                              }
+                              className="rounded-full border border-line bg-white px-2.5 py-1 text-[12px] font-bold text-plum hover:border-brand hover:text-brand disabled:opacity-30"
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateHeroImages((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="rounded-full border border-line bg-white px-3 py-1 text-[12px] font-semibold text-red-600 hover:border-red-400"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px]">
+                    <span className="font-semibold text-plum-muted">Quick Add Presets:</span>
                     {HERO_IMAGE_PRESETS.map((preset) => (
                       <button
                         key={preset.url}
                         type="button"
                         onClick={() =>
-                          setSettings((prev) => ({
-                            ...prev,
-                            hero: { ...prev.hero, imageUrl: preset.url },
-                          }))
+                          updateHeroImages((prev) => {
+                            const cleaned = prev.filter((u) => u.trim() !== "");
+                            return cleaned.includes(preset.url)
+                              ? cleaned
+                              : [...cleaned, preset.url];
+                          })
                         }
-                        className="rounded-full bg-section px-2.5 py-1 text-plum hover:bg-brand/10 hover:text-brand"
+                        className="rounded-full border border-line bg-white px-2.5 py-1 text-plum transition-colors hover:border-brand hover:text-brand"
                       >
-                        {preset.label}
+                        + {preset.label}
                       </button>
                     ))}
                   </div>
@@ -439,14 +561,62 @@ export function SettingsManager({ initialSettings }: { initialSettings: SiteSett
                     </span>
                   </div>
 
-                  <div className="relative mt-2 h-44 w-full overflow-hidden rounded-t-[90px] rounded-b-[14px] border border-line bg-white shadow-soft">
-                    <Image
-                      src={settings.hero.imageUrl || "/images/home/hero.jpg"}
-                      alt="Hero preview"
-                      fill
-                      className="object-cover"
-                    />
-                  </div>
+                  {(() => {
+                    const validImgs = heroImages.filter((u) => u.trim());
+                    const previewList =
+                      validImgs.length > 0 ? validImgs : ["/images/home/hero.jpg"];
+                    const safeIdx = previewSlide % previewList.length;
+                    const activePreviewSrc = previewList[safeIdx] ?? "/images/home/hero.jpg";
+
+                    return (
+                      <div className="relative mt-2 h-44 w-full overflow-hidden rounded-t-[90px] rounded-b-[14px] border border-line bg-white shadow-soft">
+                        <Image
+                          src={activePreviewSrc}
+                          alt="Hero preview"
+                          fill
+                          unoptimized={/^https?:\/\//i.test(activePreviewSrc)}
+                          className="object-cover"
+                        />
+                        {previewList.length > 1 ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewSlide(
+                                  (safeIdx - 1 + previewList.length) % previewList.length,
+                                )
+                              }
+                              aria-label="Previous preview photo"
+                              className="absolute left-2 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-[14px] font-bold text-plum shadow-sm hover:bg-brand hover:text-white"
+                            >
+                              ‹
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewSlide((safeIdx + 1) % previewList.length)}
+                              aria-label="Next preview photo"
+                              className="absolute right-2 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-[14px] font-bold text-plum shadow-sm hover:bg-brand hover:text-white"
+                            >
+                              ›
+                            </button>
+                            <div className="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 gap-1 rounded-full bg-white/85 px-2 py-1">
+                              {previewList.map((_, i) => (
+                                <button
+                                  key={i}
+                                  type="button"
+                                  aria-label={`Preview slide ${i + 1}`}
+                                  onClick={() => setPreviewSlide(i)}
+                                  className={`h-1.5 rounded-full transition-all ${
+                                    i === safeIdx ? "w-4 bg-brand" : "w-1.5 bg-plum-muted/40"
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </>
+                        ) : null}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </div>
