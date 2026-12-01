@@ -154,3 +154,33 @@ export async function getCategoryDetailsBySlug(slug: string): Promise<CategoryDe
     throw error;
   }
 }
+
+export type NavCategoryItem = {
+  id: string;
+  name: string;
+  slug: string;
+  icon: string | null;
+  children: { id: string; name: string; slug: string; icon: string | null }[];
+};
+
+/** Top-level categories with their sub-categories for header navigation. Fails soft. */
+export async function getCategoryTreeForNav(): Promise<NavCategoryItem[]> {
+  try {
+    return await prisma.category.findMany({
+      where: { parentId: null },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        icon: true,
+        children: {
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+          select: { id: true, name: true, slug: true, icon: true },
+        },
+      },
+    });
+  } catch {
+    return [];
+  }
+}

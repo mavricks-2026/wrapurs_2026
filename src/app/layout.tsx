@@ -5,6 +5,7 @@ import { site } from "@/config/site";
 import { MotionProvider } from "@/components/motion";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import { getSiteSettings } from "@/services/settings.service";
+import { getCategoryTreeForNav } from "@/services/category.service";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
@@ -73,7 +74,10 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const settings = await getSiteSettings();
+  const [settings, navCategories] = await Promise.all([
+    getSiteSettings(),
+    getCategoryTreeForNav(),
+  ]);
   const { theme, announcement } = settings;
 
   return (
@@ -108,7 +112,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             >
               Skip to content
             </a>
-            <SiteHeader announcement={announcement} />
+            <SiteHeader announcement={announcement} categories={navCategories} />
             <main id="main" className="overflow-x-clip">{children}</main>
             <SiteFooter />
             <WhatsAppButton />
