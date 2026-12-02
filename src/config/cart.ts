@@ -38,7 +38,7 @@ export const cartContent = {
     savingsSuffix: "on this order 🎉",
     checkoutCta: "Proceed to Checkout",
     secureLabel: "100% Safe & Secure Payments",
-    payments: ["UPI / GPay", "Credit/Debit", "NetBanking", "COD Available"],
+    payments: ["UPI / GPay", "Credit/Debit", "NetBanking"],
     footerNote: "Artisan handcrafted with love • Carefully wrapped for gifting",
   },
 

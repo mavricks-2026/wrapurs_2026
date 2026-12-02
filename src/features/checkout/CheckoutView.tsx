@@ -73,7 +73,7 @@ export function CheckoutView({ demoPayments }: { demoPayments: boolean }) {
   );
   const addAddressToStore = useAccountStore((s) => s.addAddress);
 
-  const [method, setMethod] = useState<PaymentMethodId>(enabledMethods[0]?.id ?? "cod");
+  const [method, setMethod] = useState<PaymentMethodId>(enabledMethods[0]?.id ?? "upi");
   const [upiId, setUpiId] = useState("");
   const [upiVerified, setUpiVerified] = useState(false);
   const [placing, setPlacing] = useState(false);

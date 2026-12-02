@@ -62,14 +62,6 @@ export const paymentMethods: PaymentMethod[] = [
     banks: ["HDFC", "ICICI", "SBI", "Axis"],
     icon: "account_balance",
   },
-  {
-    id: "cod",
-    provider: "cod",
-    label: "Cash on Delivery (COD)",
-    description: "₹49 nominal fee",
-    icon: "payments",
-    fee: 49,
-  },
 ];
 
 /** Payment-section copy (titles, CTA templates, legal note, help link). */

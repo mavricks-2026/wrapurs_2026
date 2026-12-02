@@ -409,7 +409,7 @@ export function ProductDetailView({
             {deliveryChecked ? (
               <p className="mt-2.5 flex items-center gap-1.5 font-body text-[13px] text-plum">
                 <Icon name="local_shipping" className="text-[16px] text-brand" />
-                Delivery expected by {date || "3–5 business days"} · Cash on Delivery available
+                Delivery expected by {date || "3–5 business days"} · Express insured shipping
               </p>
             ) : null}
           </Reveal>

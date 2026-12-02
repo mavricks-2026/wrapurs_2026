@@ -24,11 +24,11 @@ export const site = {
     { name: "Facebook", icon: "public", href: "https://facebook.com" },
     { name: "Pinterest", icon: "push_pin", href: "https://pinterest.com" },
   ],
-  payments: ["UPI", "Cards", "COD"],
+  payments: ["UPI", "Cards", "NetBanking"],
 } as const;
 
 export const features = {
-  cod: process.env.NEXT_PUBLIC_ENABLE_COD !== "false",
+  cod: false,
   razorpay: process.env.NEXT_PUBLIC_ENABLE_RAZORPAY !== "false",
 } as const;
 
