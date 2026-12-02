@@ -5,10 +5,6 @@ import type { LedColor } from "@/config/product-details";
 import type { ProductCustomizationConfig } from "@/config/personalization";
 import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/utils";
-import {
-  detectMockupVariant,
-  ProductMockupPreview,
-} from "./ProductMockupPreview";
 
 export type UploadedCustomerPhoto = {
   url: string;
@@ -21,9 +17,6 @@ export type UploadedCustomerPhoto = {
  * music/song link or audio clip, LED colour swatches, and layout notes).
  */
 export function PersonalizeCard({
-  productSlug = "",
-  productTitle = "",
-  productImage = "/images/shop/hero.jpg",
   config,
   photos,
   uploadingPhoto,
@@ -44,7 +37,6 @@ export function PersonalizeCard({
   notes,
   onNotesChange,
   validationError,
-  onPreview,
 }: {
   productSlug?: string;
   productTitle?: string;
@@ -363,33 +355,6 @@ export function PersonalizeCard({
             onChange={(e) => onNotesChange(e.target.value)}
             placeholder="e.g. keep the whole face in frame, names at the bottom"
             className="w-full rounded-[14px] border border-line bg-white px-4 py-3 font-body text-[15px] text-plum shadow-soft outline-none transition-all placeholder:text-plum-muted/60 focus:border-brand focus:ring-2 focus:ring-brand/20"
-          />
-        </div>
-      ) : null}
-
-      {photos.length > 0 || name.trim().length > 0 || musicText.trim().length > 0 ? (
-        <div className="flex flex-col gap-2 rounded-[16px] border border-brand/25 bg-surface/60 p-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[12px] font-bold uppercase tracking-wide text-brand-dark">
-              ✨ Live Preview
-            </span>
-            <button
-              type="button"
-              onClick={onPreview}
-              className="text-[12px] font-bold text-brand hover:underline"
-            >
-              Zoom &amp; Adjust Frame ↗
-            </button>
-          </div>
-          <ProductMockupPreview
-            compact
-            variant={detectMockupVariant(productSlug, productTitle, config)}
-            photoUrl={photos[0]?.url}
-            productImage={productImage}
-            name={name}
-            musicText={musicText}
-            audioUrl={audioUrl}
-            ledHex={ledColors?.find((c) => c.name === ledColor)?.hex}
           />
         </div>
       ) : null}
