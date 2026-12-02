@@ -86,6 +86,7 @@ export function ShopHero({
                     src={image}
                     alt=""
                     fill
+                    unoptimized={/^https?:\/\//i.test(image)}
                     sizes="(max-width: 1024px) 60vw, 280px"
                     className="object-cover"
                     priority

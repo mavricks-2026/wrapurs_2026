@@ -23,6 +23,14 @@ import {
 } from "./HeroAndBannerDrawers";
 import { CategoryDrawerContent, ProductDrawerContent } from "./CategoryAndProductDrawers";
 import { PersonalizationPreviewDrawer } from "./PersonalizationPreviewDrawer";
+import {
+  AboutHeroDrawerContent,
+  AboutStoryDrawerContent,
+  ShopHeroDrawerContent,
+  ShopSupportDrawerContent,
+} from "./ShopAndAboutDrawers";
+
+type StudioPageTab = "home" | "shop" | "about";
 
 type ActiveDrawer =
   | null
@@ -30,6 +38,10 @@ type ActiveDrawer =
   | { kind: "hero-text" }
   | { kind: "hero-slides" }
   | { kind: "theme" }
+  | { kind: "shop-hero" }
+  | { kind: "shop-support" }
+  | { kind: "about-hero" }
+  | { kind: "about-story" }
   | { kind: "category"; category: CategoryAdminRow | null; initialParentId?: string }
   | {
       kind: "product";
@@ -47,6 +59,7 @@ type ActiveDrawer =
     };
 
 export function VisualStudioClient({
+  initialPage = "home",
   initialSettings,
   initialCategories,
   initialProducts,
@@ -54,6 +67,7 @@ export function VisualStudioClient({
   initialBuiltinRules,
   linkOptions,
 }: {
+  initialPage?: StudioPageTab;
   initialSettings: SiteSettings;
   initialCategories: CategoryAdminRow[];
   initialProducts: ProductAdminRow[];
@@ -62,6 +76,7 @@ export function VisualStudioClient({
   linkOptions: HeroLinkOption[];
 }) {
   const router = useRouter();
+  const [activePage, setActivePage] = useState<StudioPageTab>(initialPage);
   const [settings, setSettings] = useState<SiteSettings>(initialSettings);
   const [previewTheme, setPreviewTheme] = useState<SiteSettings["theme"]>(initialSettings.theme);
   const [categories, setCategories] = useState<CategoryAdminRow[]>(initialCategories);
@@ -312,11 +327,11 @@ export function VisualStudioClient({
             + Add Product
           </button>
           <Link
-            href="/"
+            href={activePage === "shop" ? "/shop" : activePage === "about" ? "/about" : "/"}
             target="_blank"
             className="rounded-full border border-line bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-plum-muted hover:border-brand hover:text-brand"
           >
-            Live Site ↗
+            Live {activePage === "home" ? "Home" : activePage === "shop" ? "Shop" : "About"} ↗
           </Link>
         </div>
       </div>
@@ -384,11 +399,37 @@ export function VisualStudioClient({
               />
             </div>
 
-            <div className="flex items-center gap-2 text-[12px] font-semibold text-plum-muted">
+            <div className="flex items-center gap-4">
+              <nav aria-label="Website Page Switcher" className="flex items-center gap-4">
+                {(
+                  [
+                    { id: "home", label: "HOME" },
+                    { id: "shop", label: "SHOP" },
+                    { id: "about", label: "ABOUT" },
+                  ] as const
+                ).map((tab) => {
+                  const isTabActive = activePage === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActivePage(tab.id)}
+                      className={`relative py-1 font-mono text-[12px] font-semibold uppercase tracking-[0.14em] transition-colors ${
+                        isTabActive
+                          ? "text-brand after:absolute after:bottom-[-2px] after:left-0 after:h-[2px] after:w-full after:bg-brand after:content-['']"
+                          : "text-plum-muted hover:text-brand"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </nav>
+
               <button
                 type="button"
                 onClick={() => setDrawer({ kind: "theme" })}
-                className="rounded-full border border-line bg-surface px-3 py-1 text-plum hover:border-brand"
+                className="rounded-full border border-line bg-surface px-3 py-1 text-[12px] font-semibold text-plum hover:border-brand"
               >
                 🎨 Theme
               </button>
@@ -423,8 +464,10 @@ export function VisualStudioClient({
           </div>
         </div>
 
-        {/* 3. Clickable Hero Banner + Swipeable Arch Photos */}
-        <section className="px-4 py-8 sm:px-8 sm:py-10" style={{ backgroundColor: previewTheme.surfaceBg }}>
+        {/* 3. HOME PAGE SECTIONS: Hero Banner + Category Grid */}
+        {activePage === "home" ? (
+          <>
+            <section className="px-4 py-8 sm:px-8 sm:py-10" style={{ backgroundColor: previewTheme.surfaceBg }}>
           <div
             className={`mx-auto grid max-w-5xl items-center gap-8 ${
               viewport === "mobile" ? "grid-cols-1" : "grid-cols-1 md:grid-cols-12"
@@ -596,8 +639,69 @@ export function VisualStudioClient({
             </div>
           </div>
         </section>
+          </>
+        ) : null}
 
-        {/* 5. Clickable Store Products + Built-in Inputs Grid */}
+        {/* 3B. SHOP PAGE TOP BANNER */}
+        {activePage === "shop" ? (
+          <section className="px-4 pt-6 sm:px-8" style={{ backgroundColor: previewTheme.surfaceBg }}>
+            <div className="mx-auto max-w-5xl">
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setDrawer({ kind: "shop-hero" })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") setDrawer({ kind: "shop-hero" });
+                }}
+                className="group relative flex cursor-pointer flex-col items-center justify-between gap-6 overflow-hidden rounded-[24px] border-2 border-dashed border-brand/30 p-6 transition-all hover:border-brand sm:flex-row sm:p-8"
+                style={{ backgroundColor: previewTheme.sectionBg }}
+              >
+                <div className="flex-1 text-center sm:text-left">
+                  <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-brand-dark shadow-sm">
+                    ✎ Click to Edit Shop Banner &amp; Photo
+                  </span>
+                  <h2 className="font-display text-[36px] leading-tight text-plum sm:text-[44px]">
+                    {settings.shopPage.title}
+                  </h2>
+                  <p className="mt-2 max-w-xl text-[14.5px] leading-relaxed text-plum-muted">
+                    {settings.shopPage.subtitle}
+                  </p>
+                  <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
+                    {settings.shopPage.stat1 ? (
+                      <span className="rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-brand-dark shadow-soft">
+                        ✦ {settings.shopPage.stat1}
+                      </span>
+                    ) : null}
+                    {settings.shopPage.stat2 ? (
+                      <span className="rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-brand-dark shadow-soft">
+                        🎁 {settings.shopPage.stat2}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+
+                {settings.shopPage.image ? (
+                  <div className="relative h-56 w-48 shrink-0 overflow-hidden rounded-t-full rounded-b-[20px] border-4 border-white bg-white shadow-card">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={settings.shopPage.image}
+                      alt="Shop hero preview"
+                      className="h-full w-full object-cover"
+                    />
+                    {settings.shopPage.imageBadge ? (
+                      <span className="absolute bottom-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-brand-dark shadow">
+                        {settings.shopPage.imageBadge}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* 5. Clickable Store Products + Built-in Inputs Grid (Shown on HOME and SHOP) */}
+        {activePage === "home" || activePage === "shop" ? (
         <section className="px-4 py-8 sm:px-8" style={{ backgroundColor: previewTheme.surfaceBg }}>
           <div className="mx-auto max-w-5xl">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -894,6 +998,141 @@ export function VisualStudioClient({
             )}
           </div>
         </section>
+        ) : null}
+
+        {/* 5B. SHOP PAGE SUPPORT CTA BANNER */}
+        {activePage === "shop" ? (
+          <section className="px-4 pb-8 sm:px-8" style={{ backgroundColor: previewTheme.surfaceBg }}>
+            <div className="mx-auto max-w-5xl">
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setDrawer({ kind: "shop-support" })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") setDrawer({ kind: "shop-support" });
+                }}
+                className="flex cursor-pointer flex-col items-center justify-between gap-4 rounded-[22px] border-2 border-dashed border-brand/30 p-6 transition-all hover:border-brand sm:flex-row"
+                style={{ backgroundColor: previewTheme.sectionBg }}
+              >
+                <div>
+                  <span className="mb-1 inline-block rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-brand-dark">
+                    ✎ Click to Edit Support Banner
+                  </span>
+                  <h4 className="font-display text-[22px] text-plum">
+                    {settings.shopPage.supportTitle}
+                  </h4>
+                  <p className="mt-1 text-[13.5px] text-plum-muted">
+                    {settings.shopPage.supportSubtitle}
+                  </p>
+                </div>
+                <span
+                  className="shrink-0 rounded-full px-5 py-2.5 text-[12.5px] font-bold uppercase tracking-wider text-white"
+                  style={{ backgroundColor: previewTheme.brandColor }}
+                >
+                  {settings.shopPage.supportCtaLabel}
+                </span>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* 6. ABOUT PAGE SECTIONS */}
+        {activePage === "about" ? (
+          <div style={{ backgroundColor: previewTheme.surfaceBg }}>
+            <section className="px-4 pt-6 sm:px-8">
+              <div className="mx-auto max-w-5xl">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setDrawer({ kind: "about-hero" })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") setDrawer({ kind: "about-hero" });
+                  }}
+                  className="flex cursor-pointer flex-col items-center justify-between gap-6 rounded-[24px] border-2 border-dashed border-brand/30 p-6 transition-all hover:border-brand sm:flex-row sm:p-8"
+                  style={{ backgroundColor: previewTheme.sectionBg }}
+                >
+                  <div className="flex-1 text-center sm:text-left">
+                    <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-brand-dark shadow-sm">
+                      ✎ Click to Edit About Hero &amp; Photo
+                    </span>
+                    <p className="text-[11.5px] font-bold uppercase tracking-wider text-brand">
+                      {settings.aboutPage.eyebrow}
+                    </p>
+                    <h2 className="mt-1 font-display text-[36px] leading-tight text-plum sm:text-[44px]">
+                      {settings.aboutPage.title}
+                    </h2>
+                    <p className="mt-2 max-w-xl text-[14.5px] leading-relaxed text-plum-muted">
+                      {settings.aboutPage.subtitle}
+                    </p>
+                    <span
+                      className="mt-4 inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-[12.5px] font-bold uppercase tracking-wider text-white"
+                      style={{ backgroundColor: previewTheme.brandColor }}
+                    >
+                      {settings.aboutPage.ctaLabel} →
+                    </span>
+                  </div>
+
+                  {settings.aboutPage.heroImage ? (
+                    <div className="relative h-56 w-48 shrink-0 overflow-hidden rounded-t-full rounded-b-[20px] border-4 border-white bg-white shadow-card">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={settings.aboutPage.heroImage}
+                        alt="About story preview"
+                        className="h-full w-full object-cover"
+                      />
+                      {settings.aboutPage.imageBadge ? (
+                        <span className="absolute bottom-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-brand-dark shadow">
+                          {settings.aboutPage.imageBadge}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            </section>
+
+            <section className="px-4 py-8 sm:px-8">
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setDrawer({ kind: "about-story" })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") setDrawer({ kind: "about-story" });
+                }}
+                className="mx-auto max-w-5xl cursor-pointer rounded-[24px] border-2 border-dashed border-brand/25 bg-white/80 p-6 transition-all hover:border-brand sm:p-8"
+              >
+                <div className="mx-auto max-w-3xl text-center">
+                  <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-section px-3 py-1 text-[11px] font-bold text-brand-dark">
+                    ✎ Click to Edit Brand Story &amp; Highlight Cards
+                  </span>
+                  <h3 className="font-display text-[28px] text-plum sm:text-[34px]">
+                    {settings.aboutPage.storyHeading}
+                  </h3>
+                  <div className="mt-4 space-y-3 text-[14.5px] leading-relaxed text-plum-muted">
+                    {settings.aboutPage.storyParagraphs.map((para, i) => (
+                      <p key={i}>{para}</p>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-8 grid gap-4 sm:grid-cols-3">
+                  {settings.aboutPage.pillars.map((pillar, i) => (
+                    <div
+                      key={`${pillar.title}-${i}`}
+                      className="flex flex-col gap-2 rounded-[18px] border border-line bg-surface/60 p-4"
+                    >
+                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-brand shadow-sm">
+                        <Icon name={pillar.icon || "auto_awesome"} className="text-[20px]" />
+                      </span>
+                      <p className="font-display text-[20px] text-plum">{pillar.title}</p>
+                      <p className="text-[13px] text-plum-muted">{pillar.description}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          </div>
+        ) : null}
       </div>
 
       {/* Contextual Slide-Over Edit Drawers */}
@@ -909,7 +1148,15 @@ export function VisualStudioClient({
                 ? "Hero Arch Photos & Click Destinations"
                 : drawer?.kind === "theme"
                   ? "Website Colors & Brand Theme"
-                  : drawer?.kind === "category"
+                  : drawer?.kind === "shop-hero"
+                    ? "Edit Shop Page Banner"
+                    : drawer?.kind === "shop-support"
+                      ? "Edit Shop Support Box"
+                      : drawer?.kind === "about-hero"
+                        ? "Edit About Page Hero"
+                        : drawer?.kind === "about-story"
+                          ? "Edit Story & Highlight Cards"
+                          : drawer?.kind === "category"
                     ? drawer.category
                       ? `Edit Category: ${drawer.category.name}`
                       : "Create New Category"
@@ -961,6 +1208,34 @@ export function VisualStudioClient({
             theme={previewTheme}
             onPreviewChange={setPreviewTheme}
             onSave={(patch) => saveSettingsPatch(patch, "Updated website theme colors.")}
+          />
+        ) : null}
+
+        {drawer?.kind === "shop-hero" ? (
+          <ShopHeroDrawerContent
+            shopPage={settings.shopPage}
+            onSave={(patch) => saveSettingsPatch(patch, "Updated Shop page banner.")}
+          />
+        ) : null}
+
+        {drawer?.kind === "shop-support" ? (
+          <ShopSupportDrawerContent
+            shopPage={settings.shopPage}
+            onSave={(patch) => saveSettingsPatch(patch, "Updated Shop support box.")}
+          />
+        ) : null}
+
+        {drawer?.kind === "about-hero" ? (
+          <AboutHeroDrawerContent
+            aboutPage={settings.aboutPage}
+            onSave={(patch) => saveSettingsPatch(patch, "Updated About hero banner.")}
+          />
+        ) : null}
+
+        {drawer?.kind === "about-story" ? (
+          <AboutStoryDrawerContent
+            aboutPage={settings.aboutPage}
+            onSave={(patch) => saveSettingsPatch(patch, "Updated About story & highlight cards.")}
           />
         ) : null}
 

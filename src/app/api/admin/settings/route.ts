@@ -36,6 +36,8 @@ export async function POST(request: Request) {
     try {
       revalidatePath("/", "layout");
       revalidatePath("/");
+      revalidatePath("/shop");
+      revalidatePath("/about");
       revalidatePath("/admin/settings");
       revalidatePath("/admin/studio");
     } catch (revalErr) {

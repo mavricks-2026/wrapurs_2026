@@ -1,12 +1,19 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { hero } from "@/config/content";
+import { shopHero, shopSupportCta } from "@/config/catalog";
 import { colors } from "@/config/theme";
 import { site } from "@/config/site";
 
 export type HeroSlide = {
   imageUrl: string;
   href: string;
+};
+
+export type AboutPillar = {
+  icon: string;
+  title: string;
+  description: string;
 };
 
 export type SiteSettings = {
@@ -38,6 +45,31 @@ export type SiteSettings = {
     email: string;
     hours: string;
   };
+  shopPage: {
+    title: string;
+    highlight: string;
+    subtitle: string;
+    image: string;
+    imageBadge: string;
+    stat1: string;
+    stat2: string;
+    supportTitle: string;
+    supportSubtitle: string;
+    supportCtaLabel: string;
+  };
+  aboutPage: {
+    eyebrow: string;
+    title: string;
+    highlight: string;
+    subtitle: string;
+    heroImage: string;
+    imageBadge: string;
+    storyHeading: string;
+    storyParagraphs: string[];
+    pillars: AboutPillar[];
+    ctaLabel: string;
+    ctaHref: string;
+  };
 };
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -68,6 +100,51 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     whatsapp: site.contact.whatsapp,
     email: site.contact.email,
     hours: site.contact.hours,
+  },
+  shopPage: {
+    title: shopHero.title,
+    highlight: shopHero.highlight,
+    subtitle: shopHero.subtitle,
+    image: shopHero.image,
+    imageBadge: shopHero.imageBadge,
+    stat1: shopHero.stats[0]?.label ?? "100% Handcrafted",
+    stat2: shopHero.stats[1]?.label ?? "Custom Engraved",
+    supportTitle: shopSupportCta.title,
+    supportSubtitle: shopSupportCta.subtitle,
+    supportCtaLabel: shopSupportCta.cta,
+  },
+  aboutPage: {
+    eyebrow: "Our Story",
+    title: "Handcrafted With Heart",
+    highlight: "Heart",
+    subtitle:
+      "WrapUrs turns your favourite photos, names, songs and memories into bespoke handcrafted keepsakes made to last.",
+    heroImage: "/images/shop/hero.jpg",
+    imageBadge: "Crafted in Mumbai",
+    storyHeading: "Every gift carries a personal story",
+    storyParagraphs: [
+      "What started as a small boutique studio helping people turn everyday memories into meaningful gifts has grown into WrapUrs — a handcrafted personalization atelier trusted across India.",
+      "From laser-etched photo lamps and custom name jewellery to multi-photo keepsake albums and musical plaques, every piece is reviewed manually by our makers before crafting and packed gift-ready.",
+    ],
+    pillars: [
+      {
+        icon: "volunteer_activism",
+        title: "Handcrafted to Order",
+        description: "Every keepsake is engraved, assembled and finished individually — never mass-produced.",
+      },
+      {
+        icon: "visibility",
+        title: "Reviewed Before Crafting",
+        description: "Our design team manually checks every photo crop, name spelling and layout note.",
+      },
+      {
+        icon: "featured_seasonal_and_gifts",
+        title: "Gift-Ready Packaging",
+        description: "Delivered in protective keepsake boxes across India, ready to surprise someone special.",
+      },
+    ],
+    ctaLabel: "Explore the Shop",
+    ctaHref: "/shop",
   },
 };
 
@@ -136,6 +213,8 @@ export async function getSiteSettings(): Promise<SiteSettings> {
     const heroContent = (map.get("hero") as Partial<SiteSettings["hero"]>) ?? {};
     const announcement = (map.get("announcement") as Partial<SiteSettings["announcement"]>) ?? {};
     const contact = (map.get("contact") as Partial<SiteSettings["contact"]>) ?? {};
+    const shopPage = (map.get("shopPage") as Partial<SiteSettings["shopPage"]>) ?? {};
+    const aboutPage = (map.get("aboutPage") as Partial<SiteSettings["aboutPage"]>) ?? {};
 
     memorySettings = {
       theme: { ...DEFAULT_SETTINGS.theme, ...memorySettings.theme, ...theme },
@@ -151,6 +230,18 @@ export async function getSiteSettings(): Promise<SiteSettings> {
       }),
       announcement: { ...DEFAULT_SETTINGS.announcement, ...memorySettings.announcement, ...announcement },
       contact: { ...DEFAULT_SETTINGS.contact, ...memorySettings.contact, ...contact },
+      shopPage: { ...DEFAULT_SETTINGS.shopPage, ...memorySettings.shopPage, ...shopPage },
+      aboutPage: {
+        ...DEFAULT_SETTINGS.aboutPage,
+        ...memorySettings.aboutPage,
+        ...aboutPage,
+        storyParagraphs: Array.isArray(aboutPage.storyParagraphs)
+          ? aboutPage.storyParagraphs
+          : memorySettings.aboutPage.storyParagraphs,
+        pillars: Array.isArray(aboutPage.pillars)
+          ? aboutPage.pillars
+          : memorySettings.aboutPage.pillars,
+      },
     };
 
     return memorySettings;
@@ -178,6 +269,19 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
   if (normalizedHero) memorySettings.hero = normalizedHero;
   if (input.announcement) memorySettings.announcement = { ...memorySettings.announcement, ...input.announcement };
   if (input.contact) memorySettings.contact = { ...memorySettings.contact, ...input.contact };
+  if (input.shopPage) memorySettings.shopPage = { ...memorySettings.shopPage, ...input.shopPage };
+  if (input.aboutPage) {
+    memorySettings.aboutPage = {
+      ...memorySettings.aboutPage,
+      ...input.aboutPage,
+      storyParagraphs: Array.isArray(input.aboutPage.storyParagraphs)
+        ? input.aboutPage.storyParagraphs
+        : memorySettings.aboutPage.storyParagraphs,
+      pillars: Array.isArray(input.aboutPage.pillars)
+        ? input.aboutPage.pillars
+        : memorySettings.aboutPage.pillars,
+    };
+  }
 
   // Persist to Prisma concurrently
   try {
@@ -223,6 +327,28 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
           where: { key: "contact" },
           update: { value: val },
           create: { key: "contact", value: val },
+        })
+      );
+    }
+
+    if (input.shopPage) {
+      const val = memorySettings.shopPage as unknown as Prisma.InputJsonValue;
+      promises.push(
+        prisma.setting.upsert({
+          where: { key: "shopPage" },
+          update: { value: val },
+          create: { key: "shopPage", value: val },
+        })
+      );
+    }
+
+    if (input.aboutPage) {
+      const val = memorySettings.aboutPage as unknown as Prisma.InputJsonValue;
+      promises.push(
+        prisma.setting.upsert({
+          where: { key: "aboutPage" },
+          update: { value: val },
+          create: { key: "aboutPage", value: val },
         })
       );
     }

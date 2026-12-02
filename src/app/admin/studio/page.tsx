@@ -10,12 +10,22 @@ import { VisualStudioClient } from "./VisualStudioClient";
 
 export const metadata: Metadata = { title: "Admin · Visual Store Editor" };
 
+type StudioSearchParams = Promise<{ page?: string }>;
+
 /**
  * `/admin/studio` — Website-style Visual Storefront Editor where the admin
- * can click directly on banners, hero photos, categories, and product cards to
- * edit, add items, and preview customer Photo/Name/Music input rules live.
+ * can switch between HOME, SHOP, and ABOUT pages and click directly on
+ * banners, hero photos, categories, and product cards to edit or add items.
  */
-export default async function AdminStudioPage() {
+export default async function AdminStudioPage({
+  searchParams,
+}: {
+  searchParams: StudioSearchParams;
+}) {
+  const sp = await searchParams;
+  const initialPage =
+    sp.page === "shop" ? "shop" : sp.page === "about" ? "about" : "home";
+
   const [settings, rawCategories, productsPage, mergedProducts, builtinRules] =
     await Promise.all([
       getSiteSettings(),
@@ -32,6 +42,7 @@ export default async function AdminStudioPage() {
 
   const linkOptions: HeroLinkOption[] = [
     { label: "All Products (Shop)", href: "/shop", group: "Pages" },
+    { label: "Our Story (About)", href: "/about", group: "Pages" },
     { label: "Special Offers", href: "/offers", group: "Pages" },
     ...categories.map((cat) => ({
       label: cat.parentId ? `↳ ${cat.name}` : cat.name,
@@ -47,6 +58,7 @@ export default async function AdminStudioPage() {
 
   return (
     <VisualStudioClient
+      initialPage={initialPage}
       initialSettings={settings}
       initialCategories={categories}
       initialProducts={productsPage.items}

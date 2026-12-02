@@ -8,7 +8,15 @@ import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { Reveal } from "@/components/motion";
 
 /** SupportCta — "Can't find what you need?" banner with a WhatsApp CTA. */
-export function SupportCta() {
+export function SupportCta({
+  title = shopSupportCta.title,
+  subtitle = shopSupportCta.subtitle,
+  ctaLabel = shopSupportCta.cta,
+}: {
+  title?: string;
+  subtitle?: string;
+  ctaLabel?: string;
+} = {}) {
   return (
     <section className="pb-16 pt-4">
       <Container>
@@ -20,10 +28,10 @@ export function SupportCta() {
               </span>
               <div>
                 <h2 className="font-display text-[24px] leading-tight text-plum">
-                  {shopSupportCta.title}
+                  {title}
                 </h2>
                 <p className="mt-1 max-w-xl font-body text-[14px] leading-relaxed text-plum-muted">
-                  {shopSupportCta.subtitle}
+                  {subtitle}
                 </p>
               </div>
             </div>
@@ -35,7 +43,7 @@ export function SupportCta() {
               className="inline-flex shrink-0 items-center gap-2 rounded-full bg-brand px-5 py-3 font-mono uppercase tracking-[0.12em] text-[14px] font-semibold text-white shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-dark"
             >
               <WhatsAppIcon className="h-[18px] w-[18px]" />
-              {shopSupportCta.cta}
+              {ctaLabel}
             </a>
           </div>
         </Reveal>
