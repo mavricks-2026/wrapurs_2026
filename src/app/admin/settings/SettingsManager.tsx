@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { HeroSlide, SiteSettings } from "@/services/settings.service";
 import { DEFAULT_SETTINGS } from "@/services/settings.service";
+import { VideoSectionEditor } from "../studio/VideoSectionDrawer";
 
 export type HeroLinkOption = {
   label: string;
@@ -86,7 +87,9 @@ export function SettingsManager({
     };
   });
   const [savedSnapshot, setSavedSnapshot] = useState<string>(() => JSON.stringify(settings));
-  const [activeTab, setActiveTab] = useState<"hero" | "theme" | "announcement" | "contact">("hero");
+  const [activeTab, setActiveTab] = useState<
+    "hero" | "videos" | "theme" | "announcement" | "contact"
+  >("hero");
   const isDirty = JSON.stringify(settings) !== savedSnapshot;
   const [saving, setSaving] = useState(false);
   const [uploadingHero, setUploadingHero] = useState(false);
@@ -276,6 +279,15 @@ export function SettingsManager({
           }`}
         >
           Main Screen (Hero Section)
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("videos")}
+          className={`rounded-full px-4 py-2 text-[14px] font-bold transition-all ${
+            activeTab === "videos" ? "bg-brand text-white shadow-soft" : "text-plum-muted hover:bg-section hover:text-plum"
+          }`}
+        >
+          Product Videos ({settings.videoSection.items.length})
         </button>
         <button
           type="button"
@@ -1110,6 +1122,23 @@ export function SettingsManager({
               />
             </div>
           </div>
+        </div>
+      )}
+
+      {activeTab === "videos" && (
+        <div className="rounded-[20px] border border-line bg-white p-6 shadow-soft">
+          <h3 className="font-display text-[22px] font-bold text-plum">
+            Homepage Product Videos Showcase
+          </h3>
+          <p className="mt-1 mb-5 text-[13px] text-plum-muted">
+            Add showcase videos about products on the main page. Clicking any video opens that
+            product&apos;s buy &amp; personalize section.
+          </p>
+          <VideoSectionEditor
+            value={settings.videoSection}
+            onChange={(next) => setSettings((prev) => ({ ...prev, videoSection: next }))}
+            linkOptions={linkOptions}
+          />
         </div>
       )}
 

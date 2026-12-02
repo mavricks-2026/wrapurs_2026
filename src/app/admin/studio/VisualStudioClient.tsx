@@ -29,6 +29,7 @@ import {
   ShopHeroDrawerContent,
   ShopSupportDrawerContent,
 } from "./ShopAndAboutDrawers";
+import { VideoSectionDrawerContent } from "./VideoSectionDrawer";
 
 type StudioPageTab = "home" | "shop" | "about";
 
@@ -37,6 +38,7 @@ type ActiveDrawer =
   | { kind: "announcement" }
   | { kind: "hero-text" }
   | { kind: "hero-slides" }
+  | { kind: "videos" }
   | { kind: "theme" }
   | { kind: "shop-hero" }
   | { kind: "shop-support" }
@@ -300,6 +302,13 @@ export function VisualStudioClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setDrawer({ kind: "videos" })}
+            className="rounded-full border border-line bg-surface px-3.5 py-1.5 text-[12.5px] font-bold text-plum hover:border-brand hover:text-brand"
+          >
+            🎬 Product Videos
+          </button>
           <button
             type="button"
             onClick={() => setDrawer({ kind: "theme" })}
@@ -1002,6 +1011,93 @@ export function VisualStudioClient({
         </section>
         ) : null}
 
+        {/* 5A. HOME PAGE PRODUCT SHOWCASE VIDEOS */}
+        {activePage === "home" ? (
+          <section
+            className="border-t border-line px-4 py-8 sm:px-8"
+            style={{ backgroundColor: previewTheme.sectionBg }}
+          >
+            <div className="mx-auto max-w-5xl">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="mb-1 inline-block rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-brand-dark shadow-sm">
+                    Shoppable Product Videos
+                  </span>
+                  <h3 className="font-display text-[28px] text-plum">
+                    {settings.videoSection.title}
+                  </h3>
+                  <p className="text-[13px] text-plum-muted">
+                    {settings.videoSection.enabled
+                      ? settings.videoSection.subtitle || "Customers click any video to buy the product"
+                      : "Section currently hidden on homepage"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDrawer({ kind: "videos" })}
+                  className="rounded-full bg-brand px-4 py-2 text-[12.5px] font-bold text-white shadow-soft hover:bg-brand-dark"
+                >
+                  ✎ Manage Product Videos ({settings.videoSection.items.length})
+                </button>
+              </div>
+
+              {settings.videoSection.items.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setDrawer({ kind: "videos" })}
+                  className="flex w-full flex-col items-center justify-center gap-2 rounded-[22px] border-2 border-dashed border-brand/45 bg-white/80 p-8 text-center transition-colors hover:border-brand hover:bg-white"
+                >
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-section text-[22px]">
+                    🎬
+                  </span>
+                  <span className="font-display text-[22px] text-plum">
+                    Add Shoppable Product Videos
+                  </span>
+                  <span className="max-w-md text-[13px] text-plum-muted">
+                    Upload short MP4 clips or paste YouTube / Shorts links and link each video to
+                    a product. Shoppers click a video and go straight to buy!
+                  </span>
+                </button>
+              ) : (
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                  {settings.videoSection.items.map((vid) => (
+                    <button
+                      key={vid.id}
+                      type="button"
+                      onClick={() => setDrawer({ kind: "videos" })}
+                      className="group relative flex aspect-[9/14] flex-col justify-end overflow-hidden rounded-[20px] border border-line bg-black text-left shadow-soft transition-transform hover:-translate-y-0.5"
+                    >
+                      {vid.videoUrl.includes("youtube.com") || vid.videoUrl.includes("youtu.be") ? (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-plum/85 p-3 text-center text-white">
+                          <Icon name="play_circle" className="text-[36px] text-white" />
+                          <span className="text-[11px] font-semibold opacity-90">YouTube Reel</span>
+                        </div>
+                      ) : (
+                        <video
+                          src={vid.videoUrl}
+                          muted
+                          loop
+                          playsInline
+                          className="absolute inset-0 h-full w-full object-cover"
+                        />
+                      )}
+                      <span className="absolute right-2.5 top-2.5 z-10 rounded-full bg-white/95 px-2.5 py-0.5 text-[10.5px] font-bold text-plum shadow">
+                        ✎ Edit
+                      </span>
+                      <div className="relative z-10 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-3 text-white">
+                        <p className="truncate text-[12.5px] font-bold">{vid.title}</p>
+                        <p className="truncate text-[11px] text-white/80">
+                          Opens: {vid.href}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        ) : null}
+
         {/* 5B. SHOP PAGE SUPPORT CTA BANNER */}
         {activePage === "shop" ? (
           <section className="px-4 pb-8 sm:px-8" style={{ backgroundColor: previewTheme.surfaceBg }}>
@@ -1148,7 +1244,9 @@ export function VisualStudioClient({
               ? "Edit Hero Headline & Buttons"
               : drawer?.kind === "hero-slides"
                 ? "Hero Arch Photos & Click Destinations"
-                : drawer?.kind === "theme"
+                : drawer?.kind === "videos"
+                  ? "Homepage Product Videos"
+                  : drawer?.kind === "theme"
                   ? "Website Colors & Brand Theme"
                   : drawer?.kind === "shop-hero"
                     ? "Edit Shop Page Banner"
@@ -1202,6 +1300,14 @@ export function VisualStudioClient({
             settings={settings}
             linkOptions={linkOptions}
             onSave={(patch) => saveSettingsPatch(patch, "Updated hero photos & links.")}
+          />
+        ) : null}
+
+        {drawer?.kind === "videos" ? (
+          <VideoSectionDrawerContent
+            videoSection={settings.videoSection}
+            linkOptions={linkOptions}
+            onSave={(patch) => saveSettingsPatch(patch, "Saved homepage product videos.")}
           />
         ) : null}
 

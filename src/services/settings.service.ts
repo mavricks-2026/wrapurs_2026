@@ -16,6 +16,14 @@ export type AboutPillar = {
   description: string;
 };
 
+export type HomepageVideoItem = {
+  id: string;
+  videoUrl: string;
+  href: string;
+  title: string;
+  badge?: string;
+};
+
 export type SiteSettings = {
   theme: {
     brandColor: string;
@@ -69,6 +77,14 @@ export type SiteSettings = {
     pillars: AboutPillar[];
     ctaLabel: string;
     ctaHref: string;
+  };
+  videoSection: {
+    enabled: boolean;
+    title: string;
+    highlight: string;
+    subtitle: string;
+    hideHowItWorks: boolean;
+    items: HomepageVideoItem[];
   };
 };
 
@@ -146,7 +162,56 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     ctaLabel: "Explore the Shop",
     ctaHref: "/shop",
   },
+  videoSection: {
+    enabled: true,
+    title: "Watch Keepsakes In Action",
+    highlight: "Action",
+    subtitle: "Tap any product reel to customize & order yours",
+    hideHowItWorks: false,
+    items: [],
+  },
 };
+
+function normalizeVideoSection(
+  raw: Partial<SiteSettings["videoSection"]> | undefined,
+): SiteSettings["videoSection"] {
+  const merged = { ...DEFAULT_SETTINGS.videoSection, ...(raw ?? {}) };
+  const rawItems = Array.isArray(raw?.items) ? raw.items : DEFAULT_SETTINGS.videoSection.items;
+  const items: HomepageVideoItem[] = rawItems
+    .map((entry, idx): HomepageVideoItem | null => {
+      if (!entry || typeof entry !== "object") return null;
+      const e = entry as Record<string, unknown>;
+      const videoUrl = typeof e.videoUrl === "string" ? e.videoUrl.trim().slice(0, 500) : "";
+      if (!videoUrl || (!videoUrl.startsWith("/") && !/^https?:\/\//i.test(videoUrl))) {
+        return null;
+      }
+      const id =
+        typeof e.id === "string" && e.id.trim()
+          ? e.id.trim().slice(0, 64)
+          : `vid-${idx + 1}`;
+      const href = sanitizeSlideHref(e.href, "/shop");
+      const title =
+        typeof e.title === "string" && e.title.trim()
+          ? e.title.trim().slice(0, 120)
+          : `Featured Keepsake #${idx + 1}`;
+      const badge =
+        typeof e.badge === "string" && e.badge.trim()
+          ? e.badge.trim().slice(0, 30)
+          : undefined;
+      return { id, videoUrl, href, title, badge };
+    })
+    .filter((v): v is HomepageVideoItem => v !== null)
+    .slice(0, 12);
+
+  return {
+    enabled: Boolean(merged.enabled),
+    title: merged.title.trim() || DEFAULT_SETTINGS.videoSection.title,
+    highlight: merged.highlight?.trim() ?? "",
+    subtitle: merged.subtitle?.trim() ?? "",
+    hideHowItWorks: Boolean(merged.hideHowItWorks),
+    items,
+  };
+}
 
 function sanitizeSlideHref(raw: unknown, fallback = "/shop"): string {
   const val = typeof raw === "string" ? raw.trim() : "";
@@ -215,6 +280,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
     const contact = (map.get("contact") as Partial<SiteSettings["contact"]>) ?? {};
     const shopPage = (map.get("shopPage") as Partial<SiteSettings["shopPage"]>) ?? {};
     const aboutPage = (map.get("aboutPage") as Partial<SiteSettings["aboutPage"]>) ?? {};
+    const videoSection = (map.get("videoSection") as Partial<SiteSettings["videoSection"]>) ?? {};
 
     memorySettings = {
       theme: { ...DEFAULT_SETTINGS.theme, ...memorySettings.theme, ...theme },
@@ -242,6 +308,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
           ? aboutPage.pillars
           : memorySettings.aboutPage.pillars,
       },
+      videoSection: normalizeVideoSection(videoSection),
     };
 
     return memorySettings;
@@ -281,6 +348,12 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
         ? input.aboutPage.pillars
         : memorySettings.aboutPage.pillars,
     };
+  }
+  if (input.videoSection) {
+    memorySettings.videoSection = normalizeVideoSection({
+      ...memorySettings.videoSection,
+      ...input.videoSection,
+    });
   }
 
   // Persist to Prisma concurrently
@@ -349,6 +422,17 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
           where: { key: "aboutPage" },
           update: { value: val },
           create: { key: "aboutPage", value: val },
+        })
+      );
+    }
+
+    if (input.videoSection) {
+      const val = memorySettings.videoSection as unknown as Prisma.InputJsonValue;
+      promises.push(
+        prisma.setting.upsert({
+          where: { key: "videoSection" },
+          update: { value: val },
+          create: { key: "videoSection", value: val },
         })
       );
     }

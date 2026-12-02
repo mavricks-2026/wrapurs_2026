@@ -1,6 +1,6 @@
 import { WaveDivider } from "@/components/ui/WaveDivider";
 import { getAllCategories } from "@/services/category.service";
-import { getTrendingProducts } from "@/services/product.service";
+import { getMergedProducts, getTrendingProducts } from "@/services/product.service";
 import { getSiteSettings } from "@/services/settings.service";
 import {
   CategoryGrid,
@@ -9,6 +9,7 @@ import {
   Newsletter,
   Testimonials,
   TrendingProducts,
+  VideoShowcase,
 } from "@/features/home/sections";
 
 /** The "view everything" tile that always points at the Shop page. */
@@ -18,9 +19,10 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function HomePage() {
-  const [dbCategories, trending, siteSettings] = await Promise.all([
+  const [dbCategories, trending, allProducts, siteSettings] = await Promise.all([
     getAllCategories(),
     getTrendingProducts(),
+    getMergedProducts(),
     getSiteSettings(),
   ]);
 
@@ -29,6 +31,9 @@ export default async function HomePage() {
     icon: category.icon,
     href: `/collections/${category.slug}`,
   }));
+
+  const showVideos =
+    siteSettings.videoSection.enabled && siteSettings.videoSection.items.length > 0;
 
   return (
     <>
@@ -40,8 +45,18 @@ export default async function HomePage() {
       />
       <WaveDivider flip />
       <TrendingProducts products={trending} />
-      <WaveDivider />
-      <HowItWorks />
+      {showVideos ? (
+        <>
+          <WaveDivider />
+          <VideoShowcase settings={siteSettings.videoSection} products={allProducts} />
+        </>
+      ) : null}
+      {!siteSettings.videoSection.hideHowItWorks ? (
+        <>
+          <WaveDivider />
+          <HowItWorks />
+        </>
+      ) : null}
       <WaveDivider flip />
       <Testimonials />
       <Newsletter />
