@@ -166,7 +166,9 @@ export function ProductForm({
   const router = useRouter();
   const [form, setForm] = useState<ProductFormState>(initial);
   const [slugTouched, setSlugTouched] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [categoryError, setCategoryError] = useState(false);
   const [categorySearch, setCategorySearch] = useState("");
   const [createdCategories, setCreatedCategories] = useState<CategoryAdminRow[]>([]);
@@ -262,6 +264,7 @@ export function ProductForm({
     if (!files || files.length === 0) return;
 
     setUploading(true);
+    setUploadError(null);
     try {
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
@@ -295,7 +298,7 @@ export function ProductForm({
         });
       }
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to upload image");
+      setUploadError(err instanceof Error ? err.message : "Failed to upload image");
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -385,42 +388,30 @@ export function ProductForm({
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className={labelClasses}>
-          Title *
+        <label className={`${labelClasses} sm:col-span-2`}>
+          Product Name *
           <input
             className={inputClasses}
             value={form.title}
             onChange={(e) => set("title", e.target.value)}
             maxLength={200}
-            required
-          />
-        </label>
-        <label className={labelClasses}>
-          Slug *
-          <input
-            className={inputClasses}
-            value={form.slug}
-            onChange={(e) => {
-              setSlugTouched(true);
-              set("slug", e.target.value);
-            }}
-            maxLength={200}
-            placeholder="auto-from-title"
+            placeholder="e.g. Personalized Heart Photo Lamp"
             required
           />
         </label>
         <label className={`${labelClasses} sm:col-span-2`}>
-          Description *
+          Short Description *
           <textarea
             className={`${inputClasses} min-h-[80px] resize-y`}
             value={form.description}
             onChange={(e) => set("description", e.target.value)}
             maxLength={2000}
+            placeholder="What makes this gift special?"
             required
           />
         </label>
         <label className={labelClasses}>
-          Price (₹) *
+          Selling Price (₹) *
           <input
             className={inputClasses}
             value={form.priceInr}
@@ -431,17 +422,29 @@ export function ProductForm({
           />
         </label>
         <label className={labelClasses}>
-          Compare-at price (₹, optional)
+          <span className="flex items-center justify-between gap-2">
+            <span>Original / MRP Price (₹, optional)</span>
+            {Number(form.compareAtInr) > Number(form.priceInr) && Number(form.priceInr) > 0 ? (
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-bold text-emerald-800">
+                {Math.round(
+                  ((Number(form.compareAtInr) - Number(form.priceInr)) /
+                    Number(form.compareAtInr)) *
+                    100,
+                )}
+                % OFF shown
+              </span>
+            ) : null}
+          </span>
           <input
             className={inputClasses}
             value={form.compareAtInr}
             onChange={(e) => set("compareAtInr", e.target.value)}
             inputMode="numeric"
-            placeholder="MRP shown struck-through"
+            placeholder="Strikethrough MRP e.g. 899"
           />
         </label>
         <label className={labelClasses}>
-          Status *
+          Store Visibility *
           <select
             className={inputClasses}
             value={form.status}
@@ -455,55 +458,74 @@ export function ProductForm({
           </select>
         </label>
         <label className={labelClasses}>
-          Badge (optional)
+          Highlight Ribbon Badge (optional)
           <input
             className={inputClasses}
             value={form.badge}
             onChange={(e) => set("badge", e.target.value)}
             maxLength={40}
-            placeholder='Ribbon text, e.g. "Bestseller"'
+            placeholder='e.g. "Bestseller" or "New"'
           />
         </label>
       </div>
 
-      <fieldset className="flex flex-col gap-3 rounded-[14px] border border-line bg-white/70 p-3">
-        <legend className="px-1 text-[12.5px] font-bold text-plum-muted">
-          Storefront presentation
-        </legend>
-        <label className={labelClasses}>
-          Tags (comma-separated)
-          <input
-            className={inputClasses}
-            value={form.tags}
-            onChange={(e) => set("tags", e.target.value)}
-            placeholder="trending, birthday, everyday"
-          />
-        </label>
-        <div className="flex flex-wrap items-center gap-4">
-          <label className="flex items-center gap-2 text-[12.5px] font-bold text-plum-muted">
+      <div className="flex flex-col gap-2 rounded-[14px] border border-line bg-white/70 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-plum">
             <input
               type="checkbox"
               checked={form.isFeatured}
               onChange={(e) => setFeatured(e.target.checked)}
             />
-            Feature on Home (Trending)
+            Show in &ldquo;Trending Now&rdquo; on Homepage
           </label>
-          <label className={`${labelClasses} w-40`}>
-            Home order
-            <input
-              className={inputClasses}
-              value={form.homeOrder}
-              onChange={(e) => set("homeOrder", e.target.value)}
-              inputMode="numeric"
-              placeholder="e.g. 1"
-            />
-          </label>
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((v) => !v)}
+            className="text-[12px] font-semibold text-plum-muted underline hover:text-brand"
+          >
+            {showAdvanced ? "Hide advanced options" : "Advanced (Page URL, Keywords & Position)"}
+          </button>
         </div>
-        <p className="text-[11.5px] text-plum-muted">
-          Featured products appear on the Home rail after the built-in keepsakes, ordered by
-          Home order (lower first). Tags drive the shop, collection and search filters.
-        </p>
-      </fieldset>
+
+        {showAdvanced ? (
+          <div className="grid gap-3 border-t border-line/60 pt-3 sm:grid-cols-3">
+            <label className={labelClasses}>
+              Product URL (Slug) *
+              <input
+                className={inputClasses}
+                value={form.slug}
+                onChange={(e) => {
+                  setSlugTouched(true);
+                  set("slug", e.target.value);
+                }}
+                maxLength={200}
+                placeholder="auto-from-name"
+                required
+              />
+            </label>
+            <label className={labelClasses}>
+              Search Keywords (comma-separated)
+              <input
+                className={inputClasses}
+                value={form.tags}
+                onChange={(e) => set("tags", e.target.value)}
+                placeholder="trending, birthday, couple"
+              />
+            </label>
+            <label className={labelClasses}>
+              Homepage Order (smaller = first)
+              <input
+                className={inputClasses}
+                value={form.homeOrder}
+                onChange={(e) => set("homeOrder", e.target.value)}
+                inputMode="numeric"
+                placeholder="e.g. 1"
+              />
+            </label>
+          </div>
+        ) : null}
+      </div>
 
       <fieldset
         className={`flex flex-col gap-3 rounded-[14px] border p-3.5 transition-colors ${
@@ -861,6 +883,9 @@ export function ProductForm({
             + Add URL Manually
           </button>
         </div>
+        {uploadError ? (
+          <p className="text-[12.5px] font-semibold text-red-600">{uploadError}</p>
+        ) : null}
       </fieldset>
 
       <fieldset className="flex flex-col gap-3 rounded-[14px] border border-line bg-white/70 p-3">

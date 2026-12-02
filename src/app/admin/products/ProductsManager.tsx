@@ -147,9 +147,23 @@ export function ProductsManager({
                 className="flex flex-col gap-2.5 rounded-[18px] border border-line bg-white p-4 shadow-soft"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-plum">{row.title}</p>
-                    <p className="truncate font-mono text-[12px] text-plum-muted">{row.slug}</p>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {row.images[0]?.url ? (
+                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-[10px] border border-line bg-surface">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={
+                            (row.images.find((i) => i.isPrimary) ?? row.images[0])?.url
+                          }
+                          alt={row.title}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    ) : null}
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-plum">{row.title}</p>
+                      <p className="truncate font-mono text-[12px] text-plum-muted">{row.slug}</p>
+                    </div>
                   </div>
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide ${
@@ -247,7 +261,23 @@ export function ProductsManager({
                   </tr>
                 ) : (
                   <tr key={row.id} className="border-b border-line/60 last:border-b-0">
-                    <td className="px-4 py-3 font-semibold text-plum">{row.title}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        {row.images[0]?.url ? (
+                          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[8px] border border-line bg-surface">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={
+                                (row.images.find((i) => i.isPrimary) ?? row.images[0])?.url
+                              }
+                              alt={row.title}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                        ) : null}
+                        <span className="font-semibold text-plum">{row.title}</span>
+                      </div>
+                    </td>
                     <td className="px-4 py-3 font-mono text-[12.5px] text-plum-muted">{row.slug}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-plum">
                       ₹{row.priceInr.toLocaleString("en-IN")}

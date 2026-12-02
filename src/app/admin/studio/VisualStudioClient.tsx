@@ -1,0 +1,1019 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { CategoryAdminRow } from "@/services/category.service";
+import type { ProductAdminRow } from "@/services/product-admin.service";
+import type { HeroSlide, SiteSettings } from "@/services/settings.service";
+import type { CatalogProduct } from "@/config/catalog";
+import {
+  summarizeCustomizationConfig,
+  type ProductCustomizationConfig,
+} from "@/config/personalization";
+import { formatPrice } from "@/lib/utils";
+import { Icon } from "@/components/ui/Icon";
+import type { HeroLinkOption } from "../settings/SettingsManager";
+import { StudioDrawer } from "./StudioDrawer";
+import {
+  AnnouncementDrawerContent,
+  HeroSlidesDrawerContent,
+  HeroTextDrawerContent,
+  ThemeDrawerContent,
+} from "./HeroAndBannerDrawers";
+import { CategoryDrawerContent, ProductDrawerContent } from "./CategoryAndProductDrawers";
+import { PersonalizationPreviewDrawer } from "./PersonalizationPreviewDrawer";
+
+type ActiveDrawer =
+  | null
+  | { kind: "announcement" }
+  | { kind: "hero-text" }
+  | { kind: "hero-slides" }
+  | { kind: "theme" }
+  | { kind: "category"; category: CategoryAdminRow | null; initialParentId?: string }
+  | {
+      kind: "product";
+      product: ProductAdminRow | null;
+      initialCategoryIds?: string[];
+      contextCategoryName?: string;
+    }
+  | {
+      kind: "inputs";
+      title: string;
+      slug: string;
+      isBuiltin: boolean;
+      dbProduct?: ProductAdminRow;
+      config: ProductCustomizationConfig;
+    };
+
+export function VisualStudioClient({
+  initialSettings,
+  initialCategories,
+  initialProducts,
+  builtinProducts,
+  initialBuiltinRules,
+  linkOptions,
+}: {
+  initialSettings: SiteSettings;
+  initialCategories: CategoryAdminRow[];
+  initialProducts: ProductAdminRow[];
+  builtinProducts: CatalogProduct[];
+  initialBuiltinRules: Record<string, ProductCustomizationConfig>;
+  linkOptions: HeroLinkOption[];
+}) {
+  const router = useRouter();
+  const [settings, setSettings] = useState<SiteSettings>(initialSettings);
+  const [previewTheme, setPreviewTheme] = useState<SiteSettings["theme"]>(initialSettings.theme);
+  const [categories, setCategories] = useState<CategoryAdminRow[]>(initialCategories);
+  const [products, setProducts] = useState<ProductAdminRow[]>(initialProducts);
+  const [builtinRules, setBuiltinRules] =
+    useState<Record<string, ProductCustomizationConfig>>(initialBuiltinRules);
+
+  const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
+  const [heroIdx, setHeroIdx] = useState(0);
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>("all");
+  const [productSearch, setProductSearch] = useState("");
+  const [catalogMode, setCatalogMode] = useState<"store" | "builtin">("store");
+  const [drawer, setDrawer] = useState<ActiveDrawer>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  function showToast(msg: string) {
+    setToast(msg);
+    window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 3500);
+  }
+
+  async function refreshAllData() {
+    router.refresh();
+    try {
+      const [settingsRes, catsRes, prodsRes, rulesRes] = await Promise.all([
+        fetch("/api/admin/settings"),
+        fetch("/api/admin/categories"),
+        fetch("/api/admin/products?limit=100"),
+        fetch("/api/admin/personalization"),
+      ]);
+      if (settingsRes.ok) {
+        const s = await settingsRes.json();
+        const nextSettings = (s.settings ?? s) as SiteSettings;
+        setSettings(nextSettings);
+        setPreviewTheme(nextSettings.theme);
+      }
+      if (catsRes.ok) {
+        const c = await catsRes.json();
+        if (Array.isArray(c.categories)) setCategories(c.categories);
+      }
+      if (prodsRes.ok) {
+        const p = await prodsRes.json();
+        if (Array.isArray(p.items)) setProducts(p.items);
+      }
+      if (rulesRes.ok) {
+        const r = await rulesRes.json();
+        if (r.rules) setBuiltinRules(r.rules);
+      }
+    } catch {
+      // Fallback relies on router.refresh()
+    }
+  }
+
+  async function saveSettingsPatch(patch: Partial<SiteSettings>, msg: string) {
+    const res = await fetch("/api/admin/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok || !payload.settings) {
+      throw new Error(payload.error || "Could not save settings.");
+    }
+    const updated = payload.settings as SiteSettings;
+    setSettings(updated);
+    setPreviewTheme(updated.theme);
+    setDrawer(null);
+    showToast(msg);
+    router.refresh();
+  }
+
+  async function toggleProductVisibility(product: ProductAdminRow) {
+    setTogglingId(product.id);
+    const nextStatus = product.status === "ACTIVE" ? "DRAFT" : "ACTIVE";
+    try {
+      const res = await fetch(`/api/admin/products/${product.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: product.title,
+          slug: product.slug,
+          description: product.description,
+          priceInr: product.priceInr,
+          compareAtInr: product.compareAtInr,
+          status: nextStatus,
+          categoryIds: product.categories.map((c) => c.id),
+          images: product.images.map(({ url, alt, isPrimary }) => ({ url, alt, isPrimary })),
+          tags: product.tags,
+          isFeatured: product.isFeatured,
+          homeOrder: product.homeOrder,
+          badge: product.badge,
+          customizationConfig: product.customizationConfig,
+        }),
+      });
+      if (res.ok) {
+        setProducts((prev) =>
+          prev.map((item) => (item.id === product.id ? { ...item, status: nextStatus } : item)),
+        );
+        showToast(
+          nextStatus === "ACTIVE"
+            ? `"${product.title}" is now visible on your store.`
+            : `"${product.title}" is now hidden from shoppers.`,
+        );
+      }
+    } finally {
+      setTogglingId(null);
+    }
+  }
+
+  async function saveProductInputs(
+    target: Extract<ActiveDrawer, { kind: "inputs" }>,
+    nextConfig: ProductCustomizationConfig,
+  ) {
+    if (target.isBuiltin) {
+      const res = await fetch("/api/admin/personalization", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: target.slug, customizationConfig: nextConfig }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.rules) {
+        setBuiltinRules(json.rules);
+        setDrawer(null);
+        showToast(`Saved customer inputs for "${target.title}".`);
+        router.refresh();
+      }
+      return;
+    }
+
+    const p = target.dbProduct;
+    if (!p) return;
+    const res = await fetch(`/api/admin/products/${p.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: p.title,
+        slug: p.slug,
+        description: p.description,
+        priceInr: p.priceInr,
+        compareAtInr: p.compareAtInr,
+        status: p.status,
+        categoryIds: p.categories.map((c) => c.id),
+        images: p.images.map(({ url, alt, isPrimary }) => ({ url, alt, isPrimary })),
+        tags: p.tags,
+        isFeatured: p.isFeatured,
+        homeOrder: p.homeOrder,
+        badge: p.badge,
+        customizationConfig: nextConfig,
+      }),
+    });
+    if (res.ok) {
+      setProducts((prev) =>
+        prev.map((item) =>
+          item.id === p.id ? { ...item, customizationConfig: nextConfig } : item,
+        ),
+      );
+      setDrawer(null);
+      showToast(`Saved customer inputs for "${p.title}".`);
+      router.refresh();
+    }
+  }
+
+  const rootCategories = categories.filter((c) => !c.parentId);
+  const heroSlides: HeroSlide[] =
+    settings.hero.slides?.length > 0
+      ? settings.hero.slides
+      : [{ imageUrl: settings.hero.imageUrl, href: settings.hero.primaryCtaHref || "/shop" }];
+  const activeHero = heroSlides[heroIdx % heroSlides.length] ?? heroSlides[0];
+
+  const q = productSearch.trim().toLowerCase();
+  const filteredStoreProducts = products.filter((p) => {
+    const matchesCat =
+      selectedCategoryFilter === "all" ||
+      p.categories.some(
+        (c) => c.id === selectedCategoryFilter || c.parentId === selectedCategoryFilter,
+      );
+    const matchesSearch =
+      !q || p.title.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q);
+    return matchesCat && matchesSearch;
+  });
+
+  const filteredBuiltinProducts = builtinProducts.filter((p) => {
+    if (!q) return true;
+    return p.title.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q);
+  });
+
+  const titleParts = settings.hero.title.split(
+    new RegExp(`(${settings.hero.highlight.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "i"),
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Sticky Visual Studio Toolbar */}
+      <div className="sticky top-2 z-30 flex flex-wrap items-center justify-between gap-2.5 rounded-[18px] border border-brand/25 bg-white/95 px-4 py-2.5 shadow-soft backdrop-blur">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-3 py-1 text-[12px] font-bold text-brand-dark">
+            ✨ Click anything on the website preview to edit
+          </span>
+          <div className="hidden items-center rounded-full border border-line bg-surface p-0.5 sm:inline-flex">
+            <button
+              type="button"
+              onClick={() => setViewport("desktop")}
+              className={`rounded-full px-3 py-1 text-[12px] font-bold transition-colors ${
+                viewport === "desktop" ? "bg-white text-plum shadow-sm" : "text-plum-muted"
+              }`}
+            >
+              🖥 Desktop
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewport("mobile")}
+              className={`rounded-full px-3 py-1 text-[12px] font-bold transition-colors ${
+                viewport === "mobile" ? "bg-white text-plum shadow-sm" : "text-plum-muted"
+              }`}
+            >
+              📱 Mobile
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setDrawer({ kind: "theme" })}
+            className="rounded-full border border-line bg-surface px-3.5 py-1.5 text-[12.5px] font-bold text-plum hover:border-brand hover:text-brand"
+          >
+            🎨 Colors
+          </button>
+          <button
+            type="button"
+            onClick={() => setDrawer({ kind: "category", category: null })}
+            className="rounded-full border border-line bg-white px-3.5 py-1.5 text-[12.5px] font-bold text-plum hover:border-brand hover:text-brand"
+          >
+            + Add Category
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setDrawer({
+                kind: "product",
+                product: null,
+                initialCategoryIds:
+                  selectedCategoryFilter !== "all" ? [selectedCategoryFilter] : [],
+              })
+            }
+            className="rounded-full bg-brand px-4 py-1.5 text-[12.5px] font-bold text-white shadow-soft hover:bg-brand-dark"
+          >
+            + Add Product
+          </button>
+          <Link
+            href="/"
+            target="_blank"
+            className="rounded-full border border-line bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-plum-muted hover:border-brand hover:text-brand"
+          >
+            Live Site ↗
+          </Link>
+        </div>
+      </div>
+
+      {toast ? (
+        <div
+          role="status"
+          className="fixed bottom-5 right-5 z-40 rounded-full border border-emerald-200 bg-emerald-600 px-5 py-2.5 text-[13.5px] font-bold text-white shadow-xl"
+        >
+          ✓ {toast}
+        </div>
+      ) : null}
+
+      {/* Storefront Replica Canvas */}
+      <div
+        className={`mx-auto w-full overflow-hidden rounded-[24px] border border-line shadow-card transition-all ${
+          viewport === "mobile" ? "max-w-[400px]" : "max-w-full"
+        }`}
+        style={
+          {
+            "--color-brand": previewTheme.brandColor,
+            "--color-brand-dark": previewTheme.brandDarkColor,
+            "--color-surface": previewTheme.surfaceBg,
+            "--color-section": previewTheme.sectionBg,
+            backgroundColor: previewTheme.surfaceBg,
+          } as React.CSSProperties
+        }
+      >
+        {/* 1. Clickable Announcement Strip */}
+        <button
+          type="button"
+          onClick={() => setDrawer({ kind: "announcement" })}
+          className="group relative flex w-full items-center justify-center gap-2 px-4 py-2 text-center text-[12.5px] font-semibold text-white transition-opacity hover:opacity-95"
+          style={{
+            backgroundColor: settings.announcement.enabled
+              ? previewTheme.brandColor
+              : "#6b7280",
+          }}
+        >
+          <span>
+            {settings.announcement.enabled
+              ? settings.announcement.text
+              : "Announcement banner is currently hidden (Click to turn on)"}
+          </span>
+          <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10.5px] font-bold">
+            ✎ Edit Banner
+          </span>
+        </button>
+
+        {/* 2. Website Header + Clickable Category Strip */}
+        <div className="border-b border-line bg-white/95 px-4 py-3 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-1.5 text-white shadow-soft">
+              <Icon name="favorite" className="text-[18px]" />
+              <span className="font-display text-[19px] font-bold">WrapUrs</span>
+            </div>
+
+            <div className="relative min-w-[200px] flex-1 max-w-md">
+              <input
+                type="search"
+                value={productSearch}
+                onChange={(e) => setProductSearch(e.target.value)}
+                placeholder="Search products in store editor…"
+                className="w-full rounded-full border border-line bg-surface px-4 py-2 text-[13px] text-plum outline-none focus:border-brand"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 text-[12px] font-semibold text-plum-muted">
+              <button
+                type="button"
+                onClick={() => setDrawer({ kind: "theme" })}
+                className="rounded-full border border-line bg-surface px-3 py-1 text-plum hover:border-brand"
+              >
+                🎨 Theme
+              </button>
+            </div>
+          </div>
+
+          {/* Top Category Bar Replica */}
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line/60 pt-2.5">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-plum-muted">
+              Top Menu:
+            </span>
+            {rootCategories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setDrawer({ kind: "category", category: cat })}
+                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1 text-[12px] font-semibold text-plum transition-colors hover:border-brand hover:text-brand"
+                title="Click to edit category, sub-categories, or add products inside"
+              >
+                <span>{cat.name}</span>
+                <span className="text-[10.5px] text-plum-muted">({cat.productCount})</span>
+                <span className="text-[10.5px] text-brand">✎</span>
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setDrawer({ kind: "category", category: null })}
+              className="inline-flex items-center gap-1 rounded-full border border-dashed border-brand px-3 py-1 text-[12px] font-bold text-brand hover:bg-section"
+            >
+              + Add Category
+            </button>
+          </div>
+        </div>
+
+        {/* 3. Clickable Hero Banner + Swipeable Arch Photos */}
+        <section className="px-4 py-8 sm:px-8 sm:py-10" style={{ backgroundColor: previewTheme.surfaceBg }}>
+          <div
+            className={`mx-auto grid max-w-5xl items-center gap-8 ${
+              viewport === "mobile" ? "grid-cols-1" : "grid-cols-1 md:grid-cols-12"
+            }`}
+          >
+            {/* Left Clickable Hero Text */}
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setDrawer({ kind: "hero-text" })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") setDrawer({ kind: "hero-text" });
+              }}
+              className="group relative cursor-pointer rounded-[22px] border-2 border-dashed border-transparent p-3 transition-all hover:border-brand/50 hover:bg-white/60 md:col-span-6"
+            >
+              <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-section px-3 py-1 text-[11px] font-bold text-brand-dark">
+                ✎ Click to Edit Hero Headline &amp; Buttons
+              </span>
+              <h2 className="font-display text-[36px] leading-[1.08] text-plum sm:text-[44px]">
+                {settings.hero.highlight
+                  ? titleParts.map((part, idx) =>
+                      part.toLowerCase() === settings.hero.highlight.toLowerCase() ? (
+                        <span key={idx} style={{ color: previewTheme.brandColor }}>
+                          {part}
+                        </span>
+                      ) : (
+                        <span key={idx}>{part}</span>
+                      ),
+                    )
+                  : settings.hero.title}
+              </h2>
+              <p className="mt-3 text-[15px] leading-relaxed text-plum-muted">
+                {settings.hero.subtitle}
+              </p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <span
+                  className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[12.5px] font-bold uppercase tracking-wider text-white"
+                  style={{ backgroundColor: previewTheme.brandColor }}
+                >
+                  {settings.hero.primaryCtaLabel} →
+                </span>
+                <span className="inline-flex items-center rounded-full border border-line bg-white px-5 py-2.5 text-[12.5px] font-bold uppercase tracking-wider text-plum">
+                  {settings.hero.secondaryCtaLabel}
+                </span>
+              </div>
+            </div>
+
+            {/* Right Clickable Hero Arch Showcase */}
+            <div className="flex flex-col items-center gap-3 md:col-span-6">
+              <div className="relative w-full max-w-[320px]">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setDrawer({ kind: "hero-slides" })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") setDrawer({ kind: "hero-slides" });
+                  }}
+                  className="group relative aspect-[4/4.6] w-full cursor-pointer overflow-hidden rounded-t-full rounded-b-[28px] border-4 border-white bg-section shadow-card"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={activeHero.imageUrl}
+                    alt="Hero slide preview"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 via-black/25 to-transparent p-4 text-white">
+                    <p className="text-[11px] font-semibold opacity-90">
+                      Click opens: {activeHero.href}
+                    </p>
+                    <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11.5px] font-bold text-plum shadow">
+                      ✎ Edit Photos &amp; Click Links ({heroSlides.length})
+                    </span>
+                  </div>
+                </div>
+
+                {heroSlides.length > 1 ? (
+                  <div className="mt-2.5 flex items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setHeroIdx((i) => (i - 1 + heroSlides.length) % heroSlides.length)
+                      }
+                      className="rounded-full border border-line bg-white px-2.5 py-0.5 text-[12px] font-bold text-plum"
+                    >
+                      ‹ Prev
+                    </button>
+                    <span className="text-[12px] font-semibold text-plum-muted">
+                      Slide {(heroIdx % heroSlides.length) + 1} / {heroSlides.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setHeroIdx((i) => (i + 1) % heroSlides.length)}
+                      className="rounded-full border border-line bg-white px-2.5 py-0.5 text-[12px] font-bold text-plum"
+                    >
+                      Next ›
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. Clickable Category Grid */}
+        <section
+          className="border-y border-line px-4 py-8 sm:px-8"
+          style={{ backgroundColor: previewTheme.sectionBg }}
+        >
+          <div className="mx-auto max-w-5xl">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-display text-[28px] text-plum">
+                  Shop by <span style={{ color: previewTheme.brandColor }}>Category</span>
+                </h3>
+                <p className="text-[13px] text-plum-muted">
+                  Click any category tile to edit, create sub-categories, or add products into it.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawer({ kind: "category", category: null })}
+                className="rounded-full bg-brand px-4 py-2 text-[12.5px] font-bold text-white shadow-soft hover:bg-brand-dark"
+              >
+                + New Category
+              </button>
+            </div>
+
+            <div
+              className={`grid gap-3 ${
+                viewport === "mobile"
+                  ? "grid-cols-2"
+                  : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+              }`}
+            >
+              {rootCategories.map((cat) => {
+                const subCount = categories.filter((c) => c.parentId === cat.id).length;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setDrawer({ kind: "category", category: cat })}
+                    className="group relative flex flex-col items-center rounded-[20px] border border-line bg-white p-4 text-center shadow-soft transition-all hover:-translate-y-0.5 hover:border-brand"
+                  >
+                    <span className="absolute right-2.5 top-2 text-[11px] font-bold text-brand opacity-0 transition-opacity group-hover:opacity-100">
+                      ✎ Edit
+                    </span>
+                    <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full border border-line bg-surface text-brand group-hover:bg-brand group-hover:text-white">
+                      <Icon name={cat.icon || "redeem"} className="text-[24px]" />
+                    </div>
+                    <p className="font-display text-[18px] leading-snug text-plum">{cat.name}</p>
+                    <p className="mt-0.5 text-[11.5px] text-plum-muted">
+                      {cat.productCount} items
+                      {subCount > 0 ? ` · ${subCount} sub` : ""}
+                    </p>
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => setDrawer({ kind: "category", category: null })}
+                className="flex min-h-[124px] flex-col items-center justify-center gap-1.5 rounded-[20px] border-2 border-dashed border-brand/40 bg-white/70 p-4 text-center text-brand transition-colors hover:border-brand hover:bg-white"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-section text-[20px] font-bold">
+                  +
+                </span>
+                <span className="text-[13px] font-bold">Add Category</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* 5. Clickable Store Products + Built-in Inputs Grid */}
+        <section className="px-4 py-8 sm:px-8" style={{ backgroundColor: previewTheme.surfaceBg }}>
+          <div className="mx-auto max-w-5xl">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-[28px] text-plum">
+                  Storefront <span style={{ color: previewTheme.brandColor }}>Products</span>
+                </h3>
+                <p className="text-[13px] text-plum-muted">
+                  Click any product to edit details, upload photos, or toggle customer Photo/Name/Music inputs.
+                </p>
+              </div>
+
+              <div className="inline-flex rounded-full border border-line bg-white p-1 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => setCatalogMode("store")}
+                  className={`rounded-full px-3.5 py-1 text-[12.5px] font-bold transition-colors ${
+                    catalogMode === "store" ? "bg-brand text-white" : "text-plum-muted"
+                  }`}
+                >
+                  Your Store Products ({products.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCatalogMode("builtin")}
+                  className={`rounded-full px-3.5 py-1 text-[12.5px] font-bold transition-colors ${
+                    catalogMode === "builtin" ? "bg-brand text-white" : "text-plum-muted"
+                  }`}
+                >
+                  Built-in Keepsakes ({builtinProducts.length})
+                </button>
+              </div>
+            </div>
+
+            {catalogMode === "store" ? (
+              <>
+                <div className="mb-4 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategoryFilter("all")}
+                    className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${
+                      selectedCategoryFilter === "all"
+                        ? "border-brand bg-brand text-white"
+                        : "border-line bg-white text-plum"
+                    }`}
+                  >
+                    All ({products.length})
+                  </button>
+                  {rootCategories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setSelectedCategoryFilter(cat.id)}
+                      className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${
+                        selectedCategoryFilter === cat.id
+                          ? "border-brand bg-brand text-white"
+                          : "border-line bg-white text-plum"
+                      }`}
+                    >
+                      {cat.name}
+                    </button>
+                  ))}
+                </div>
+
+                <div
+                  className={`grid gap-4 ${
+                    viewport === "mobile"
+                      ? "grid-cols-1"
+                      : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+                  }`}
+                >
+                  {/* + Add New Product Card */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDrawer({
+                        kind: "product",
+                        product: null,
+                        initialCategoryIds:
+                          selectedCategoryFilter !== "all" ? [selectedCategoryFilter] : [],
+                      })
+                    }
+                    className="flex min-h-[280px] flex-col items-center justify-center gap-2 rounded-[22px] border-2 border-dashed border-brand/45 bg-section/60 p-6 text-center transition-all hover:border-brand hover:bg-section"
+                  >
+                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-[28px] font-bold text-brand shadow-soft">
+                      +
+                    </span>
+                    <span className="font-display text-[22px] text-plum">Add New Product</span>
+                    <span className="max-w-[210px] text-[12.5px] text-plum-muted">
+                      Upload photos, set price, choose categories &amp; customer Photo/Music inputs
+                    </span>
+                  </button>
+
+                  {filteredStoreProducts.map((product) => {
+                    const thumb =
+                      product.images.find((i) => i.isPrimary)?.url ?? product.images[0]?.url;
+                    const inputBadges = summarizeCustomizationConfig(product.customizationConfig);
+                    const isActive = product.status === "ACTIVE";
+
+                    return (
+                      <article
+                        key={product.id}
+                        className="flex flex-col overflow-hidden rounded-[22px] border border-line bg-white shadow-soft transition-shadow hover:shadow-cardHover"
+                      >
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setDrawer({ kind: "product", product })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ")
+                              setDrawer({ kind: "product", product });
+                          }}
+                          className="group relative aspect-[4/3] cursor-pointer overflow-hidden bg-surface"
+                        >
+                          {thumb ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={thumb}
+                              alt={product.title}
+                              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            />
+                          ) : null}
+                          <div className="absolute left-2.5 top-2.5 flex gap-1.5">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold uppercase shadow-sm ${
+                                isActive
+                                  ? "bg-emerald-600 text-white"
+                                  : "bg-gray-800/80 text-white"
+                              }`}
+                            >
+                              {isActive ? "Live" : product.status}
+                            </span>
+                            {product.badge ? (
+                              <span className="rounded-full bg-brand px-2.5 py-0.5 text-[10.5px] font-bold text-white">
+                                {product.badge}
+                              </span>
+                            ) : null}
+                          </div>
+                          <span className="absolute bottom-2.5 right-2.5 rounded-full bg-white/95 px-3 py-1 text-[11.5px] font-bold text-plum shadow">
+                            ✎ Click to Edit
+                          </span>
+                        </div>
+
+                        <div className="flex flex-1 flex-col gap-2 p-4">
+                          <div className="flex items-start justify-between gap-2">
+                            <h4 className="font-display text-[20px] leading-snug text-plum">
+                              {product.title}
+                            </h4>
+                            <span className="shrink-0 font-bold text-brand-dark">
+                              {formatPrice(product.priceInr)}
+                            </span>
+                          </div>
+
+                          {/* Customer input summary pills */}
+                          <div className="flex flex-wrap gap-1">
+                            {inputBadges.length > 0 ? (
+                              inputBadges.map((b) => (
+                                <span
+                                  key={b}
+                                  className="rounded-full bg-section px-2 py-0.5 text-[11px] font-semibold text-plum"
+                                >
+                                  {b}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
+                                No custom inputs
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-2.5">
+                            <button
+                              type="button"
+                              onClick={() => setDrawer({ kind: "product", product })}
+                              className="rounded-full border border-line bg-white px-3 py-1 text-[12px] font-semibold text-plum hover:border-brand hover:text-brand"
+                            >
+                              ✎ Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDrawer({
+                                  kind: "inputs",
+                                  title: product.title,
+                                  slug: product.slug,
+                                  isBuiltin: false,
+                                  dbProduct: product,
+                                  config: product.customizationConfig,
+                                })
+                              }
+                              className="rounded-full border border-brand/30 bg-section px-3 py-1 text-[12px] font-semibold text-brand-dark hover:border-brand"
+                            >
+                              ⚙️ Customer Inputs
+                            </button>
+                            <button
+                              type="button"
+                              disabled={togglingId === product.id}
+                              onClick={() => void toggleProductVisibility(product)}
+                              className="ml-auto rounded-full border border-line px-2.5 py-1 text-[11.5px] font-semibold text-plum-muted hover:border-brand hover:text-plum disabled:opacity-50"
+                            >
+                              {isActive ? "Hide" : "Publish"}
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <div
+                className={`grid gap-4 ${
+                  viewport === "mobile"
+                    ? "grid-cols-1"
+                    : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+                }`}
+              >
+                {filteredBuiltinProducts.map((product) => {
+                  const cfg = builtinRules[product.slug];
+                  const badges = cfg ? summarizeCustomizationConfig(cfg) : [];
+                  return (
+                    <article
+                      key={product.slug}
+                      className="flex flex-col overflow-hidden rounded-[22px] border border-line bg-white shadow-soft"
+                    >
+                      <div className="relative aspect-[4/3] bg-surface">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={product.image}
+                          alt={product.title}
+                          className="h-full w-full object-cover"
+                        />
+                        <span className="absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-0.5 text-[10.5px] font-bold text-plum shadow">
+                          Built-in Keepsake
+                        </span>
+                      </div>
+                      <div className="flex flex-1 flex-col gap-2 p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <h4 className="font-display text-[20px] leading-snug text-plum">
+                            {product.title}
+                          </h4>
+                          <span className="shrink-0 font-bold text-brand-dark">
+                            {formatPrice(product.price)}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {badges.length > 0 ? (
+                            badges.map((b) => (
+                              <span
+                                key={b}
+                                className="rounded-full bg-section px-2 py-0.5 text-[11px] font-semibold text-plum"
+                              >
+                                {b}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
+                              No customer inputs
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-auto flex items-center justify-between gap-2 border-t border-line/60 pt-2.5">
+                          {cfg ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDrawer({
+                                  kind: "inputs",
+                                  title: product.title,
+                                  slug: product.slug,
+                                  isBuiltin: true,
+                                  config: cfg,
+                                })
+                              }
+                              className="rounded-full bg-brand px-3.5 py-1.5 text-[12px] font-bold text-white hover:bg-brand-dark"
+                            >
+                              ⚙️ Set Photo / Name / Music
+                            </button>
+                          ) : null}
+                          <Link
+                            href={`/product/${product.slug}`}
+                            target="_blank"
+                            className="text-[12px] font-semibold text-plum-muted hover:text-brand"
+                          >
+                            View Page ↗
+                          </Link>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {/* Contextual Slide-Over Edit Drawers */}
+      <StudioDrawer
+        open={drawer !== null}
+        wide={drawer?.kind === "product" || drawer?.kind === "inputs"}
+        title={
+          drawer?.kind === "announcement"
+            ? "Edit Announcement Banner"
+            : drawer?.kind === "hero-text"
+              ? "Edit Hero Headline & Buttons"
+              : drawer?.kind === "hero-slides"
+                ? "Hero Arch Photos & Click Destinations"
+                : drawer?.kind === "theme"
+                  ? "Website Colors & Brand Theme"
+                  : drawer?.kind === "category"
+                    ? drawer.category
+                      ? `Edit Category: ${drawer.category.name}`
+                      : "Create New Category"
+                    : drawer?.kind === "product"
+                      ? drawer.product
+                        ? `Edit Product: ${drawer.product.title}`
+                        : "Add New Product"
+                      : drawer?.kind === "inputs"
+                        ? `Customer Inputs: ${drawer.title}`
+                        : ""
+        }
+        subtitle={
+          drawer?.kind === "inputs"
+            ? "Choose what customers see on this product's page before adding to cart."
+            : drawer?.kind === "hero-slides"
+              ? "Swipeable showcase photos on your homepage."
+              : undefined
+        }
+        onClose={() => {
+          setPreviewTheme(settings.theme);
+          setDrawer(null);
+        }}
+      >
+        {drawer?.kind === "announcement" ? (
+          <AnnouncementDrawerContent
+            settings={settings}
+            onSave={(patch) => saveSettingsPatch(patch, "Saved announcement banner.")}
+          />
+        ) : null}
+
+        {drawer?.kind === "hero-text" ? (
+          <HeroTextDrawerContent
+            settings={settings}
+            linkOptions={linkOptions}
+            onSave={(patch) => saveSettingsPatch(patch, "Saved hero text & buttons.")}
+          />
+        ) : null}
+
+        {drawer?.kind === "hero-slides" ? (
+          <HeroSlidesDrawerContent
+            settings={settings}
+            linkOptions={linkOptions}
+            onSave={(patch) => saveSettingsPatch(patch, "Updated hero photos & links.")}
+          />
+        ) : null}
+
+        {drawer?.kind === "theme" ? (
+          <ThemeDrawerContent
+            theme={previewTheme}
+            onPreviewChange={setPreviewTheme}
+            onSave={(patch) => saveSettingsPatch(patch, "Updated website theme colors.")}
+          />
+        ) : null}
+
+        {drawer?.kind === "category" ? (
+          <CategoryDrawerContent
+            key={drawer.category?.id ?? "new-category"}
+            category={drawer.category}
+            allCategories={categories}
+            initialParentId={drawer.initialParentId}
+            onSaved={(msg) => {
+              setDrawer(null);
+              showToast(msg);
+              void refreshAllData();
+            }}
+            onSelectCategory={(cat) => setDrawer({ kind: "category", category: cat })}
+            onAddProductInCategory={(catIds, catName) =>
+              setDrawer({
+                kind: "product",
+                product: null,
+                initialCategoryIds: catIds,
+                contextCategoryName: catName,
+              })
+            }
+          />
+        ) : null}
+
+        {drawer?.kind === "product" ? (
+          <ProductDrawerContent
+            key={drawer.product?.id ?? `new-prod-${(drawer.initialCategoryIds ?? []).join("-")}`}
+            product={drawer.product}
+            categories={categories}
+            initialCategoryIds={drawer.initialCategoryIds}
+            contextCategoryName={drawer.contextCategoryName}
+            onSaved={(msg) => {
+              setDrawer(null);
+              showToast(msg);
+              void refreshAllData();
+            }}
+            onCancel={() => setDrawer(null)}
+          />
+        ) : null}
+
+        {drawer?.kind === "inputs" ? (
+          <PersonalizationPreviewDrawer
+            key={drawer.slug}
+            productTitle={drawer.title}
+            productSlug={drawer.slug}
+            isBuiltin={drawer.isBuiltin}
+            initialConfig={drawer.config}
+            onSave={(next) => saveProductInputs(drawer, next)}
+          />
+        ) : null}
+      </StudioDrawer>
+    </div>
+  );
+}

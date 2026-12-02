@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ORDER_STATUSES, listOrdersAdmin } from "@/services/order-admin.service";
+import {
+  ORDER_STATUSES,
+  getAdminOverviewStats,
+  listOrdersAdmin,
+} from "@/services/order-admin.service";
 import { formatPrice } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Admin · Orders" };
@@ -34,23 +38,71 @@ function formatDate(value: string) {
   });
 }
 
-/** Admin orders screen — server-rendered list with search, status filter, pagination. */
+const STATUS_LABELS: Record<string, string> = {
+  PLACED: "New Order",
+  PROCESSING: "Preparing",
+  SHIPPED: "Shipped",
+  DELIVERED: "Delivered",
+  CANCELLED: "Cancelled",
+};
+
+/** Admin orders screen — server-rendered list with status tabs, search, pagination. */
 export default async function AdminOrdersPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().slice(0, 100);
   const status = ORDER_STATUSES.includes(sp.status as never) ? (sp.status as string) : "";
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
 
-  const { items, total, totalPages } = await listOrdersAdmin({ q, status, page });
+  const [{ items, total, totalPages }, overview] = await Promise.all([
+    listOrdersAdmin({ q, status, page }),
+    getAdminOverviewStats(),
+  ]);
   const filter = { q, status, page };
+
+  const statusTabs = [
+    { key: "", label: "All Orders", count: overview.totalOrders },
+    { key: "PLACED", label: "New Orders", count: overview.statusCounts.PLACED },
+    { key: "PROCESSING", label: "Preparing", count: overview.statusCounts.PROCESSING },
+    { key: "SHIPPED", label: "Shipped", count: overview.statusCounts.SHIPPED },
+    { key: "DELIVERED", label: "Delivered", count: overview.statusCounts.DELIVERED },
+    { key: "CANCELLED", label: "Cancelled", count: overview.statusCounts.CANCELLED },
+  ];
 
   return (
     <div>
       <h1 className="font-display text-[32px] text-plum">Orders</h1>
       <p className="mt-1 text-[15px] text-plum-muted">
-        {total} order{total === 1 ? "" : "s"} in the database. Update fulfilment status from an
-        order&apos;s detail page — payment and totals are read-only and can never be edited here.
+        {total} {status ? `${STATUS_LABELS[status] ?? status} ` : ""}order{total === 1 ? "" : "s"}{" "}
+        found. Click any order to download customer photos, view custom music/text notes, and update
+        status.
       </p>
+
+      {/* One-click Status Filter Tabs */}
+      <div className="mt-5 flex flex-wrap gap-2">
+        {statusTabs.map((tab) => {
+          const active = status === tab.key;
+          return (
+            <Link
+              key={tab.key || "all"}
+              href={pageHref({ q, status: tab.key, page: 1 })}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-bold transition-colors ${
+                active
+                  ? "border-brand bg-brand text-white shadow-soft"
+                  : "border-line bg-white text-plum hover:border-brand hover:text-brand"
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none ${
+                  active ? "bg-white/20 text-white" : "bg-section text-plum-muted"
+                }`}
+              >
+                {tab.count}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
 
       <form method="get" action="/admin/orders" className="mt-6 flex flex-wrap items-end gap-3">
         <label className="flex w-full flex-col gap-1 text-[12.5px] font-bold text-plum-muted sm:w-auto">

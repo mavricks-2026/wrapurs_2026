@@ -85,7 +85,9 @@ export function SettingsManager({
       },
     };
   });
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(() => JSON.stringify(settings));
   const [activeTab, setActiveTab] = useState<"hero" | "theme" | "announcement" | "contact">("hero");
+  const isDirty = JSON.stringify(settings) !== savedSnapshot;
   const [saving, setSaving] = useState(false);
   const [uploadingHero, setUploadingHero] = useState(false);
   const [previewSlide, setPreviewSlide] = useState(0);
@@ -196,6 +198,7 @@ export function SettingsManager({
         throw new Error(data.error || "Failed to update settings");
       }
 
+      setSavedSnapshot(JSON.stringify(settings));
       router.refresh();
       setMessage({ text: "All changes saved successfully! Storefront has been updated.", type: "success" });
     } catch (err: unknown) {
@@ -1109,6 +1112,32 @@ export function SettingsManager({
           </div>
         </div>
       )}
+
+      {isDirty ? (
+        <div className="sticky bottom-3 z-30 flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-brand/35 bg-white/95 px-5 py-3 shadow-card backdrop-blur">
+          <p className="text-[13.5px] font-bold text-plum">
+            ● You have unsaved changes to your storefront settings
+          </p>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => setSettings(JSON.parse(savedSnapshot) as SiteSettings)}
+              className="rounded-full border border-line bg-white px-4 py-2 text-[13px] font-semibold text-plum hover:border-brand"
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSave}
+              className="rounded-full bg-brand px-5 py-2 text-[13.5px] font-bold text-white shadow-soft hover:bg-brand-dark disabled:opacity-50"
+            >
+              {saving ? "Saving…" : "Save All Changes"}
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

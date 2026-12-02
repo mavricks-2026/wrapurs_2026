@@ -8,6 +8,7 @@ import {
 } from "@/services/order-admin.service";
 import { formatPrice } from "@/lib/utils";
 import { OrderStatusPanel } from "./OrderStatusPanel";
+import { PrintOrderButton } from "./PrintOrderButton";
 
 export const metadata: Metadata = { title: "Admin · Order" };
 
@@ -97,13 +98,16 @@ export default async function AdminOrderDetailPage({
             Placed {formatDate(order.createdAt)} · Last updated {formatDate(order.updatedAt)}
           </p>
         </div>
-        <span
-          className={`rounded-full px-3 py-1 text-[12px] font-bold uppercase tracking-wide ${
-            STATUS_STYLES[order.status] ?? "bg-section text-plum-muted"
-          }`}
-        >
-          {order.status}
-        </span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <PrintOrderButton />
+          <span
+            className={`rounded-full px-3 py-1 text-[12px] font-bold uppercase tracking-wide ${
+              STATUS_STYLES[order.status] ?? "bg-section text-plum-muted"
+            }`}
+          >
+            {order.status}
+          </span>
+        </div>
       </div>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
@@ -206,21 +210,29 @@ export default async function AdminOrderDetailPage({
                               <div className="flex flex-wrap gap-2">
                                 {photoList.map((src, idx) =>
                                   src.startsWith("/") || /^https?:\/\//i.test(src) ? (
-                                    <a
-                                      key={`${src}-${idx}`}
-                                      href={src}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="group relative block h-16 w-16 overflow-hidden rounded-[10px] border border-line bg-white shadow-sm"
-                                      title="Click to open full-size photo"
-                                    >
-                                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                                      <img
-                                        src={src}
-                                        alt={`Customer upload ${idx + 1}`}
-                                        className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                                      />
-                                    </a>
+                                    <div key={`${src}-${idx}`} className="flex flex-col items-center gap-1">
+                                      <a
+                                        href={src}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="group relative block h-16 w-16 overflow-hidden rounded-[10px] border border-line bg-white shadow-sm"
+                                        title="Click to open full-size photo"
+                                      >
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img
+                                          src={src}
+                                          alt={`Customer upload ${idx + 1}`}
+                                          className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                                        />
+                                      </a>
+                                      <a
+                                        href={src}
+                                        download
+                                        className="text-[11px] font-semibold text-brand hover:underline"
+                                      >
+                                        Download
+                                      </a>
+                                    </div>
                                   ) : (
                                     <span
                                       key={`${src}-${idx}`}
@@ -276,6 +288,18 @@ export default async function AdminOrderDetailPage({
                 <p className="mt-1 text-[12px] uppercase tracking-wide">{address.type}</p>
               ) : null}
             </div>
+            {address.mobile ? (
+              <a
+                href={`https://wa.me/${address.mobile.replace(/\D/g, "").replace(/^0+/, "").replace(/^(\d{10})$/, "91$1")}?text=${encodeURIComponent(
+                  `Hi ${address.name || "there"}, thank you for ordering from WrapUrs! Update regarding order ${order.orderNumber}:`,
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-[12.5px] font-bold text-emerald-700 hover:bg-emerald-100 print:hidden"
+              >
+                <span>💬 Message Customer on WhatsApp</span>
+              </a>
+            ) : null}
           </section>
 
           <section className="rounded-[20px] border border-line bg-white p-5 shadow-soft">

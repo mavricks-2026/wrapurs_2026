@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth, signOut } from "@/auth";
+import { getPlacedOrderCount } from "@/services/order-admin.service";
+import { AdminNav } from "./AdminNav";
 
 /**
  * `/admin/*` layout — the admin shell and the server-side ADMIN gate.
@@ -20,8 +22,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     redirect("/login?callbackUrl=/admin");
   }
 
+  const placedOrderCount = await getPlacedOrderCount();
   const name = session.user.name ?? "Admin";
-  const email = session.user.email ?? "";
 
   async function handleSignOut() {
     "use server";
@@ -51,45 +53,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </div>
           </div>
 
-          <nav className="flex items-center gap-1 overflow-x-auto pb-1 text-[13px] font-semibold [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:pb-0 sm:text-[13.5px] [&::-webkit-scrollbar]:hidden">
-            <Link
-              href="/admin"
-              className="shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-brand hover:bg-section"
-            >
-              Dashboard
-            </Link>
-            <Link
-              href="/admin/categories"
-              className="shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-plum-muted hover:bg-section hover:text-brand"
-            >
-              Categories
-            </Link>
-            <Link
-              href="/admin/products"
-              className="shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-plum-muted hover:bg-section hover:text-brand"
-            >
-              Products
-            </Link>
-            <Link
-              href="/admin/orders"
-              className="shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-plum-muted hover:bg-section hover:text-brand"
-            >
-              Orders
-            </Link>
-            <Link
-              href="/admin/settings"
-              className="shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-plum-muted hover:bg-section hover:text-brand"
-            >
-              Main Screen &amp; Theme
-            </Link>
-          </nav>
+          <AdminNav placedOrderCount={placedOrderCount} />
 
           <div className="hidden items-center gap-3 text-[13px] lg:flex">
-            <span className="text-plum-muted">
-              {name} · {email}
-            </span>
-            <Link href="/" className="font-semibold text-plum-muted hover:text-brand">
-              Back to store
+            <span className="text-plum-muted">{name}</span>
+            <Link href="/" target="_blank" className="font-semibold text-plum-muted hover:text-brand">
+              View Store ↗
             </Link>
             <form action={handleSignOut}>
               <button

@@ -2,12 +2,14 @@ import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, IBM_Plex_Mono, Jost } from "next/font/google";
 import "./globals.css";
 import { site } from "@/config/site";
+import { auth } from "@/auth";
 import { MotionProvider } from "@/components/motion";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import { getSiteSettings } from "@/services/settings.service";
 import { getCategoryTreeForNav } from "@/services/category.service";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
+import { StoreAdminBar } from "@/components/layout/StoreAdminBar";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { CartDrawer } from "@/features/cart";
 
@@ -74,10 +76,12 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [settings, navCategories] = await Promise.all([
+  const [settings, navCategories, session] = await Promise.all([
     getSiteSettings(),
     getCategoryTreeForNav(),
+    auth().catch(() => null),
   ]);
+  const isAdmin = session?.user?.role === "ADMIN";
   const { theme, announcement } = settings;
 
   return (
@@ -116,6 +120,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <main id="main" className="overflow-x-clip">{children}</main>
             <SiteFooter />
             <WhatsAppButton />
+            {isAdmin ? <StoreAdminBar /> : null}
             <CartDrawer />
           </MotionProvider>
         </AuthProvider>

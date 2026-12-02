@@ -258,3 +258,76 @@ export async function updateOrderStatus(
     return mapError(e) as Result<{ id: string; status: OrderStatus }>;
   }
 }
+
+export async function getPlacedOrderCount(): Promise<number> {
+  try {
+    return await prisma.order.count({ where: { status: "PLACED" } });
+  } catch {
+    return 0;
+  }
+}
+
+export type AdminOverviewStats = {
+  placedCount: number;
+  processingCount: number;
+  shippedCount: number;
+  deliveredCount: number;
+  totalOrders: number;
+  activeProductCount: number;
+  categoryCount: number;
+  recentOrders: OrderListRow[];
+  statusCounts: Record<OrderStatus, number>;
+};
+
+export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
+  const statusCounts: Record<OrderStatus, number> = {
+    PLACED: 0,
+    PROCESSING: 0,
+    SHIPPED: 0,
+    DELIVERED: 0,
+    CANCELLED: 0,
+  };
+
+  try {
+    const [grouped, activeProductCount, categoryCount, recentRows] = await Promise.all([
+      prisma.order.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.product.count({ where: { status: "ACTIVE" } }),
+      prisma.category.count(),
+      prisma.order.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        select: LIST_SELECT,
+      }),
+    ]);
+
+    for (const entry of grouped) {
+      statusCounts[entry.status] = entry._count._all;
+    }
+
+    const totalOrders = Object.values(statusCounts).reduce((a, b) => a + b, 0);
+
+    return {
+      placedCount: statusCounts.PLACED,
+      processingCount: statusCounts.PROCESSING,
+      shippedCount: statusCounts.SHIPPED,
+      deliveredCount: statusCounts.DELIVERED,
+      totalOrders,
+      activeProductCount,
+      categoryCount,
+      recentOrders: recentRows.map(toListRow),
+      statusCounts,
+    };
+  } catch {
+    return {
+      placedCount: 0,
+      processingCount: 0,
+      shippedCount: 0,
+      deliveredCount: 0,
+      totalOrders: 0,
+      activeProductCount: 0,
+      categoryCount: 0,
+      recentOrders: [],
+      statusCounts,
+    };
+  }
+}

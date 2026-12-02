@@ -37,6 +37,7 @@ export async function POST(request: Request) {
       revalidatePath("/", "layout");
       revalidatePath("/");
       revalidatePath("/admin/settings");
+      revalidatePath("/admin/studio");
     } catch (revalErr) {
       console.warn("Revalidation note:", revalErr);
     }
