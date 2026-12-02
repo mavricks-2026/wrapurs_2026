@@ -22,6 +22,10 @@ export type Product = {
   /** Original / MRP price, shown struck-through */
   compareAt: number;
   image: string;
+  /** Additional gallery images for product detail slider */
+  gallery?: string[];
+  /** Optional product showcase video URL (/uploads/..., .mp4, or YouTube URL) */
+  videoUrl?: string;
   /** Ribbon badge, e.g. "Bestseller" */
   badge?: string;
   rating?: number;

@@ -31,6 +31,8 @@ export type RatingBreakdown = { stars: number; percent: number };
 export type ProductDetail = {
   /** Gallery images (first one is the card image for most products) */
   gallery: string[];
+  /** Optional product showcase video (/uploads/..., .mp4, or YouTube URL) */
+  videoUrl?: string;
   /** Wide image shown beside the "Story & Craft" copy */
   storyImage: string;
   /** Image shown inside the "Simulated Carving Preview" modal */
@@ -203,8 +205,12 @@ export function getProductDetail(product: Product): ProductDetail {
         ? summarizeCustomizationConfig(product.customization).join(" · ")
         : "Upload your photo, name or message at checkout";
 
+  const defaultGallery =
+    product.gallery && product.gallery.length > 0 ? product.gallery : [product.image];
+
   return {
-    gallery: override.gallery ?? [product.image],
+    gallery: override.gallery ?? defaultGallery,
+    videoUrl: product.videoUrl,
     storyImage: override.storyImage ?? product.image,
     previewImage: override.previewImage ?? override.gallery?.[0] ?? product.image,
     longDescription: override.longDescription ?? [

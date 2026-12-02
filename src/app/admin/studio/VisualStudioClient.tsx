@@ -168,6 +168,7 @@ export function VisualStudioClient({
           isFeatured: product.isFeatured,
           homeOrder: product.homeOrder,
           badge: product.badge,
+          videoUrl: product.videoUrl,
           customizationConfig: product.customizationConfig,
         }),
       });
@@ -224,6 +225,7 @@ export function VisualStudioClient({
         isFeatured: p.isFeatured,
         homeOrder: p.homeOrder,
         badge: p.badge,
+        videoUrl: p.videoUrl,
         customizationConfig: nextConfig,
       }),
     });

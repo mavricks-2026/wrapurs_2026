@@ -47,6 +47,7 @@ export type ProductFormState = {
   /** String so the input can be blank; converted to number | null on submit. */
   homeOrder: string;
   badge: string;
+  videoUrl: string;
   customizationConfig: ProductCustomizationConfig;
 };
 
@@ -63,6 +64,7 @@ export const EMPTY_PRODUCT_FORM: ProductFormState = {
   isFeatured: false,
   homeOrder: "",
   badge: "",
+  videoUrl: "",
   customizationConfig: DEFAULT_CUSTOMIZATION_CONFIG,
 };
 
@@ -95,6 +97,7 @@ export function toProductForm(row: ProductAdminRow): ProductFormState {
     isFeatured: row.isFeatured,
     homeOrder: row.homeOrder === null ? "" : String(row.homeOrder),
     badge: row.badge ?? "",
+    videoUrl: row.videoUrl ?? "",
     customizationConfig: row.customizationConfig ?? DEFAULT_CUSTOMIZATION_CONFIG,
   };
 }
@@ -129,6 +132,7 @@ export function toProductPayload(form: ProductFormState) {
     isFeatured: form.isFeatured,
     homeOrder,
     badge: form.badge.trim(),
+    videoUrl: form.videoUrl.trim(),
     customizationConfig: form.customizationConfig,
   };
 }
@@ -169,6 +173,8 @@ export function ProductForm({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [videoError, setVideoError] = useState<string | null>(null);
   const [categoryError, setCategoryError] = useState(false);
   const [categorySearch, setCategorySearch] = useState("");
   const [createdCategories, setCreatedCategories] = useState<CategoryAdminRow[]>([]);
@@ -177,6 +183,7 @@ export function ProductForm({
   const [subBusy, setSubBusy] = useState(false);
   const [subError, setSubError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
 
   const allCategories: CategoryAdminRow[] = [
     ...categories,
@@ -302,6 +309,41 @@ export function ProductForm({
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  async function handleVideoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingVideo(true);
+    setVideoError(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (res.status === 413) {
+        throw new Error(
+          "Video file exceeds the 4.5 MB hosting upload limit. Use a compressed MP4 under 4 MB or paste a YouTube / MP4 link below.",
+        );
+      }
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) {
+        throw new Error(data.message || data.error || "Failed to upload video");
+      }
+
+      setForm((prev) => ({ ...prev, videoUrl: data.url as string }));
+    } catch (err: unknown) {
+      setVideoError(err instanceof Error ? err.message : "Failed to upload video");
+    } finally {
+      setUploadingVideo(false);
+      if (videoInputRef.current) videoInputRef.current.value = "";
     }
   }
 
@@ -885,6 +927,74 @@ export function ProductForm({
         </div>
         {uploadError ? (
           <p className="text-[12.5px] font-semibold text-red-600">{uploadError}</p>
+        ) : null}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-3 rounded-[14px] border border-line bg-white/70 p-3">
+        <legend className="px-1 text-[12.5px] font-bold text-plum-muted">
+          Product Video (Optional — Upload MP4/WEBM clip or paste YouTube / Video URL)
+        </legend>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={videoInputRef}
+            type="file"
+            accept="video/mp4,video/webm,video/quicktime,video/x-m4v"
+            className="hidden"
+            onChange={handleVideoUpload}
+          />
+          <button
+            type="button"
+            disabled={uploadingVideo}
+            onClick={() => videoInputRef.current?.click()}
+            className="flex items-center gap-1.5 rounded-full bg-brand px-4 py-1.5 text-[12.5px] font-bold text-white shadow-soft transition-colors hover:bg-brand-dark disabled:opacity-50"
+          >
+            <span>🎬 {uploadingVideo ? "Uploading Video…" : "Upload Video File"}</span>
+          </button>
+
+          <input
+            type="text"
+            className={`${inputClasses} min-w-[200px] flex-1`}
+            value={form.videoUrl}
+            placeholder="/uploads/demo.mp4 or https://youtube.com/watch?v=... or https://.../video.mp4"
+            maxLength={500}
+            onChange={(e) => setForm((prev) => ({ ...prev, videoUrl: e.target.value }))}
+          />
+
+          {form.videoUrl ? (
+            <button
+              type="button"
+              onClick={() => setForm((prev) => ({ ...prev, videoUrl: "" }))}
+              className="rounded-full border border-line bg-white px-3 py-1 text-[12px] font-semibold text-red-600 hover:border-red-400"
+            >
+              Remove Video
+            </button>
+          ) : null}
+        </div>
+
+        <p className="text-[11.5px] text-plum-muted">
+          Upload short MP4/WEBM clips directly (keep under 4 MB on Vercel) or paste any YouTube /
+          hosted MP4 link for larger product showcase videos.
+        </p>
+
+        {videoError ? (
+          <p className="text-[12.5px] font-semibold text-red-600">{videoError}</p>
+        ) : null}
+
+        {form.videoUrl ? (
+          form.videoUrl.includes("youtube.com") || form.videoUrl.includes("youtu.be") ? (
+            <p className="rounded-[10px] bg-section px-3 py-2 text-[12px] font-semibold text-plum">
+              ✓ YouTube video linked — it will embed cleanly in the product gallery.
+            </p>
+          ) : (
+            <video
+              controls
+              playsInline
+              muted
+              src={form.videoUrl}
+              className="max-h-52 w-full max-w-sm rounded-[12px] border border-line bg-black object-contain"
+            />
+          )
         ) : null}
       </fieldset>
 

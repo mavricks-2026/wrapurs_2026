@@ -36,6 +36,7 @@ const SELECT = {
   tags: true,
   isFeatured: true,
   homeOrder: true,
+  videoUrl: true,
   customizationConfig: true,
   images: {
     orderBy: { sortOrder: "asc" as const },
@@ -74,6 +75,9 @@ function toProduct(row: ProductRow): CatalogProduct | null {
   });
   const tags = Array.from(new Set([...row.tags, ...categorySlugs]));
 
+  const allImages = row.images.map((img) => img.url.trim()).filter(Boolean);
+  const gallery = [image, ...allImages.filter((u) => u !== image)];
+
   return {
     id: row.id,
     slug: row.slug,
@@ -82,6 +86,8 @@ function toProduct(row: ProductRow): CatalogProduct | null {
     price: row.priceInr,
     compareAt: row.compareAtInr ?? row.priceInr,
     image,
+    gallery,
+    videoUrl: row.videoUrl ?? undefined,
     badge: row.badge ?? undefined,
     rating: row.rating || undefined,
     reviewCount: row.reviewCount || undefined,

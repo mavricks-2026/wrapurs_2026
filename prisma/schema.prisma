@@ -119,9 +119,10 @@ model Product {
   status       ProductStatus @default(ACTIVE)
 
   tags             String[] @default([])
-  storyImageUrl    String?
-  previewImageUrl  String?
-  longDescription  String[] @default([])
+  storyImageUrl       String?
+  previewImageUrl     String?
+  videoUrl            String?
+  longDescription     String[] @default([])
   features         String[] @default([])
   care             String[] @default([])
   offers              String[] @default([])

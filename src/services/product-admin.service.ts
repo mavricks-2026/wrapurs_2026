@@ -40,6 +40,8 @@ export type ProductInput = {
   homeOrder: number | null;
   /** Optional ribbon badge, e.g. "Bestseller". */
   badge: string | null;
+  /** Optional product showcase video URL (/uploads/..., .mp4, or YouTube URL). */
+  videoUrl: string | null;
   /** Customer personalization requirements (photo, name/text, music, notes). */
   customizationConfig: ProductCustomizationConfig;
 };
@@ -56,6 +58,7 @@ export type ProductAdminRow = {
   isFeatured: boolean;
   homeOrder: number | null;
   badge: string | null;
+  videoUrl: string | null;
   customizationConfig: ProductCustomizationConfig;
   updatedAt: string;
   categories: { id: string; name: string; slug: string; parentId: string | null }[];
@@ -93,6 +96,7 @@ const SELECT = {
   isFeatured: true,
   homeOrder: true,
   badge: true,
+  videoUrl: true,
   customizationConfig: true,
   updatedAt: true,
   categories: {
@@ -119,6 +123,7 @@ function toAdminRow(row: ProductWithRelations): ProductAdminRow {
     isFeatured: row.isFeatured,
     homeOrder: row.homeOrder,
     badge: row.badge,
+    videoUrl: row.videoUrl,
     customizationConfig: normalizeCustomizationConfig(
       row.customizationConfig,
       DEFAULT_CUSTOMIZATION_CONFIG,
@@ -257,6 +262,17 @@ export async function parseProductInput(raw: unknown): Promise<Result<ProductInp
     badge = trimmed || null;
   }
 
+  let videoUrl: string | null = null;
+  if (body.videoUrl !== undefined && body.videoUrl !== null && body.videoUrl !== "") {
+    if (typeof body.videoUrl !== "string") return validation("Video URL must be text.");
+    const trimmed = body.videoUrl.trim();
+    if (trimmed.length > 500) return validation("Video URL must be 500 characters or fewer.");
+    if (trimmed && !trimmed.startsWith("/") && !trimmed.startsWith("https://")) {
+      return validation('Video link must start with "/" or "https://".');
+    }
+    videoUrl = trimmed || null;
+  }
+
   const customizationConfig = normalizeCustomizationConfig(
     body.customizationConfig,
     DEFAULT_CUSTOMIZATION_CONFIG,
@@ -277,6 +293,7 @@ export async function parseProductInput(raw: unknown): Promise<Result<ProductInp
       isFeatured,
       homeOrder,
       badge,
+      videoUrl,
       customizationConfig,
     },
   };
@@ -383,6 +400,7 @@ export async function createProduct(
         isFeatured: input.isFeatured,
         homeOrder: input.homeOrder,
         badge: input.badge,
+        videoUrl: input.videoUrl,
         customizationConfig: input.customizationConfig as unknown as Prisma.InputJsonValue,
         categories: {
           create: input.categoryIds.map((categoryId) => ({ categoryId })),
@@ -432,6 +450,7 @@ export async function updateProduct(
           isFeatured: input.isFeatured,
           homeOrder: input.homeOrder,
           badge: input.badge,
+          videoUrl: input.videoUrl,
           customizationConfig: input.customizationConfig as unknown as Prisma.InputJsonValue,
         },
       });

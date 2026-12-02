@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
-const ALLOWED_MIME_TYPES = new Set([
+const ALLOWED_IMAGE_TYPES = new Set([
   "image/jpeg",
   "image/png",
   "image/webp",
@@ -15,7 +15,15 @@ const ALLOWED_MIME_TYPES = new Set([
   "image/svg+xml",
 ]);
 
-const MAX_FILE_SIZE = 12 * 1024 * 1024; // 12MB
+const ALLOWED_VIDEO_TYPES = new Set([
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+  "video/x-m4v",
+]);
+
+const MAX_IMAGE_SIZE = 12 * 1024 * 1024; // 12MB
+const MAX_VIDEO_SIZE = 25 * 1024 * 1024; // 25MB
 
 export async function POST(request: Request) {
   const isAdmin = await requireAdmin();
@@ -36,19 +44,55 @@ export async function POST(request: Request) {
   }
 
   const blob = file as File;
-
-  if (blob.size > MAX_FILE_SIZE) {
-    return NextResponse.json({ error: "file_too_large", message: "File exceeds 12MB limit." }, { status: 400 });
-  }
-
-  const mimeType = blob.type.toLowerCase() || "image/jpeg";
-  if (!ALLOWED_MIME_TYPES.has(mimeType) && !mimeType.startsWith("image/")) {
-    return NextResponse.json({ error: "invalid_type", message: "Only image files (JPEG, PNG, WEBP, GIF, SVG) are allowed." }, { status: 400 });
-  }
-
-  const originalName = blob.name || "upload.jpg";
+  const originalName = blob.name || "upload";
   const rawExt = path.extname(originalName).toLowerCase();
-  const extension = rawExt ? rawExt : mimeType === "image/png" ? ".png" : mimeType === "image/webp" ? ".webp" : ".jpg";
+  const rawType = (blob.type || "").toLowerCase();
+
+  const isVideo =
+    ALLOWED_VIDEO_TYPES.has(rawType) ||
+    rawType.startsWith("video/") ||
+    [".mp4", ".webm", ".mov", ".m4v"].includes(rawExt);
+  const isImage = !isVideo && (ALLOWED_IMAGE_TYPES.has(rawType) || rawType.startsWith("image/"));
+
+  if (!isImage && !isVideo) {
+    return NextResponse.json(
+      {
+        error: "invalid_type",
+        message: "Only image files (JPEG, PNG, WEBP, GIF, SVG) or video files (MP4, WEBM, MOV) are allowed.",
+      },
+      { status: 400 },
+    );
+  }
+
+  const maxSize = isVideo ? MAX_VIDEO_SIZE : MAX_IMAGE_SIZE;
+  if (blob.size > maxSize) {
+    return NextResponse.json(
+      {
+        error: "file_too_large",
+        message: isVideo ? "Video file exceeds 25MB limit." : "Image file exceeds 12MB limit.",
+      },
+      { status: 400 },
+    );
+  }
+
+  const mimeType =
+    rawType ||
+    (isVideo
+      ? rawExt === ".webm"
+        ? "video/webm"
+        : rawExt === ".mov"
+          ? "video/quicktime"
+          : "video/mp4"
+      : "image/jpeg");
+
+  const fallbackExt = isVideo
+    ? ".mp4"
+    : mimeType === "image/png"
+      ? ".png"
+      : mimeType === "image/webp"
+        ? ".webp"
+        : ".jpg";
+  const extension = rawExt || fallbackExt;
 
   const safeBase = path
     .basename(originalName, rawExt)
@@ -71,7 +115,7 @@ export async function POST(request: Request) {
     });
     saved = true;
   } catch (dbErr) {
-    console.warn("Database image save warning:", dbErr);
+    console.warn("Database file save warning:", dbErr);
   }
 
   // 2. Also save to local public/uploads if filesystem is writable (local development)
@@ -86,16 +130,19 @@ export async function POST(request: Request) {
 
   if (!saved) {
     return NextResponse.json(
-      { error: "save_failed", message: "Failed to persist image. Please verify DATABASE_URL is configured." },
-      { status: 500 }
+      {
+        error: "save_failed",
+        message: "Failed to persist media file. Please verify DATABASE_URL is configured.",
+      },
+      { status: 500 },
     );
   }
 
-  const publicUrl = `/uploads/${filename}`;
   return NextResponse.json({
     ok: true,
-    url: publicUrl,
+    url: `/uploads/${filename}`,
     filename,
+    kind: isVideo ? "video" : "image",
     size: blob.size,
   });
 }

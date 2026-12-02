@@ -207,6 +207,7 @@ export function ProductDetailView({
         <div className="lg:col-span-6">
           <ProductGallery
             images={detail.gallery}
+            videoUrl={detail.videoUrl}
             title={product.title}
             badge={product.badge}
             active={activeImage}
