@@ -454,8 +454,16 @@ export function ProductDetailView({
       <PreviewModal
         open={previewing}
         onClose={() => setPreviewing(false)}
+        productTitle={product.title}
         image={detail.previewImage}
+        config={config}
+        photos={photos}
         name={name}
+        musicText={musicText}
+        audioUrl={audioUrl}
+        ledColor={ledColor}
+        ledHex={detail.ledColors?.find((c) => c.name === ledColor)?.hex}
+        notes={notes}
       />
 
       <StickyAddBar
