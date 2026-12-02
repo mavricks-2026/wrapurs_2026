@@ -38,6 +38,9 @@ export async function POST(request: Request) {
       revalidatePath("/");
       revalidatePath("/shop");
       revalidatePath("/about");
+      revalidatePath("/cart");
+      revalidatePath("/checkout");
+      revalidatePath("/product/[slug]", "page");
       revalidatePath("/admin/settings");
       revalidatePath("/admin/studio");
     } catch (revalErr) {

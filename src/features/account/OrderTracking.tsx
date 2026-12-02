@@ -8,6 +8,7 @@ import { checkoutContent } from "@/config/checkout";
 import { AnimatedText, Reveal } from "@/components/motion";
 import { ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
+import { useDeliverySettings } from "@/components/providers/DeliverySettingsProvider";
 import { formatPrice, longDateLabel, deliveryDate } from "@/lib/utils";
 import { useMounted } from "@/hooks/useMounted";
 import { useOrderStore } from "@/features/orders/useOrderStore";
@@ -18,6 +19,7 @@ export function OrderTracking() {
   const params = useParams<{ id: string }>();
   const id = params?.id ? decodeURIComponent(String(params.id)) : "";
   const mounted = useMounted();
+  const { leadDays } = useDeliverySettings();
   const order = useOrderStore((s) => s.orders.find((o) => o.id === id));
 
   if (!mounted) {
@@ -50,7 +52,7 @@ export function OrderTracking() {
 
   const currentIndex = orderStages.findIndex((s) => s.id === order.status);
   const isCancelled = order.status === "cancelled";
-  const expected = longDateLabel(deliveryDate(5, order.createdAt));
+  const expected = longDateLabel(deliveryDate(leadDays, order.createdAt));
   const addressLine = [
     order.address.line1,
     order.address.line2,

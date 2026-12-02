@@ -4,6 +4,7 @@ import Image from "next/image";
 import { checkoutContent } from "@/config/checkout";
 import type { CartLine } from "@/features/cart/useCartStore";
 import { Reveal } from "@/components/motion";
+import { useDeliverySettings } from "@/components/providers/DeliverySettingsProvider";
 import { deliveryDateLabel, formatPrice } from "@/lib/utils";
 
 /** Turn a line's personalization map into a human " • "-joined summary. */
@@ -32,10 +33,11 @@ export function personalizationSummary(
  */
 export function OrderItemsCard({ lines, total }: { lines: CartLine[]; total: number }) {
   const { orderSummary } = checkoutContent;
+  const { leadDays } = useDeliverySettings();
   const count = lines.reduce((n, l) => n + l.qty, 0);
   const subtitle = (count === 1 ? orderSummary.subtitleSingle : orderSummary.subtitleTemplate)
     .replace("{count}", String(count))
-    .replace("{date}", deliveryDateLabel());
+    .replace("{date}", deliveryDateLabel(leadDays));
 
   return (
     <Reveal>

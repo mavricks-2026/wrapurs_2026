@@ -8,6 +8,7 @@ import { useCartStore } from "./useCartStore";
 import { cartContent } from "@/config/cart";
 import { Icon } from "@/components/ui/Icon";
 import { animationConfig } from "@/config/motion";
+import { useDeliverySettings } from "@/components/providers/DeliverySettingsProvider";
 import { deliveryDateLabel, discountPercent, formatPrice } from "@/lib/utils";
 
 /**
@@ -34,8 +35,9 @@ export function CartLineItem({ line }: { line: CartLine }) {
   if (p.audio) details.push("Audio clip attached ♫");
   if (p.notes) details.push(`${cartContent.line.notesPrefix}: ${p.notes}`);
 
+  const { leadDays } = useDeliverySettings();
   const discount = discountPercent(line.price, line.compareAt ?? 0);
-  const delivery = deliveryDateLabel();
+  const delivery = deliveryDateLabel(leadDays);
 
   return (
     <motion.article

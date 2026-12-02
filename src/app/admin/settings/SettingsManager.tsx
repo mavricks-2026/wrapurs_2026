@@ -6,6 +6,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { HeroSlide, SiteSettings } from "@/services/settings.service";
 import { DEFAULT_SETTINGS } from "@/services/settings.service";
+import {
+  DEFAULT_DELIVERY_SETTINGS,
+  clampLeadDays,
+  formatEstimatedDeliveryDate,
+  normalizeBlockedPincodes,
+  normalizeDeliverySettings,
+} from "@/lib/delivery";
 import { VideoSectionEditor } from "../studio/VideoSectionDrawer";
 
 export type HeroLinkOption = {
@@ -84,11 +91,15 @@ export function SettingsManager({
         images: imgs,
         imageUrl: imgs[0] ?? DEFAULT_SETTINGS.hero.imageUrl,
       },
+      delivery: normalizeDeliverySettings(initialSettings.delivery),
     };
   });
   const [savedSnapshot, setSavedSnapshot] = useState<string>(() => JSON.stringify(settings));
+  const [blockedPincodesText, setBlockedPincodesText] = useState<string>(() =>
+    normalizeDeliverySettings(initialSettings.delivery).blockedPincodes.join(", "),
+  );
   const [activeTab, setActiveTab] = useState<
-    "hero" | "videos" | "theme" | "announcement" | "contact"
+    "hero" | "videos" | "theme" | "announcement" | "contact" | "delivery"
   >("hero");
   const isDirty = JSON.stringify(settings) !== savedSnapshot;
   const [saving, setSaving] = useState(false);
@@ -186,7 +197,7 @@ export function SettingsManager({
       });
 
       const text = await res.text();
-      let data: { ok?: boolean; error?: string } = {};
+      let data: { ok?: boolean; error?: string; settings?: SiteSettings } = {};
       try {
         data = text ? JSON.parse(text) : {};
       } catch {
@@ -201,7 +212,16 @@ export function SettingsManager({
         throw new Error(data.error || "Failed to update settings");
       }
 
-      setSavedSnapshot(JSON.stringify(settings));
+      const nextSettings = data.settings
+        ? {
+            ...settings,
+            ...data.settings,
+            delivery: normalizeDeliverySettings(data.settings.delivery),
+          }
+        : settings;
+      setSettings(nextSettings);
+      setBlockedPincodesText(nextSettings.delivery.blockedPincodes.join(", "));
+      setSavedSnapshot(JSON.stringify(nextSettings));
       router.refresh();
       setMessage({ text: "All changes saved successfully! Storefront has been updated.", type: "success" });
     } catch (err: unknown) {
@@ -217,6 +237,7 @@ export function SettingsManager({
   function handleReset() {
     if (confirm("Reset all settings to default configuration?")) {
       setSettings(DEFAULT_SETTINGS);
+      setBlockedPincodesText(DEFAULT_DELIVERY_SETTINGS.blockedPincodes.join(", "));
       setMessage({ text: "Settings reset to defaults. Click 'Save Changes' to apply.", type: "success" });
     }
   }
@@ -315,6 +336,15 @@ export function SettingsManager({
           }`}
         >
           Store Contact
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("delivery")}
+          className={`rounded-full px-4 py-2 text-[14px] font-bold transition-all ${
+            activeTab === "delivery" ? "bg-brand text-white shadow-soft" : "text-plum-muted hover:bg-section hover:text-plum"
+          }`}
+        >
+          Delivery &amp; Pincode ({settings.delivery.leadDays}d)
         </button>
       </div>
 
@@ -1142,6 +1172,132 @@ export function SettingsManager({
         </div>
       )}
 
+      {/* Tab 6: Delivery & Pincode */}
+      {activeTab === "delivery" && (
+        <div className="rounded-[20px] border border-line bg-white p-6 shadow-soft max-w-2xl">
+          <h3 className="font-display text-[20px] font-bold text-plum">
+            Estimated Delivery &amp; Pincode Rules
+          </h3>
+          <p className="mt-1 text-[13px] text-plum-muted">
+            Control the estimated delivery lead days shown on product pages, cart, and checkout, plus
+            optional unserviceable Indian pincodes.
+          </p>
+
+          <div className="mt-5 flex flex-col gap-5">
+            <div>
+              <label className="block text-[13px] font-bold text-plum">
+                Delivery Lead Days (1–30 days)
+              </label>
+              <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={settings.delivery.leadDays}
+                  onChange={(e) => {
+                    const parsed = Number(e.target.value);
+                    setSettings((prev) => ({
+                      ...prev,
+                      delivery: {
+                        ...prev.delivery,
+                        leadDays: Number.isFinite(parsed)
+                          ? clampLeadDays(parsed, prev.delivery.leadDays)
+                          : prev.delivery.leadDays,
+                      },
+                    }));
+                  }}
+                  className="w-28 rounded-[12px] border border-line px-3.5 py-2.5 text-[15px] font-bold text-plum outline-none focus:border-brand"
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {[3, 5, 7, 10].map((presetDays) => (
+                    <button
+                      key={presetDays}
+                      type="button"
+                      onClick={() =>
+                        setSettings((prev) => ({
+                          ...prev,
+                          delivery: { ...prev.delivery, leadDays: presetDays },
+                        }))
+                      }
+                      className={`rounded-full border px-3 py-1.5 text-[12px] font-bold transition-colors ${
+                        settings.delivery.leadDays === presetDays
+                          ? "border-brand bg-brand text-white"
+                          : "border-line bg-section text-plum hover:border-brand"
+                      }`}
+                    >
+                      {presetDays} days
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="mt-1.5 text-[12px] text-plum-muted">
+                Orders placed today will estimate delivery by{" "}
+                <strong className="text-plum">
+                  {formatEstimatedDeliveryDate(settings.delivery.leadDays)}
+                </strong>
+                .
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-bold text-plum">Shipping Badge Note</label>
+              <input
+                type="text"
+                maxLength={120}
+                value={settings.delivery.shippingNote}
+                onChange={(e) =>
+                  setSettings((prev) => ({
+                    ...prev,
+                    delivery: { ...prev.delivery, shippingNote: e.target.value },
+                  }))
+                }
+                className="mt-1.5 w-full rounded-[12px] border border-line px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
+                placeholder="Express insured shipping"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-bold text-plum">
+                Unserviceable Pincodes / Prefixes (Optional)
+              </label>
+              <textarea
+                rows={3}
+                value={blockedPincodesText}
+                onChange={(e) => {
+                  const rawText = e.target.value;
+                  setBlockedPincodesText(rawText);
+                  setSettings((prev) => ({
+                    ...prev,
+                    delivery: {
+                      ...prev.delivery,
+                      blockedPincodes: normalizeBlockedPincodes(rawText),
+                    },
+                  }));
+                }}
+                className="mt-1.5 w-full rounded-[12px] border border-line px-3.5 py-2.5 font-mono text-[13px] outline-none focus:border-brand"
+                placeholder="e.g. 744101, 799, 194101 (leave blank to allow all valid 6-digit Indian pincodes)"
+              />
+              <p className="mt-1 text-[12px] text-plum-muted">
+                Separate 6-digit pincodes or 3–5 digit area prefixes with commas or spaces. Leave empty for Pan-India serviceability.
+              </p>
+            </div>
+
+            <div className="rounded-[14px] border border-line bg-section/60 p-4">
+              <span className="block font-mono text-[11px] font-bold uppercase tracking-wider text-brand-dark">
+                Live Product Page Preview (e.g. Pincode 560001)
+              </span>
+              <p className="mt-1.5 text-[13px] text-plum">
+                Delivery to <span className="font-semibold">South India (560001)</span> expected by{" "}
+                <span className="font-semibold text-brand-dark">
+                  {formatEstimatedDeliveryDate(settings.delivery.leadDays)}
+                </span>{" "}
+                · {settings.delivery.shippingNote.trim() || DEFAULT_DELIVERY_SETTINGS.shippingNote}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {isDirty ? (
         <div className="sticky bottom-3 z-30 flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-brand/35 bg-white/95 px-5 py-3 shadow-card backdrop-blur">
           <p className="text-[13.5px] font-bold text-plum">
@@ -1151,7 +1307,11 @@ export function SettingsManager({
             <button
               type="button"
               disabled={saving}
-              onClick={() => setSettings(JSON.parse(savedSnapshot) as SiteSettings)}
+              onClick={() => {
+                const parsed = JSON.parse(savedSnapshot) as SiteSettings;
+                setSettings(parsed);
+                setBlockedPincodesText(normalizeDeliverySettings(parsed.delivery).blockedPincodes.join(", "));
+              }}
               className="rounded-full border border-line bg-white px-4 py-2 text-[13px] font-semibold text-plum hover:border-brand"
             >
               Discard

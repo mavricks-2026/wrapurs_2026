@@ -4,6 +4,11 @@ import { hero } from "@/config/content";
 import { shopHero, shopSupportCta } from "@/config/catalog";
 import { colors } from "@/config/theme";
 import { site } from "@/config/site";
+import {
+  DEFAULT_DELIVERY_SETTINGS,
+  normalizeDeliverySettings,
+  type DeliverySettings,
+} from "@/lib/delivery";
 
 export type HeroSlide = {
   imageUrl: string;
@@ -86,6 +91,7 @@ export type SiteSettings = {
     hideHowItWorks: boolean;
     items: HomepageVideoItem[];
   };
+  delivery: DeliverySettings;
 };
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -170,6 +176,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     hideHowItWorks: false,
     items: [],
   },
+  delivery: DEFAULT_DELIVERY_SETTINGS,
 };
 
 function normalizeVideoSection(
@@ -281,6 +288,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
     const shopPage = (map.get("shopPage") as Partial<SiteSettings["shopPage"]>) ?? {};
     const aboutPage = (map.get("aboutPage") as Partial<SiteSettings["aboutPage"]>) ?? {};
     const videoSection = (map.get("videoSection") as Partial<SiteSettings["videoSection"]>) ?? {};
+    const delivery = (map.get("delivery") as Partial<DeliverySettings>) ?? {};
 
     memorySettings = {
       theme: { ...DEFAULT_SETTINGS.theme, ...memorySettings.theme, ...theme },
@@ -309,6 +317,11 @@ export async function getSiteSettings(): Promise<SiteSettings> {
           : memorySettings.aboutPage.pillars,
       },
       videoSection: normalizeVideoSection(videoSection),
+      delivery: normalizeDeliverySettings({
+        ...DEFAULT_DELIVERY_SETTINGS,
+        ...memorySettings.delivery,
+        ...delivery,
+      }),
     };
 
     return memorySettings;
@@ -353,6 +366,12 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
     memorySettings.videoSection = normalizeVideoSection({
       ...memorySettings.videoSection,
       ...input.videoSection,
+    });
+  }
+  if (input.delivery) {
+    memorySettings.delivery = normalizeDeliverySettings({
+      ...memorySettings.delivery,
+      ...input.delivery,
     });
   }
 
@@ -433,6 +452,17 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
           where: { key: "videoSection" },
           update: { value: val },
           create: { key: "videoSection", value: val },
+        })
+      );
+    }
+
+    if (input.delivery) {
+      const val = memorySettings.delivery as unknown as Prisma.InputJsonValue;
+      promises.push(
+        prisma.setting.upsert({
+          where: { key: "delivery" },
+          update: { value: val },
+          create: { key: "delivery", value: val },
         })
       );
     }

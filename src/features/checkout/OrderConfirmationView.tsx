@@ -8,6 +8,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { AnimatedText, Reveal, StaggerGroup, StaggerItem } from "@/components/motion";
 import { useMounted } from "@/hooks/useMounted";
+import { useDeliverySettings } from "@/components/providers/DeliverySettingsProvider";
 import { deliveryDate, formatPrice, longDateLabel } from "@/lib/utils";
 import { useOrderStore, type Order } from "@/features/orders";
 
@@ -28,8 +29,9 @@ export function OrderConfirmationView({ id }: { id: string }) {
 
 function Confirmation({ order }: { order: Order }) {
   const { confirmation } = checkoutContent;
+  const { leadDays } = useDeliverySettings();
   const itemCount = order.items.reduce((n, i) => n + i.qty, 0);
-  const expected = longDateLabel(deliveryDate(5, order.createdAt));
+  const expected = longDateLabel(deliveryDate(leadDays, order.createdAt));
   const destination = [order.address.city, order.address.state]
     .filter(Boolean)
     .join(", ")

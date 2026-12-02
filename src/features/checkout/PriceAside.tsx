@@ -2,6 +2,7 @@
 
 import { checkoutContent } from "@/config/checkout";
 import { Icon } from "@/components/ui/Icon";
+import { useDeliverySettings } from "@/components/providers/DeliverySettingsProvider";
 import { deliveryDateLabel, formatPrice } from "@/lib/utils";
 
 export type PriceAsideData = {
@@ -23,6 +24,7 @@ export type PriceAsideData = {
  */
 export function PriceAside({ data }: { data: PriceAsideData }) {
   const { priceDetails } = checkoutContent;
+  const { leadDays } = useDeliverySettings();
 
   return (
     <div className="flex flex-col rounded-[24px] border border-line bg-white p-5 shadow-card md:p-6">
@@ -96,7 +98,7 @@ export function PriceAside({ data }: { data: PriceAsideData }) {
           <Icon name="local_shipping" className="mt-0.5 shrink-0 text-[18px] text-brand" />
           <span>
             <span className="font-bold text-plum">{priceDetails.noteDeliveryPrefix} </span>
-            {deliveryDateLabel()} {priceDetails.noteDeliverySuffix}
+            {deliveryDateLabel(leadDays)} {priceDetails.noteDeliverySuffix}
           </span>
         </div>
       </div>

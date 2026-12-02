@@ -5,6 +5,7 @@ import { site } from "@/config/site";
 import { auth } from "@/auth";
 import { MotionProvider } from "@/components/motion";
 import { AuthProvider } from "@/components/providers/AuthProvider";
+import { DeliverySettingsProvider } from "@/components/providers/DeliverySettingsProvider";
 import { getSiteSettings } from "@/services/settings.service";
 import { getCategoryTreeForNav } from "@/services/category.service";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -109,20 +110,22 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
         />
         <AuthProvider>
-          <MotionProvider>
-            <a
-              href="#main"
-              className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-[14px] focus:bg-brand focus:px-4 focus:py-2 focus:font-mono uppercase tracking-[0.12em] focus:text-white"
-            >
-              Skip to content
-            </a>
-            <SiteHeader announcement={announcement} categories={navCategories} />
-            <main id="main" className="overflow-x-clip">{children}</main>
-            <SiteFooter />
-            <WhatsAppButton />
-            {isAdmin ? <StoreAdminBar /> : null}
-            <CartDrawer />
-          </MotionProvider>
+          <DeliverySettingsProvider delivery={settings.delivery}>
+            <MotionProvider>
+              <a
+                href="#main"
+                className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-[14px] focus:bg-brand focus:px-4 focus:py-2 focus:font-mono uppercase tracking-[0.12em] focus:text-white"
+              >
+                Skip to content
+              </a>
+              <SiteHeader announcement={announcement} categories={navCategories} />
+              <main id="main" className="overflow-x-clip">{children}</main>
+              <SiteFooter />
+              <WhatsAppButton />
+              {isAdmin ? <StoreAdminBar /> : null}
+              <CartDrawer />
+            </MotionProvider>
+          </DeliverySettingsProvider>
         </AuthProvider>
       </body>
     </html>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Product } from "@/config/catalog";
 import type { ProductDetail } from "@/config/product-details";
@@ -15,6 +15,8 @@ import { StarRating } from "@/components/common/StarRating";
 import { useCartStore } from "@/features/cart/useCartStore";
 import { useWishlistStore } from "@/features/wishlist/useWishlistStore";
 import { useMounted } from "@/hooks/useMounted";
+import { useDeliverySettings } from "@/components/providers/DeliverySettingsProvider";
+import { checkPincodeDelivery, type PincodeCheckResult } from "@/lib/delivery";
 import { discountPercent, formatPrice } from "@/lib/utils";
 import { ProductGallery } from "./ProductGallery";
 import { PersonalizeCard, type UploadedCustomerPhoto } from "./PersonalizeCard";
@@ -22,17 +24,6 @@ import { PreviewModal } from "./PreviewModal";
 import { StickyAddBar } from "./StickyAddBar";
 
 const OFFER_ICONS = ["percent", "local_shipping", "redeem"];
-
-/** Formats "today + 5 days" as e.g. "Wednesday, 15 Oct". */
-function deliveryEstimate() {
-  const d = new Date();
-  d.setDate(d.getDate() + 5);
-  return new Intl.DateTimeFormat("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "short",
-  }).format(d);
-}
 
 /**
  * ProductDetailView — the top of the PDP: sticky gallery on the left, purchase
@@ -67,14 +58,15 @@ export function ProductDetailView({
   const [ledColor, setLedColor] = useState(detail.ledColors?.[0]?.name ?? "");
   const [notes, setNotes] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
+  const delivery = useDeliverySettings();
   const [previewing, setPreviewing] = useState(false);
   const [pincode, setPincode] = useState("");
-  const [deliveryChecked, setDeliveryChecked] = useState(false);
-  const [date, setDate] = useState("");
+  const [deliveryResult, setDeliveryResult] = useState<PincodeCheckResult | null>(null);
   const [added, setAdded] = useState(false);
 
-  // Compute the delivery date on the client only (avoids SSG staleness + hydration mismatch)
-  useEffect(() => setDate(deliveryEstimate()), []);
+  function handleCheckPincode() {
+    setDeliveryResult(checkPincodeDelivery(pincode, delivery));
+  }
 
   const { rating, total } = detail.reviewSummary;
   const discount = discountPercent(product.price, product.compareAt);
@@ -390,15 +382,24 @@ export function ProductDetailView({
                     maxLength={6}
                     value={pincode}
                     onChange={(e) => {
-                      setPincode(e.target.value.replace(/\D/g, ""));
-                      setDeliveryChecked(false);
+                      setPincode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                      if (deliveryResult) setDeliveryResult(null);
                     }}
-                    placeholder="Enter Pincode"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleCheckPincode();
+                      }
+                    }}
+                    aria-invalid={
+                      deliveryResult?.status === "invalid" || deliveryResult?.status === "unavailable"
+                    }
+                    placeholder="Enter 6-digit Pincode"
                     className="w-full rounded-[12px] border border-line bg-white px-4 py-3 font-body text-[15px] text-plum shadow-soft outline-none transition-all placeholder:text-plum-muted/60 focus:border-brand focus:ring-2 focus:ring-brand/20"
                   />
                   <button
                     type="button"
-                    onClick={() => setDeliveryChecked(true)}
+                    onClick={handleCheckPincode}
                     className="shrink-0 rounded-[12px] border border-brand px-4 py-3 font-body text-[14px] font-semibold text-brand transition-colors hover:bg-section"
                   >
                     Check
@@ -407,10 +408,28 @@ export function ProductDetailView({
               </div>
             </div>
 
-            {deliveryChecked ? (
+            {deliveryResult?.status === "available" ? (
               <p className="mt-2.5 flex items-center gap-1.5 font-body text-[13px] text-plum">
                 <Icon name="local_shipping" className="text-[16px] text-brand" />
-                Delivery expected by {date || "3–5 business days"} · Express insured shipping
+                <span>
+                  Delivery to{" "}
+                  <span className="font-semibold">
+                    {deliveryResult.region} ({deliveryResult.pincode})
+                  </span>{" "}
+                  expected by{" "}
+                  <span className="font-semibold text-brand-dark">
+                    {deliveryResult.estimatedDate}
+                  </span>{" "}
+                  · {deliveryResult.shippingNote}
+                </span>
+              </p>
+            ) : deliveryResult ? (
+              <p
+                role="alert"
+                className="mt-2.5 flex items-center gap-1.5 font-body text-[13px] font-medium text-red-600"
+              >
+                <Icon name="error" className="text-[16px]" />
+                <span>{deliveryResult.message}</span>
               </p>
             ) : null}
           </Reveal>
