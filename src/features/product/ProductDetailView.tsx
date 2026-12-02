@@ -310,6 +310,9 @@ export function ProductDetailView({
             <Reveal delay={0.24}>
               <div id="personalize" className="scroll-mt-28">
                 <PersonalizeCard
+                  productSlug={product.slug}
+                  productTitle={product.title}
+                  productImage={detail.previewImage}
                   config={config}
                   photos={photos}
                   uploadingPhoto={uploadingPhoto}
@@ -454,6 +457,7 @@ export function ProductDetailView({
       <PreviewModal
         open={previewing}
         onClose={() => setPreviewing(false)}
+        productSlug={product.slug}
         productTitle={product.title}
         image={detail.previewImage}
         config={config}

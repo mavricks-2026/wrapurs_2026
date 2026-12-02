@@ -6,20 +6,24 @@ import type { ProductCustomizationConfig } from "@/config/personalization";
 import { Icon } from "@/components/ui/Icon";
 import { animationConfig } from "@/config/motion";
 import type { UploadedCustomerPhoto } from "./PersonalizeCard";
+import {
+  detectMockupVariant,
+  ProductMockupPreview,
+  type FrameFinish,
+} from "./ProductMockupPreview";
 
 /**
- * PreviewModal — live customer personalization preview.
- * - For photo-enabled products (e.g. Couple Eye Frame, Photo Lamp, Album),
- *   displays the customer's actual uploaded photo(s) with optional toggle back
- *   to the product reference photo.
- * - For text/name-only products (e.g. Name Bracelet), displays an engraved
- *   nameplate preview over the product image.
- * - For music-enabled products, overlays a music track/Spotify preview bar.
+ * PreviewModal — interactive in-frame preview modal:
+ * Lets the customer preview their actual uploaded photo cropped inside the
+ * Couple Eye Frame / Photo Lamp / Spotify Plaque / Photo Album (with zoom,
+ * X/Y alignment, and frame finish options) or see their engraved name on a
+ * Rose-Gold Name Bracelet, plus compare with the original product photo.
  */
 export function PreviewModal({
   open,
   onClose,
-  productTitle,
+  productSlug = "",
+  productTitle = "",
   image,
   config,
   photos = [],
@@ -32,6 +36,7 @@ export function PreviewModal({
 }: {
   open: boolean;
   onClose: () => void;
+  productSlug?: string;
   productTitle?: string;
   image: string;
   config?: ProductCustomizationConfig;
@@ -43,16 +48,23 @@ export function PreviewModal({
   ledHex?: string;
   notes?: string;
 }) {
+  const variant = detectMockupVariant(productSlug, productTitle, config);
   const [photoIdx, setPhotoIdx] = useState(0);
-  const [viewMode, setViewMode] = useState<"customer" | "product">("customer");
+  const [viewMode, setViewMode] = useState<"mockup" | "product">("mockup");
+  const [finish, setFinish] = useState<FrameFinish>("pine");
+  const [zoom, setZoom] = useState(1);
+  const [posX, setPosX] = useState(50);
+  const [posY, setPosY] = useState(50);
 
   useEffect(() => {
     if (!open) return;
     setPhotoIdx(0);
-    setViewMode(photos.length > 0 ? "customer" : "product");
+    setViewMode("mockup");
+    setZoom(1);
+    setPosX(50);
+    setPosY(50);
   }, [open, photos.length]);
 
-  // Lock scroll + close on Escape while the modal is open
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -67,11 +79,10 @@ export function PreviewModal({
     };
   }, [open, onClose]);
 
-  const hasCustomerPhotos = Boolean(config?.photo.enabled && photos.length > 0);
   const safePhotoIdx = photoIdx < photos.length ? photoIdx : 0;
-  const activeSrc =
-    hasCustomerPhotos && viewMode === "customer" ? photos[safePhotoIdx].url : image;
-  const isNameOnlyStyle = !config?.photo.enabled && Boolean(config?.text.enabled);
+  const activePhotoUrl = photos[safePhotoIdx]?.url;
+  const showPhotoControls =
+    viewMode === "mockup" && Boolean(activePhotoUrl) && variant !== "bracelet";
 
   return (
     <AnimatePresence>
@@ -93,7 +104,7 @@ export function PreviewModal({
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Personalization preview"
+            aria-label="Interactive personalization preview"
             className="relative z-10 max-h-[92vh] w-full max-w-md overflow-y-auto rounded-[24px] border border-line bg-white p-4 shadow-cardHover sm:p-5"
             initial={{ opacity: 0, y: 24, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -103,7 +114,7 @@ export function PreviewModal({
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <h2 className="font-body text-[16px] font-bold text-plum">
-                  Live Personalization Preview
+                  Live Frame &amp; Keepsake Preview
                 </h2>
                 {productTitle ? (
                   <p className="truncate font-body text-[12px] text-plum-muted">{productTitle}</p>
@@ -119,107 +130,155 @@ export function PreviewModal({
               </button>
             </div>
 
-            {/* Compare Customer Photo vs Product Reference when customer uploaded a photo */}
-            {hasCustomerPhotos ? (
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <div className="inline-flex rounded-full border border-line bg-surface p-0.5 text-[11.5px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("customer")}
-                    className={`rounded-full px-3 py-1 transition-colors ${
-                      viewMode === "customer" ? "bg-brand text-white" : "text-plum-muted"
-                    }`}
-                  >
-                    Your Uploaded Photo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("product")}
-                    className={`rounded-full px-3 py-1 transition-colors ${
-                      viewMode === "product" ? "bg-brand text-white" : "text-plum-muted"
-                    }`}
-                  >
-                    Frame Style
-                  </button>
-                </div>
-                {photos.length > 1 && viewMode === "customer" ? (
-                  <span className="text-[11.5px] font-semibold text-plum-muted">
-                    {safePhotoIdx + 1} / {photos.length}
-                  </span>
-                ) : null}
+            {/* Switcher: In-Frame Mockup vs Reference Photo */}
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="inline-flex rounded-full border border-line bg-surface p-0.5 text-[11.5px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("mockup")}
+                  className={`rounded-full px-3 py-1 transition-colors ${
+                    viewMode === "mockup" ? "bg-brand text-white" : "text-plum-muted"
+                  }`}
+                >
+                  Your Live Mockup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("product")}
+                  className={`rounded-full px-3 py-1 transition-colors ${
+                    viewMode === "product" ? "bg-brand text-white" : "text-plum-muted"
+                  }`}
+                >
+                  Original Product Photo
+                </button>
               </div>
-            ) : null}
-
-            {/* Visual Mockup Frame */}
-            <div
-              className="relative aspect-[4/5] overflow-hidden rounded-[18px] border-2 bg-surface transition-shadow"
-              style={{
-                borderColor: ledHex || "rgba(185, 108, 180, 0.28)",
-                boxShadow: ledHex ? `0 0 28px ${ledHex}55` : undefined,
-              }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={activeSrc}
-                alt={
-                  hasCustomerPhotos && viewMode === "customer"
-                    ? `Uploaded photo ${safePhotoIdx + 1}`
-                    : productTitle || "Product personalization preview"
-                }
-                className="h-full w-full object-cover"
-              />
-
-              {/* Nameplate / Engraving Preview */}
-              {isNameOnlyStyle ? (
-                <div className="absolute inset-x-0 bottom-5 flex justify-center px-4">
-                  <div className="rounded-full border border-amber-200/80 bg-plum/85 px-5 py-2 text-center shadow-lg backdrop-blur-sm">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-amber-200">
-                      Engraved Preview
-                    </p>
-                    <p className="mt-0.5 font-display text-[22px] tracking-wide text-white">
-                      {name.trim() || "Your Name Here"}
-                    </p>
-                  </div>
-                </div>
-              ) : (config?.text.enabled || config?.music.enabled) &&
-                (name.trim() || musicText?.trim() || audioUrl || !hasCustomerPhotos) ? (
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-plum/85 via-plum/45 to-transparent p-4 text-center">
-                  {config?.text.enabled ? (
-                    <p className="font-display text-[22px] leading-tight text-white drop-shadow">
-                      {name.trim() || "Your Text Appears Here"}
-                    </p>
-                  ) : null}
-                  {config?.music.enabled && (musicText?.trim() || audioUrl) ? (
-                    <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11.5px] font-bold text-plum shadow">
-                      <Icon name="music_note" className="text-[15px] text-brand" />
-                      <span className="max-w-[220px] truncate">
-                        {musicText?.trim() || "Custom Audio Clip Attached"}
-                      </span>
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {config?.photo.enabled && photos.length === 0 ? (
-                <div className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-brand-dark shadow">
-                  Upload your photo to preview it here
-                </div>
+              {photos.length > 1 && viewMode === "mockup" ? (
+                <span className="text-[11.5px] font-semibold text-plum-muted">
+                  Photo {safePhotoIdx + 1} / {photos.length}
+                </span>
               ) : null}
             </div>
 
-            {/* Thumbnail Strip for Multi-Photo Products (e.g., Photo Album) */}
-            {hasCustomerPhotos && photos.length > 1 ? (
+            {viewMode === "mockup" ? (
+              <ProductMockupPreview
+                variant={variant}
+                photoUrl={activePhotoUrl}
+                productImage={image}
+                name={name}
+                musicText={musicText}
+                audioUrl={audioUrl}
+                ledHex={ledHex}
+                finish={finish}
+                zoom={zoom}
+                posX={posX}
+                posY={posY}
+              />
+            ) : (
+              <div className="relative aspect-[4/4.2] overflow-hidden rounded-[18px] border border-line bg-surface">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={image}
+                  alt={productTitle || "Product reference"}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            )}
+
+            {/* Frame Finish Selector for Framed Products */}
+            {viewMode === "mockup" && (variant === "eye-frame" || variant === "frame") ? (
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-[14px] border border-line bg-surface/60 px-3 py-2">
+                <span className="text-[12px] font-bold text-plum-muted">Frame Style:</span>
+                <div className="flex gap-1.5">
+                  {(
+                    [
+                      { id: "pine", label: "Natural Pine" },
+                      { id: "black", label: "Matte Black" },
+                      { id: "rose-gold", label: "Rose Gold" },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setFinish(item.id)}
+                      className={`rounded-full px-2.5 py-1 text-[11.5px] font-bold transition-colors ${
+                        finish === item.id
+                          ? "bg-brand text-white"
+                          : "border border-line bg-white text-plum"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {/* Photo Crop / Zoom / Position Adjusters */}
+            {showPhotoControls ? (
+              <div className="mt-3 flex flex-col gap-2 rounded-[14px] border border-line bg-surface/70 px-3.5 py-2.5 text-[12px]">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-plum">Adjust Photo Inside Frame</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setZoom(1);
+                      setPosX(50);
+                      setPosY(50);
+                    }}
+                    className="font-semibold text-brand hover:underline"
+                  >
+                    Reset
+                  </button>
+                </div>
+                <label className="flex items-center gap-2 text-plum-muted">
+                  <span className="w-16 shrink-0">Zoom ({zoom.toFixed(1)}×)</span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={2.4}
+                    step={0.1}
+                    value={zoom}
+                    onChange={(e) => setZoom(Number(e.target.value))}
+                    className="flex-1 accent-brand"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="flex items-center gap-1.5 text-plum-muted">
+                    <span className="shrink-0">Left/Right</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={posX}
+                      onChange={(e) => setPosX(Number(e.target.value))}
+                      className="w-full accent-brand"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1.5 text-plum-muted">
+                    <span className="shrink-0">Up/Down</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={posY}
+                      onChange={(e) => setPosY(Number(e.target.value))}
+                      className="w-full accent-brand"
+                    />
+                  </label>
+                </div>
+              </div>
+            ) : null}
+
+            {/* Multi-photo thumbnail strip */}
+            {viewMode === "mockup" && photos.length > 1 ? (
               <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-1">
                 {photos.map((photo, idx) => (
                   <button
                     key={`${photo.url}-${idx}`}
                     type="button"
-                    onClick={() => {
-                      setViewMode("customer");
-                      setPhotoIdx(idx);
-                    }}
+                    onClick={() => setPhotoIdx(idx)}
                     className={`h-12 w-12 shrink-0 overflow-hidden rounded-[10px] border-2 transition-all ${
-                      idx === safePhotoIdx && viewMode === "customer"
+                      idx === safePhotoIdx
                         ? "border-brand scale-105"
                         : "border-line opacity-75 hover:opacity-100"
                     }`}
@@ -231,7 +290,7 @@ export function PreviewModal({
               </div>
             ) : null}
 
-            {/* Structured Summary of Entered Inputs */}
+            {/* Summary */}
             <div className="mt-3 rounded-[14px] border border-line bg-surface/70 px-3.5 py-2.5 text-[12px] text-plum">
               {config?.photo.enabled ? (
                 <p>
