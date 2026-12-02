@@ -367,44 +367,31 @@ export function PersonalizeCard({
         </div>
       ) : null}
 
-      {config.photo.enabled || config.text.enabled || config.music.enabled ? (
-        <>
-          {photos.length > 0 || name.trim().length > 0 || musicText.trim().length > 0 ? (
-            <div className="flex flex-col gap-2 rounded-[16px] border border-brand/25 bg-surface/60 p-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[12px] font-bold uppercase tracking-wide text-brand-dark">
-                  ✨ Live Preview
-                </span>
-                <button
-                  type="button"
-                  onClick={onPreview}
-                  className="text-[12px] font-bold text-brand hover:underline"
-                >
-                  Zoom &amp; Adjust Frame ↗
-                </button>
-              </div>
-              <ProductMockupPreview
-                compact
-                variant={detectMockupVariant(productSlug, productTitle, config)}
-                photoUrl={photos[0]?.url}
-                productImage={productImage}
-                name={name}
-                musicText={musicText}
-                audioUrl={audioUrl}
-                ledHex={ledColors?.find((c) => c.name === ledColor)?.hex}
-              />
-            </div>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={onPreview}
-            className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-line bg-section py-3 font-body text-[14px] font-semibold text-brand-dark transition-colors hover:bg-line"
-          >
-            <Icon name="visibility" className="text-[20px]" />
-            Open Interactive Frame Preview
-          </button>
-        </>
+      {photos.length > 0 || name.trim().length > 0 || musicText.trim().length > 0 ? (
+        <div className="flex flex-col gap-2 rounded-[16px] border border-brand/25 bg-surface/60 p-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] font-bold uppercase tracking-wide text-brand-dark">
+              ✨ Live Preview
+            </span>
+            <button
+              type="button"
+              onClick={onPreview}
+              className="text-[12px] font-bold text-brand hover:underline"
+            >
+              Zoom &amp; Adjust Frame ↗
+            </button>
+          </div>
+          <ProductMockupPreview
+            compact
+            variant={detectMockupVariant(productSlug, productTitle, config)}
+            photoUrl={photos[0]?.url}
+            productImage={productImage}
+            name={name}
+            musicText={musicText}
+            audioUrl={audioUrl}
+            ledHex={ledColors?.find((c) => c.name === ledColor)?.hex}
+          />
+        </div>
       ) : null}
     </div>
   );
