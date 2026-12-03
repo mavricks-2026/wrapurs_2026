@@ -1000,7 +1000,7 @@ export function ProductForm({
 
       <fieldset className="flex flex-col gap-3 rounded-[14px] border border-line bg-white/70 p-3">
         <legend className="px-1 text-[12.5px] font-bold text-plum-muted">
-          Customer Personalization Inputs (What buyers must provide for this product)
+          Requirements &amp; Customer Personalization Inputs (What buyers must provide)
         </legend>
         <CustomizationBuilder
           value={form.customizationConfig}

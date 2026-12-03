@@ -78,6 +78,13 @@ export function PersonalizeCard({
   const ledStep = ledColors?.length ? nextStep() : 0;
   const notesStep = config.notes.enabled ? nextStep() : 0;
 
+  const hasAnyInputField =
+    config.photo.enabled ||
+    config.text.enabled ||
+    config.music.enabled ||
+    Boolean(ledColors?.length) ||
+    config.notes.enabled;
+  const requirements = (config.requirements ?? []).filter((r) => r.trim().length > 0);
   const canAddMorePhotos = photos.length < config.photo.maxFiles;
 
   return (
@@ -85,10 +92,31 @@ export function PersonalizeCard({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
         <h2 className="flex items-center gap-2 font-body text-[17px] font-bold text-plum">
           <Icon name="auto_fix_high" className="text-[22px] text-brand" />
-          Personalize Your Keepsake
+          {hasAnyInputField ? "Personalize Your Keepsake" : "Product Requirements"}
         </h2>
-        <span className="font-body text-[12px] font-semibold text-brand">Step 1 of 2</span>
+        {hasAnyInputField ? (
+          <span className="font-body text-[12px] font-semibold text-brand">Step 1 of 2</span>
+        ) : null}
       </div>
+
+      {requirements.length > 0 ? (
+        <div className="rounded-[16px] border border-brand/25 bg-section/80 p-3.5">
+          <p className="mb-2 flex items-center gap-1.5 font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-brand-dark">
+            <Icon name="checklist" className="text-[16px] text-brand" />
+            REQUIREMENTS:
+          </p>
+          <ol className="flex flex-col gap-1.5 font-body text-[13.5px] font-semibold text-plum">
+            {requirements.map((item, idx) => (
+              <li key={`${idx}-${item}`} className="flex items-start gap-2">
+                <span className="shrink-0 font-mono text-[13px] font-bold text-brand-dark">
+                  {idx + 1}.
+                </span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
 
       {validationError ? (
         <div

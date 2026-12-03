@@ -42,6 +42,7 @@ export type ProductCustomizationConfig = {
     enabled: boolean;
     label: string;
   };
+  requirements?: string[];
 };
 
 export type PersonalizationPresetOption = {
@@ -83,6 +84,7 @@ export function createConfigFromPreset(
           enabled: true,
           label: "Font / engraving notes (optional)",
         },
+        requirements: [],
       };
 
     case "album":
@@ -113,6 +115,7 @@ export function createConfigFromPreset(
           enabled: true,
           label: "Page order or caption notes (optional)",
         },
+        requirements: [],
       };
 
     case "photo-music":
@@ -143,6 +146,7 @@ export function createConfigFromPreset(
           enabled: true,
           label: "Layout or timestamp notes (optional)",
         },
+        requirements: [],
       };
 
     case "none":
@@ -173,6 +177,7 @@ export function createConfigFromPreset(
           enabled: false,
           label: "Gift message (optional)",
         },
+        requirements: [],
       };
 
     case "single-photo":
@@ -204,6 +209,7 @@ export function createConfigFromPreset(
           enabled: true,
           label: "Layout notes (optional)",
         },
+        requirements: [],
       };
   }
 }
@@ -280,6 +286,25 @@ function cleanString(value: unknown, maxLen: number, fallback: string): string {
   if (typeof value !== "string") return fallback;
   const trimmed = value.trim();
   return trimmed ? trimmed.slice(0, maxLen) : fallback;
+}
+
+export function normalizeRequirementsList(raw: unknown): string[] {
+  const lines = Array.isArray(raw)
+    ? raw.map((item) => (typeof item === "string" ? item : String(item ?? "")))
+    : typeof raw === "string"
+      ? raw.split(/\r?\n/)
+      : [];
+
+  return lines
+    .map((line) =>
+      line
+        .trim()
+        .replace(/^(?:\d+[.)]\s*|[-•]\s+)/, "")
+        .trim()
+        .slice(0, 160),
+    )
+    .filter(Boolean)
+    .slice(0, 15);
 }
 
 export function normalizeCustomizationConfig(
@@ -378,6 +403,10 @@ export function normalizeCustomizationConfig(
       enabled: notesEnabled,
       label: cleanString(notesObj.label, 80, fallback.notes.label),
     },
+    requirements:
+      obj.requirements !== undefined
+        ? normalizeRequirementsList(obj.requirements)
+        : normalizeRequirementsList(fallback.requirements),
   };
 }
 
@@ -391,13 +420,19 @@ export function hasAnyCustomizationInput(config: ProductCustomizationConfig): bo
     config.photo.enabled ||
     config.text.enabled ||
     config.music.enabled ||
-    config.notes.enabled
+    config.notes.enabled ||
+    (config.requirements?.length ?? 0) > 0
   );
 }
 
 /** Concise badge label list for Admin Tables & Product Forms. */
 export function summarizeCustomizationConfig(config: ProductCustomizationConfig): string[] {
   const parts: string[] = [];
+  if (config.requirements && config.requirements.length > 0) {
+    parts.push(
+      `${config.requirements.length} requirement${config.requirements.length === 1 ? "" : "s"}`,
+    );
+  }
   if (config.photo.enabled) {
     parts.push(
       config.photo.maxFiles > 1

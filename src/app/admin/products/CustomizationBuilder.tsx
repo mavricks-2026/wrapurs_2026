@@ -2,6 +2,7 @@
 
 import {
   createConfigFromPreset,
+  normalizeRequirementsList,
   PERSONALIZATION_PRESETS,
   summarizeCustomizationConfig,
   type ProductCustomizationConfig,
@@ -18,6 +19,15 @@ export function CustomizationBuilder({
   onChange: (next: ProductCustomizationConfig) => void;
 }) {
   const badges = summarizeCustomizationConfig(value);
+  const requirements = value.requirements ?? [];
+  const rows = requirements.length > 0 ? requirements : [""];
+
+  function updateRequirements(nextRows: string[]) {
+    onChange({
+      ...value,
+      requirements: nextRows,
+    });
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -33,7 +43,12 @@ export function CustomizationBuilder({
               key={preset.id}
               type="button"
               title={preset.summary}
-              onClick={() => onChange(createConfigFromPreset(preset.id))}
+              onClick={() =>
+                onChange({
+                  ...createConfigFromPreset(preset.id),
+                  requirements: value.requirements ?? [],
+                })
+              }
               className={`rounded-full border px-3 py-1 text-[12px] font-semibold transition-colors ${
                 isActive
                   ? "border-brand bg-brand text-white"
@@ -63,6 +78,90 @@ export function CustomizationBuilder({
             No custom inputs (direct Add to Cart)
           </span>
         )}
+      </div>
+
+      {/* Numbered Customer Requirements List */}
+      <div className="flex flex-col gap-2 rounded-[12px] border border-brand/25 bg-white p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="block text-[13.5px] font-bold text-plum">
+              Requirements Checklist (Optional — shown on product page)
+            </span>
+            <span className="text-[11.5px] text-plum-muted">
+              List what buyers need to prepare (e.g. 1. TWO CLEAR EYE IMAGE, 2. TWO NAME). Press Enter to add the next item.
+            </span>
+          </div>
+          {rows.length < 15 ? (
+            <button
+              type="button"
+              onClick={() => updateRequirements([...rows, ""])}
+              className="rounded-full border border-brand px-3 py-1 text-[12px] font-bold text-brand hover:bg-section"
+            >
+              + Add Requirement
+            </button>
+          ) : null}
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          {rows.map((req, idx) => (
+            <div key={idx} className="flex items-center gap-2">
+              <span className="w-6 shrink-0 text-right font-mono text-[12.5px] font-bold text-brand-dark">
+                {idx + 1}.
+              </span>
+              <input
+                type="text"
+                value={req}
+                maxLength={160}
+                placeholder={
+                  idx === 0
+                    ? "e.g. TWO CLEAR EYE IMAGE"
+                    : idx === 1
+                      ? "e.g. TWO NAME"
+                      : "Enter requirement…"
+                }
+                onChange={(e) => {
+                  const next = [...rows];
+                  next[idx] = e.target.value;
+                  updateRequirements(next);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (rows.length < 15) {
+                      const next = [...rows];
+                      next.splice(idx + 1, 0, "");
+                      updateRequirements(next);
+                    }
+                  }
+                }}
+                onPaste={(e) => {
+                  const text = e.clipboardData.getData("text");
+                  if (!text.includes("\n")) return;
+                  e.preventDefault();
+                  const pasted = normalizeRequirementsList(text);
+                  if (pasted.length === 0) return;
+                  const before = rows.slice(0, idx).filter((r) => r.trim().length > 0);
+                  const after = rows.slice(idx + 1).filter((r) => r.trim().length > 0);
+                  updateRequirements([...before, ...pasted, ...after].slice(0, 15));
+                }}
+                className={`${fieldClasses} flex-1`}
+              />
+              {rows.length > 1 || req.trim() ? (
+                <button
+                  type="button"
+                  aria-label={`Remove requirement ${idx + 1}`}
+                  onClick={() => {
+                    const next = rows.filter((_, i) => i !== idx);
+                    updateRequirements(next);
+                  }}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line text-[14px] font-bold text-plum-muted hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+                >
+                  ×
+                </button>
+              ) : null}
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Individual Input Toggles */}

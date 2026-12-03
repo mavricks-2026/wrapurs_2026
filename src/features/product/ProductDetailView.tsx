@@ -44,6 +44,12 @@ export function ProductDetailView({
   const toggleWishlist = useWishlistStore((s) => s.toggle);
 
   const config = product.customization ?? DEFAULT_CUSTOMIZATION_CONFIG;
+  const hasInteractiveInputs =
+    config.photo.enabled ||
+    config.text.enabled ||
+    config.music.enabled ||
+    config.notes.enabled ||
+    Boolean(detail.ledColors?.length);
   const showPersonalize = hasAnyCustomizationInput(config) || Boolean(detail.ledColors?.length);
 
   const [activeImage, setActiveImage] = useState(0);
@@ -244,10 +250,10 @@ export function ProductDetailView({
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-section px-3 py-1 font-body text-[12px] font-semibold text-brand-dark">
                   <Icon
-                    name={showPersonalize ? "auto_fix_high" : "featured_seasonal_and_gifts"}
+                    name={hasInteractiveInputs ? "auto_fix_high" : "featured_seasonal_and_gifts"}
                     className="text-[14px]"
                   />
-                  {showPersonalize ? "Customizable Keepsake" : "Ready-to-Gift Keepsake"}
+                  {hasInteractiveInputs ? "Customizable Keepsake" : "Ready-to-Gift Keepsake"}
                 </span>
               </div>
             </Reveal>
