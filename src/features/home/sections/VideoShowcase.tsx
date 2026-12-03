@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import type { Product } from "@/config/catalog";
 import type { HomepageVideoItem, SiteSettings } from "@/services/settings.service";
 import { Container } from "@/components/ui/Container";
+import { Reveal } from "@/components/motion";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Icon } from "@/components/ui/Icon";
 import { formatPrice } from "@/lib/utils";
@@ -91,7 +92,8 @@ function ReelCard({
               {item.badge}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-0.5 text-[10.5px] font-semibold text-white backdrop-blur-sm">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-0.5 text-[10.5px] font-semibold text-white backdrop-blur-sm">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand" />
               <Icon name="play_arrow" className="text-[13px]" />
               Reel
             </span>
@@ -132,8 +134,9 @@ function ReelCard({
                     {formatPrice(linkedProduct.price)}
                   </span>
                 ) : null}
-                <span className="text-[11px] font-bold text-brand group-hover:underline">
-                  Buy Now →
+                <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-brand group-hover:underline">
+                  <span>Buy Now</span>
+                  <span className="inline-block transition-transform duration-200 group-hover:translate-x-0.5">→</span>
                 </span>
               </div>
             </div>
@@ -166,21 +169,23 @@ export function VideoShowcase({
           subtitle={settings.subtitle || undefined}
         />
 
-        <div
-          className={
-            settings.items.length <= 4
-              ? "flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] lg:grid lg:grid-cols-4 lg:gap-6 lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden"
-              : "flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3"
-          }
-        >
-          {settings.items.map((item) => (
-            <ReelCard
-              key={item.id}
-              item={item}
-              linkedProduct={matchProductByHref(item.href, products)}
-            />
-          ))}
-        </div>
+        <Reveal delay={0.1}>
+          <div
+            className={
+              settings.items.length <= 4
+                ? "flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] lg:grid lg:grid-cols-4 lg:gap-6 lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden"
+                : "flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3"
+            }
+          >
+            {settings.items.map((item) => (
+              <ReelCard
+                key={item.id}
+                item={item}
+                linkedProduct={matchProductByHref(item.href, products)}
+              />
+            ))}
+          </div>
+        </Reveal>
       </Container>
     </section>
   );

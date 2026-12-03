@@ -1,12 +1,14 @@
 "use client";
 
+import { motion } from "framer-motion";
 import type { FilterChip } from "@/config/catalog";
 import { Icon } from "@/components/ui/Icon";
+import { animationConfig } from "@/config/motion";
 import { cn } from "@/lib/utils";
 
 /**
- * FilterBar — horizontally scrollable category chips (design: first chip
- * active in brand colour). Emits the selected tag upward.
+ * FilterBar — horizontally scrollable category chips with a sliding active
+ * pill (matching ProductTabs). Emits the selected tag upward.
  */
 export function FilterBar({
   filters,
@@ -33,14 +35,24 @@ export function FilterBar({
             aria-selected={isActive}
             onClick={() => onChange(filter.tag)}
             className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 py-2 font-body text-[13px] font-semibold transition-all duration-200",
+              "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 py-2 font-body text-[13px] font-semibold transition-colors duration-200",
               isActive
-                ? "border-brand bg-brand text-white shadow-soft"
+                ? "border-brand text-white shadow-soft"
                 : "border-line bg-white text-plum-muted hover:-translate-y-0.5 hover:border-brand hover:text-brand",
             )}
           >
-            <Icon name={filter.icon} filled={isActive} className="text-[16px]" />
-            {filter.label}
+            {isActive ? (
+              <motion.span
+                layoutId="shop-filter-pill"
+                className="absolute inset-0 z-0 rounded-full bg-brand"
+                transition={{
+                  duration: animationConfig.duration.fast,
+                  ease: animationConfig.ease.out,
+                }}
+              />
+            ) : null}
+            <Icon name={filter.icon} filled={isActive} className="relative z-10 text-[16px]" />
+            <span className="relative z-10">{filter.label}</span>
           </button>
         );
       })}

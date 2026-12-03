@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Icon } from "@/components/ui/Icon";
+import { animationConfig } from "@/config/motion";
 import { cn } from "@/lib/utils";
 
 function toYouTubeEmbedUrl(raw: string): string | null {
@@ -112,37 +113,57 @@ export function ProductGallery({
       {/* Main image or Video */}
       <div className="group relative order-1 flex-1 overflow-hidden rounded-[24px] border border-line bg-white p-3 shadow-soft sm:order-2">
         <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[16px] bg-surface">
-          {isVideoActive && videoUrl ? (
-            youtubeEmbed ? (
-              <iframe
-                src={youtubeEmbed}
-                title={`${title} video`}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="h-full w-full border-0"
-              />
+          <AnimatePresence mode="wait" initial={false}>
+            {isVideoActive && videoUrl ? (
+              <motion.div
+                key={`video-${videoUrl}`}
+                initial={{ opacity: 0, scale: 0.985 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: animationConfig.duration.fast, ease: animationConfig.ease.out }}
+                className="h-full w-full"
+              >
+                {youtubeEmbed ? (
+                  <iframe
+                    src={youtubeEmbed}
+                    title={`${title} video`}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    className="h-full w-full border-0"
+                  />
+                ) : (
+                  <video
+                    src={videoUrl}
+                    controls
+                    playsInline
+                    autoPlay
+                    muted
+                    loop
+                    className="h-full w-full bg-black object-contain"
+                  />
+                )}
+              </motion.div>
             ) : (
-              <video
-                src={videoUrl}
-                controls
-                playsInline
-                autoPlay
-                muted
-                loop
-                className="h-full w-full bg-black object-contain"
-              />
-            )
-          ) : (
-            <Image
-              src={activeImageSrc}
-              alt={title}
-              fill
-              unoptimized={/^https?:\/\//i.test(activeImageSrc)}
-              sizes="(max-width: 1024px) 100vw, 45vw"
-              className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-              priority
-            />
-          )}
+              <motion.div
+                key={`img-${activeImageSrc}`}
+                initial={{ opacity: 0, scale: 1.02 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.28, ease: animationConfig.ease.out }}
+                className="relative h-full w-full"
+              >
+                <Image
+                  src={activeImageSrc}
+                  alt={title}
+                  fill
+                  unoptimized={/^https?:\/\//i.test(activeImageSrc)}
+                  sizes="(max-width: 1024px) 100vw, 45vw"
+                  className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                  priority
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {!isVideoActive ? (
             <div className="absolute right-3 top-3 z-10 flex flex-col gap-2">

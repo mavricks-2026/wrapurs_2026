@@ -35,6 +35,8 @@ export function ShopProductCard({
   // The persisted wishlist resolves after mount — gate to avoid hydration mismatch.
   const liked = mounted && inWishlist;
   const discount = discountPercent(product.price, product.compareAt);
+  const hoverImage =
+    product.gallery?.find((url) => url && url !== product.image) ?? null;
 
   function handleAdd() {
     add({
@@ -68,8 +70,20 @@ export function ShopProductCard({
             alt={product.title}
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+            className={cn(
+              "object-cover transition-all duration-500 ease-out group-hover:scale-105",
+              hoverImage ? "group-hover:opacity-0" : "",
+            )}
           />
+          {hoverImage ? (
+            <Image
+              src={hoverImage}
+              alt=""
+              fill
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              className="object-cover opacity-0 transition-all duration-500 ease-out group-hover:scale-105 group-hover:opacity-100"
+            />
+          ) : null}
         </Link>
 
         {product.badge ? (

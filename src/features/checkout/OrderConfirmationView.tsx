@@ -27,6 +27,17 @@ export function OrderConfirmationView({ id }: { id: string }) {
   return <Confirmation order={order} />;
 }
 
+const CONFETTI_PIECES = [
+  { x: -64, y: -42, rotate: -35, color: "#B96CB4", delay: 0.05 },
+  { x: 66, y: -38, rotate: 42, color: "#D4AF37", delay: 0.08 },
+  { x: -78, y: 14, rotate: 28, color: "#D95D7A", delay: 0.12 },
+  { x: 76, y: 18, rotate: -48, color: "#854880", delay: 0.1 },
+  { x: -40, y: -68, rotate: 20, color: "#D4AF37", delay: 0.06 },
+  { x: 42, y: -66, rotate: -24, color: "#B96CB4", delay: 0.09 },
+  { x: -52, y: 48, rotate: -60, color: "#F59E0B", delay: 0.14 },
+  { x: 54, y: 46, rotate: 55, color: "#D95D7A", delay: 0.15 },
+];
+
 function Confirmation({ order }: { order: Order }) {
   const { confirmation } = checkoutContent;
   const { leadDays } = useDeliverySettings();
@@ -51,13 +62,39 @@ function Confirmation({ order }: { order: Order }) {
             {/* Gradient top rule */}
             <div className="absolute inset-x-0 top-0 h-2 bg-gradient-to-r from-section via-brand to-section" />
 
-            {/* Pulsing tick */}
-            <div className="mb-6 inline-flex items-center justify-center">
-              <div className="flex h-20 w-20 animate-pulse-soft items-center justify-center rounded-full bg-section">
+            {/* Pulsing tick with confetti sparkle burst */}
+            <div className="relative mb-6 inline-flex items-center justify-center">
+              {CONFETTI_PIECES.map((piece, idx) => (
+                <motion.span
+                  key={idx}
+                  aria-hidden
+                  initial={{ opacity: 0, x: 0, y: 0, scale: 0.4, rotate: 0 }}
+                  animate={{
+                    opacity: [0, 1, 1, 0],
+                    x: piece.x,
+                    y: piece.y,
+                    scale: [0.4, 1.15, 0.9],
+                    rotate: piece.rotate,
+                  }}
+                  transition={{
+                    duration: 1.4,
+                    delay: piece.delay,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className="pointer-events-none absolute h-2.5 w-2.5 rounded-[3px]"
+                  style={{ backgroundColor: piece.color }}
+                />
+              ))}
+              <motion.div
+                initial={{ scale: 0.6, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 320, damping: 18 }}
+                className="flex h-20 w-20 animate-pulse-soft items-center justify-center rounded-full bg-section"
+              >
                 <div className="flex h-14 w-14 items-center justify-center rounded-full bg-brand text-white shadow-soft">
                   <Icon name="check" className="text-[30px]" />
                 </div>
-              </div>
+              </motion.div>
             </div>
 
             <AnimatedText

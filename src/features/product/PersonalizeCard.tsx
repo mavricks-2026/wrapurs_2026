@@ -1,7 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import type { LedColor } from "@/config/product-details";
+import { animationConfig } from "@/config/motion";
 import {
   GIFT_WRAP_PRICE_INR,
   type CustomizationField,
@@ -37,15 +39,21 @@ function FieldInfoTooltip({ text }: { text: string }) {
       >
         i
       </button>
-      {open ? (
-        <span
-          role="tooltip"
-          className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 w-56 -translate-x-1/2 rounded-[10px] bg-plum px-3 py-2 text-center font-body text-[11.5px] font-medium leading-snug text-white shadow-card"
-        >
-          {text}
-          <span className="absolute left-1/2 top-full -translate-x-1/2 border-4 border-transparent border-t-plum" />
-        </span>
-      ) : null}
+      <AnimatePresence>
+        {open ? (
+          <motion.span
+            role="tooltip"
+            initial={{ opacity: 0, y: 4, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 4, scale: 0.95 }}
+            transition={{ duration: 0.16, ease: animationConfig.ease.out }}
+            className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 w-56 -translate-x-1/2 rounded-[10px] bg-plum px-3 py-2 text-center font-body text-[11.5px] font-medium leading-snug text-white shadow-card"
+          >
+            {text}
+            <span className="absolute left-1/2 top-full -translate-x-1/2 border-4 border-transparent border-t-plum" />
+          </motion.span>
+        ) : null}
+      </AnimatePresence>
     </span>
   );
 }
@@ -705,62 +713,85 @@ export function PersonalizeCard({
             ) : null}
           </div>
 
-          {showGiftWrap && giftWrap && giftWrapOptions.length > 0 ? (
-            <div className="rounded-[14px] border border-brand/25 bg-section/60 p-3">
-              <p className="mb-2 font-body text-[12.5px] font-bold text-plum">
-                Choose Gift Paper Design / Color:
-                {giftWrapStyle ? (
-                  <span className="ml-1.5 text-brand-dark">{giftWrapStyle}</span>
-                ) : null}
-              </p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {giftWrapOptions.map((opt) => {
-                  const selected = giftWrapStyle === opt.name;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => onGiftWrapStyleChange?.(opt.name)}
-                      className={cn(
-                        "flex items-center gap-2.5 rounded-[12px] border px-3 py-2 text-left transition-all",
-                        selected
-                          ? "border-brand bg-white ring-1 ring-brand shadow-soft"
-                          : "border-line bg-white/80 hover:border-brand/60 hover:bg-white",
-                      )}
-                    >
-                      {opt.imageUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={opt.imageUrl}
-                          alt={opt.name}
-                          className="h-7 w-7 shrink-0 rounded-[8px] border border-line object-cover"
-                        />
-                      ) : (
-                        <span
-                          className="h-6 w-6 shrink-0 rounded-full border border-black/15 shadow-sm"
-                          style={{ backgroundColor: opt.colorHex }}
-                        />
-                      )}
-                      <span className="truncate font-body text-[13px] font-semibold text-plum">
-                        {opt.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
+          <AnimatePresence initial={false}>
+            {showGiftWrap && giftWrap && giftWrapOptions.length > 0 ? (
+              <motion.div
+                key="gift-wrap-picker"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: animationConfig.duration.fast, ease: animationConfig.ease.out }}
+                className="overflow-hidden"
+              >
+                <div className="rounded-[14px] border border-brand/25 bg-section/60 p-3">
+                  <p className="mb-2 font-body text-[12.5px] font-bold text-plum">
+                    Choose Gift Paper Design / Color:
+                    {giftWrapStyle ? (
+                      <span className="ml-1.5 text-brand-dark">{giftWrapStyle}</span>
+                    ) : null}
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {giftWrapOptions.map((opt) => {
+                      const selected = giftWrapStyle === opt.name;
+                      return (
+                        <motion.button
+                          key={opt.id}
+                          type="button"
+                          whileTap={{ scale: 0.97 }}
+                          onClick={() => onGiftWrapStyleChange?.(opt.name)}
+                          className={cn(
+                            "flex items-center gap-2.5 rounded-[12px] border px-3 py-2 text-left transition-all",
+                            selected
+                              ? "border-brand bg-white ring-1 ring-brand shadow-soft"
+                              : "border-line bg-white/80 hover:border-brand/60 hover:bg-white",
+                          )}
+                        >
+                          {opt.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={opt.imageUrl}
+                              alt={opt.name}
+                              className="h-7 w-7 shrink-0 rounded-[8px] border border-line object-cover"
+                            />
+                          ) : (
+                            <span
+                              className="h-6 w-6 shrink-0 rounded-full border border-black/15 shadow-sm"
+                              style={{ backgroundColor: opt.colorHex }}
+                            />
+                          )}
+                          <span className="truncate font-body text-[13px] font-semibold text-plum">
+                            {opt.name}
+                          </span>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
 
-          {showGiftMessage && giftMessageEnabled ? (
-            <textarea
-              rows={2}
-              maxLength={250}
-              value={giftMessage}
-              onChange={(e) => onGiftMessageChange?.(e.target.value)}
-              placeholder="Write your personalized gift card message…"
-              className="w-full rounded-[12px] border border-line bg-white px-3.5 py-2.5 font-body text-[14px] text-plum shadow-soft outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
-            />
-          ) : null}
+          <AnimatePresence initial={false}>
+            {showGiftMessage && giftMessageEnabled ? (
+              <motion.div
+                key="gift-message-box"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: animationConfig.duration.fast, ease: animationConfig.ease.out }}
+                className="overflow-hidden"
+              >
+                <textarea
+                  rows={2}
+                  maxLength={250}
+                  value={giftMessage}
+                  onChange={(e) => onGiftMessageChange?.(e.target.value)}
+                  placeholder="Write your personalized gift card message…"
+                  className="w-full rounded-[12px] border border-line bg-white px-3.5 py-2.5 font-body text-[14px] text-plum shadow-soft outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                />
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
         </div>
       ) : null}
     </div>

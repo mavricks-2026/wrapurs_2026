@@ -9,6 +9,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Button } from "@/components/ui/Button";
 import { formatPrice } from "@/lib/utils";
 import { animationConfig } from "@/config/motion";
+import { FreeShippingMeter } from "./FreeShippingMeter";
 
 /**
  * CartDrawer — the slide-in bag that opens whenever an item is added
@@ -76,6 +77,12 @@ export function CartDrawer() {
                 <Icon name="close" className="text-[22px]" />
               </button>
             </div>
+
+            {lines.length > 0 ? (
+              <div className="border-b border-line/60 px-5 py-2.5">
+                <FreeShippingMeter subtotal={subtotal} />
+              </div>
+            ) : null}
 
             {/* Lines */}
             <div className="flex-1 overflow-y-auto px-5 py-4">

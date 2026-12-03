@@ -9,6 +9,7 @@ import {
   hasAnyCustomizationInput,
 } from "@/config/personalization";
 import { productTrustBadges } from "@/config/product-details";
+import { motion } from "framer-motion";
 import { AnimatedText, Reveal } from "@/components/motion";
 import { Icon } from "@/components/ui/Icon";
 import { StarRating } from "@/components/common/StarRating";
@@ -555,20 +556,23 @@ export function ProductDetailView({
                     const available = c.inStock !== false;
                     const isSelected = c.name === selectedColor;
                     return (
-                      <button
+                      <motion.button
                         key={c.name}
                         type="button"
                         disabled={!available}
+                        whileTap={available ? { scale: 0.88 } : undefined}
+                        animate={isSelected && available ? { scale: 1.06 } : { scale: 1 }}
+                        transition={{ type: "spring", stiffness: 420, damping: 24 }}
                         aria-label={`${c.name}${available ? "" : " (Out of stock)"}`}
                         title={available ? c.name : `${c.name} (Out of stock)`}
                         onClick={() => setSelectedColor(c.name)}
                         className={cn(
-                          "relative h-9 w-9 rounded-full border transition-all",
+                          "relative h-9 w-9 rounded-full border transition-shadow",
                           c.hex.toLowerCase() === "#ffffff" ? "border-line" : "border-black/15",
                           isSelected && available
                             ? "ring-2 ring-plum ring-offset-2"
                             : available
-                              ? "hover:scale-105 hover:ring-2 hover:ring-brand/40 hover:ring-offset-1"
+                              ? "hover:ring-2 hover:ring-brand/40 hover:ring-offset-1"
                               : "cursor-not-allowed opacity-70",
                         )}
                         style={{ backgroundColor: c.hex }}
@@ -581,7 +585,7 @@ export function ProductDetailView({
                             <span className="h-[1.5px] w-7 -rotate-45 bg-plum-muted/80" />
                           </span>
                         ) : null}
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>

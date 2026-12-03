@@ -221,18 +221,35 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
                       }}
                       className="absolute inset-0"
                     >
-                      <Image
-                        src={currentSrc}
-                        alt={`Handcrafted personalized gift keepsake ${safeIndex + 1}`}
-                        fill
-                        priority={safeIndex === 0}
-                        unoptimized={/^https?:\/\//i.test(currentSrc)}
-                        sizes="(max-width: 1024px) 100vw, 490px"
-                        draggable={false}
-                        className="pointer-events-none select-none object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
-                      />
+                      <motion.div
+                        initial={{ scale: 1 }}
+                        animate={{ scale: paused ? 1.02 : 1.06 }}
+                        transition={{ duration: 4.5, ease: "linear" }}
+                        className="relative h-full w-full"
+                      >
+                        <Image
+                          src={currentSrc}
+                          alt={`Handcrafted personalized gift keepsake ${safeIndex + 1}`}
+                          fill
+                          priority={safeIndex === 0}
+                          unoptimized={/^https?:\/\//i.test(currentSrc)}
+                          sizes="(max-width: 1024px) 100vw, 490px"
+                          draggable={false}
+                          className="pointer-events-none select-none object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
+                        />
+                      </motion.div>
                     </motion.div>
                   </AnimatePresence>
+
+                  {hasMultiple && !paused ? (
+                    <motion.div
+                      key={`hero-progress-${safeIndex}`}
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ duration: 4.5, ease: "linear" }}
+                      className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1 origin-left bg-brand/85"
+                    />
+                  ) : null}
 
                   {/* Subtle click-to-product pill */}
                   <span

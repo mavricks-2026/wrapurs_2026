@@ -7,6 +7,8 @@ import { cartContent } from "@/config/cart";
 import { Icon } from "@/components/ui/Icon";
 import { animationConfig } from "@/config/motion";
 import { formatPrice } from "@/lib/utils";
+import { selectSubtotal, useCartStore } from "./useCartStore";
+import { FreeShippingMeter } from "./FreeShippingMeter";
 
 export type CartSummaryData = {
   lineCount: number;
@@ -35,6 +37,7 @@ export function CartSummary({
 }) {
   const [code, setCode] = useState("");
   const { summary } = cartContent;
+  const subtotal = useCartStore(selectSubtotal);
 
   return (
     <div className="flex flex-col gap-4 rounded-[24px] border border-line bg-white p-5 shadow-card">
@@ -44,6 +47,8 @@ export function CartSummary({
           {data.lineCount} Keepsakes
         </span>
       </div>
+
+      <FreeShippingMeter subtotal={subtotal} />
 
       {/* Coupon */}
       <div className="flex flex-col gap-2">

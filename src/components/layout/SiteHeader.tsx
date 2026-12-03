@@ -181,9 +181,15 @@ export function SiteHeader({
             >
               <Icon name="favorite" className="text-[22px]" />
               {mounted && wishlistCount > 0 ? (
-                <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold leading-none text-white">
+                <motion.span
+                  key={`wl-${wishlistCount}`}
+                  initial={{ scale: 0.5 }}
+                  animate={{ scale: 1 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 20 }}
+                  className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold leading-none text-white"
+                >
                   {wishlistCount}
-                </span>
+                </motion.span>
               ) : null}
             </Link>
 
@@ -195,9 +201,15 @@ export function SiteHeader({
             >
               <Icon name="shopping_bag" className="text-[22px]" />
               {mounted && cartCount > 0 ? (
-                <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold leading-none text-white">
+                <motion.span
+                  key={`cart-${cartCount}`}
+                  initial={{ scale: 0.5 }}
+                  animate={{ scale: 1 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 20 }}
+                  className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold leading-none text-white"
+                >
                   {cartCount}
-                </span>
+                </motion.span>
               ) : null}
             </button>
 

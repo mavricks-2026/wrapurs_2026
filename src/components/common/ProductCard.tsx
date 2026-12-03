@@ -18,6 +18,8 @@ export function ProductCard({ product, className }: { product: Product; classNam
   const inWishlist = useWishlistStore((s) => s.items.some((i) => i.id === product.id));
   const toggleWishlist = useWishlistStore((s) => s.toggle);
   const liked = mounted && inWishlist;
+  const hoverImage =
+    product.gallery?.find((url) => url && url !== product.image) ?? null;
 
   return (
     <article
@@ -32,8 +34,20 @@ export function ProductCard({ product, className }: { product: Product; classNam
           alt={product.title}
           fill
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-          className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+          className={cn(
+            "object-cover transition-all duration-500 ease-out group-hover:scale-105",
+            hoverImage ? "group-hover:opacity-0" : "",
+          )}
         />
+        {hoverImage ? (
+          <Image
+            src={hoverImage}
+            alt=""
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            className="object-cover opacity-0 transition-all duration-500 ease-out group-hover:scale-105 group-hover:opacity-100"
+          />
+        ) : null}
         <motion.button
           type="button"
           whileTap={{ scale: 0.8 }}
