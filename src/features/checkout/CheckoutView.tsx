@@ -356,12 +356,8 @@ export function CheckoutView({ demoPayments }: { demoPayments: boolean }) {
   return (
     <div className="w-full bg-surface">
       <Container className="flex flex-col gap-8 py-8">
-        {/* Secure badge + progress */}
+        {/* Progress stepper */}
         <Reveal from="none" className="flex flex-col items-center gap-4 pt-2">
-          <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 font-body text-[12px] font-semibold text-plum-muted">
-            <Icon name="lock" filled className="text-[15px] text-brand" />
-            {checkoutContent.secureBadge}
-          </span>
           <CheckoutStepper current={2} markCurrentDone={false} />
         </Reveal>
 
@@ -427,7 +423,6 @@ function CheckoutSkeleton() {
     <div className="w-full bg-surface">
       <Container className="flex flex-col gap-8 py-8">
         <div className="flex flex-col items-center gap-4 pt-2">
-          <div className="h-7 w-64 animate-pulse rounded-full bg-line/50" />
           <div className="h-7 w-72 animate-pulse rounded-full bg-line/50" />
         </div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

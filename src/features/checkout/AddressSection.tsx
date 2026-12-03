@@ -48,10 +48,15 @@ export function AddressSection({
   onAdd?: (address: SavedAddress) => void;
 }) {
   const [addresses, setAddresses] = useState<SavedAddress[]>(controlledAddresses ?? defaultAddresses);
+  const [showForm, setShowForm] = useState(() => (controlledAddresses ?? defaultAddresses).length === 0);
   useEffect(() => {
-    if (controlledAddresses) setAddresses(controlledAddresses);
+    if (controlledAddresses) {
+      setAddresses(controlledAddresses);
+      if (controlledAddresses.length === 0) {
+        setShowForm(true);
+      }
+    }
   }, [controlledAddresses]);
-  const [showForm, setShowForm] = useState(false);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [type, setType] = useState<AddressType>("HOME");
   const [error, setError] = useState("");
@@ -267,16 +272,18 @@ export function AddressSection({
                       >
                         {checkoutContent.address.save}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowForm(false);
-                          setError("");
-                        }}
-                        className="rounded-full border border-line px-5 py-2.5 font-mono uppercase tracking-[0.12em] text-[12px] font-bold text-plum-muted transition-colors hover:bg-section"
-                      >
-                        {checkoutContent.address.cancel}
-                      </button>
+                      {addresses.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowForm(false);
+                            setError("");
+                          }}
+                          className="rounded-full border border-line px-5 py-2.5 font-mono uppercase tracking-[0.12em] text-[12px] font-bold text-plum-muted transition-colors hover:bg-section"
+                        >
+                          {checkoutContent.address.cancel}
+                        </button>
+                      ) : null}
                     </div>
                   </div>
                 </motion.div>

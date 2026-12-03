@@ -106,29 +106,8 @@ export type SavedAddress = {
   type: AddressType;
 };
 
-/** Demo address book (replaced by the account's saved addresses in M7). */
-export const savedAddresses: SavedAddress[] = [
-  {
-    id: "addr-home",
-    name: "Priya Sharma",
-    mobile: "+91 98765 43210",
-    line1: "Flat 402, Rosewood Heights, 14th Main Rd, Indiranagar",
-    city: "Bengaluru",
-    state: "Karnataka",
-    pincode: "560038",
-    type: "HOME",
-  },
-  {
-    id: "addr-work",
-    name: "Priya Sharma",
-    mobile: "+91 98765 43210",
-    line1: "Indiranagar Tech Park, 3rd Floor, Tower B, 100ft Road",
-    city: "Bengaluru",
-    state: "Karnataka",
-    pincode: "560038",
-    type: "WORK",
-  },
-];
+/** Saved addresses default to empty so buyers enter their real delivery address. */
+export const savedAddresses: SavedAddress[] = [];
 
 /** Demo account shown in the collapsed login row (real auth arrives in M7). */
 export const demoAccount = {

@@ -2,8 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { demoCredentials } from "@/config/auth";
-import { savedAddresses as defaultAddresses, type SavedAddress } from "@/config/checkout";
+import type { SavedAddress } from "@/config/checkout";
 
 /**
  * useAccountStore — per-account profile overrides + saved address book.
@@ -25,7 +24,6 @@ type AccountState = {
 };
 
 const key = (email: string) => email.trim().toLowerCase();
-const DEMO_EMAIL = key(demoCredentials.email);
 
 /**
  * Stable empty references — selectors must return the SAME reference between
@@ -33,12 +31,12 @@ const DEMO_EMAIL = key(demoCredentials.email);
  * "Maximum update depth exceeded").
  */
 const EMPTY_PROFILE: AccountProfile = {};
+const EMPTY_ADDRESSES: SavedAddress[] = [];
 const emptyAddressCache = new Map<string, SavedAddress[]>();
 
-/** Seed list for a user who has never saved an address (the demo user gets the design's two). */
+/** Empty address list for a user who has not saved any addresses yet. */
 function seedAddresses(email: string): SavedAddress[] {
   const k = key(email);
-  if (k === DEMO_EMAIL) return defaultAddresses;
   let cached = emptyAddressCache.get(k);
   if (!cached) {
     cached = [];
@@ -94,12 +92,12 @@ export const useAccountStore = create<AccountState>()(
   ),
 );
 
-/** Addresses for a user — their stored list, else the demo seed, else a stable []. Guests get the demo set. */
+/** Addresses for a user — their stored list, else a stable empty []. */
 export function resolveAddresses(
   state: AccountState,
   email: string | null | undefined,
 ): SavedAddress[] {
-  if (!email) return defaultAddresses;
+  if (!email) return EMPTY_ADDRESSES;
   const k = key(email);
   return state.addresses[k] ?? seedAddresses(k);
 }
