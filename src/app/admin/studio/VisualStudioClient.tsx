@@ -725,29 +725,31 @@ export function VisualStudioClient({
                 </p>
               </div>
 
-              <div className="inline-flex rounded-full border border-line bg-white p-1 shadow-sm">
-                <button
-                  type="button"
-                  onClick={() => setCatalogMode("store")}
-                  className={`rounded-full px-3.5 py-1 text-[12.5px] font-bold transition-colors ${
-                    catalogMode === "store" ? "bg-brand text-white" : "text-plum-muted"
-                  }`}
-                >
-                  Your Store Products ({products.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCatalogMode("builtin")}
-                  className={`rounded-full px-3.5 py-1 text-[12.5px] font-bold transition-colors ${
-                    catalogMode === "builtin" ? "bg-brand text-white" : "text-plum-muted"
-                  }`}
-                >
-                  Built-in Keepsakes ({builtinProducts.length})
-                </button>
-              </div>
+              {builtinProducts.length > 0 ? (
+                <div className="inline-flex rounded-full border border-line bg-white p-1 shadow-sm">
+                  <button
+                    type="button"
+                    onClick={() => setCatalogMode("store")}
+                    className={`rounded-full px-3.5 py-1 text-[12.5px] font-bold transition-colors ${
+                      catalogMode === "store" ? "bg-brand text-white" : "text-plum-muted"
+                    }`}
+                  >
+                    Your Store Products ({products.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCatalogMode("builtin")}
+                    className={`rounded-full px-3.5 py-1 text-[12.5px] font-bold transition-colors ${
+                      catalogMode === "builtin" ? "bg-brand text-white" : "text-plum-muted"
+                    }`}
+                  >
+                    Built-in Keepsakes ({builtinProducts.length})
+                  </button>
+                </div>
+              ) : null}
             </div>
 
-            {catalogMode === "store" ? (
+            {catalogMode === "store" || builtinProducts.length === 0 ? (
               <>
                 <div className="mb-4 flex flex-wrap gap-1.5">
                   <button

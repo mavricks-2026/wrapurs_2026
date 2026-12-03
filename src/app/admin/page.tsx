@@ -89,7 +89,7 @@ export default async function AdminDashboardPage() {
           <p className="mt-1 font-display text-[34px] leading-none text-plum">
             {stats.activeProductCount}
           </p>
-          <p className="mt-2 text-[12px] text-plum-muted">+ 25 built-in keepsakes</p>
+          <p className="mt-2 text-[12px] text-plum-muted">Live on storefront →</p>
         </Link>
 
         <Link

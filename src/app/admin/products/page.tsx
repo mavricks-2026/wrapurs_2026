@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
 import { getAllCategoryRows } from "@/services/category.service";
 import { listProductsAdmin, PRODUCT_STATUSES } from "@/services/product-admin.service";
-import { getAllBuiltinCustomizations } from "@/services/personalization.service";
-import { catalog } from "@/config/catalog";
-import { BuiltinCustomizationPanel } from "./BuiltinCustomizationPanel";
 import { ProductsManager } from "./ProductsManager";
 
 export const metadata: Metadata = { title: "Admin · Products" };
@@ -32,10 +29,9 @@ export default async function AdminProductsPage({
   const categoryId = (sp.categoryId ?? "").trim();
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
 
-  const [{ items, total, totalPages }, rawCategories, builtinRules] = await Promise.all([
+  const [{ items, total, totalPages }, rawCategories] = await Promise.all([
     listProductsAdmin({ q, status, categoryId, page }),
     getAllCategoryRows(),
-    getAllBuiltinCustomizations(),
   ]);
 
   const byId = new Map(rawCategories.map((c) => [c.id, c]));
@@ -51,8 +47,8 @@ export default async function AdminProductsPage({
     <div>
       <h1 className="font-display text-[32px] text-plum">Products</h1>
       <p className="mt-1 text-[15px] text-plum-muted">
-        {total} product{total === 1 ? "" : "s"} in the database. ACTIVE products appear on the
-        storefront alongside the built-in catalogue.
+        {total} product{total === 1 ? "" : "s"} in the database. ACTIVE products appear on your
+        storefront.
       </p>
 
       <form method="get" action="/admin/products" className="mt-6 flex flex-wrap items-end gap-3">
@@ -137,11 +133,6 @@ export default async function AdminProductsPage({
           ) : null}
         </nav>
       ) : null}
-
-      <BuiltinCustomizationPanel
-        products={catalog.map((p) => ({ slug: p.slug, title: p.title, image: p.image }))}
-        initialRules={builtinRules}
-      />
     </div>
   );
 }

@@ -169,7 +169,10 @@ export async function getTrendingProducts(): Promise<Product[]> {
       const bo = b.homeOrder ?? 99;
       return ao - bo;
     });
-  return dbFeatured.length ? [...featuredProducts, ...dbFeatured] : featuredProducts;
+  if (dbFeatured.length > 0) {
+    return featuredProducts.length ? [...featuredProducts, ...dbFeatured] : dbFeatured;
+  }
+  return featuredProducts.length ? featuredProducts : dbProducts.slice(0, 8);
 }
 
 /** One product by slug, preferring the static catalogue, else the database. */
@@ -188,9 +191,10 @@ export async function getMergedProductBySlug(slug: string): Promise<Product | nu
  */
 export async function getMergedProductsBySlugs(slugs: string[]): Promise<Product[]> {
   const merged = await getMergedProducts();
-  return slugs
+  const matched = slugs
     .map((slug) => merged.find((product) => product.slug === slug))
     .filter((product): product is Product => Boolean(product));
+  return matched.length > 0 ? matched : merged.slice(0, slugs.length);
 }
 
 /**

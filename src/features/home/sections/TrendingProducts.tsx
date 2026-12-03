@@ -35,27 +35,44 @@ export function TrendingProducts({ products }: { products: Product[] }) {
           </Reveal>
         </div>
 
-        <StaggerGroup stagger={0.04} className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
-          {visible.map((product) => (
-            <StaggerItem key={product.id}>
-              <ProductCard product={product} />
-            </StaggerItem>
-          ))}
-        </StaggerGroup>
+        {visible.length > 0 ? (
+          <>
+            <StaggerGroup stagger={0.04} className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
+              {visible.map((product) => (
+                <StaggerItem key={product.id}>
+                  <ProductCard product={product} />
+                </StaggerItem>
+              ))}
+            </StaggerGroup>
 
-        <Reveal delay={0.1} className="mt-12 flex flex-col items-center gap-3">
-          <Button size="lg">
-            {trendingSection.loadMoreLabel}
-            <Icon name="expand_more" className="text-[20px]" />
-          </Button>
-          <Link
-            href={trendingSection.viewAll.href}
-            className="inline-flex items-center gap-1 font-body text-[15px] font-semibold text-brand-dark underline transition-colors hover:text-brand"
-          >
-            {trendingSection.viewAll.label}
-            <Icon name="arrow_forward" className="text-[18px]" />
-          </Link>
-        </Reveal>
+            <Reveal delay={0.1} className="mt-12 flex flex-col items-center gap-3">
+              <Button size="lg">
+                {trendingSection.loadMoreLabel}
+                <Icon name="expand_more" className="text-[20px]" />
+              </Button>
+              <Link
+                href={trendingSection.viewAll.href}
+                className="inline-flex items-center gap-1 font-body text-[15px] font-semibold text-brand-dark underline transition-colors hover:text-brand"
+              >
+                {trendingSection.viewAll.label}
+                <Icon name="arrow_forward" className="text-[18px]" />
+              </Link>
+            </Reveal>
+          </>
+        ) : (
+          <div className="rounded-[24px] border border-dashed border-line bg-white px-6 py-12 text-center shadow-soft">
+            <p className="font-body text-[15px] text-plum-muted">
+              No active products have been added yet. Visit the shop or check back soon.
+            </p>
+            <Link
+              href="/shop"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-brand px-6 py-2.5 font-body text-[14px] font-semibold text-white transition-colors hover:bg-brand-dark"
+            >
+              Browse Shop
+              <Icon name="arrow_forward" className="text-[18px]" />
+            </Link>
+          </div>
+        )}
       </Container>
     </section>
   );

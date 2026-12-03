@@ -32,21 +32,6 @@ const COLOR_PRESETS = [
 
 const HERO_IMAGE_PRESETS = [
   { label: "Default Hero Keepsake", url: "/images/home/hero.jpg", href: "/shop" },
-  {
-    label: "Glowing Heart Lamp",
-    url: "/images/products/heart-photo-lamp.jpg",
-    href: "/product/heart-photo-lamp",
-  },
-  {
-    label: "Couple Eye Frame",
-    url: "/images/products/couple-eye-frame.jpg",
-    href: "/product/couple-eye-frame",
-  },
-  {
-    label: "Luxury Gift Hamper",
-    url: "/images/products/luxury-chocolate-rose-hamper.jpg",
-    href: "/product/luxury-chocolate-rose-hamper",
-  },
 ];
 
 function resolveInitialSlides(hero: SiteSettings["hero"]): HeroSlide[] {
