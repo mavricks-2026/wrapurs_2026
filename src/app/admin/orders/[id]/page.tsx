@@ -128,8 +128,30 @@ export default async function AdminOrderDetailPage({
                   : p?.photo
                     ? [p.photo]
                     : [];
+                let customFieldEntries: { label: string; type: string; value: string }[] = [];
+                if (p?.customFields) {
+                  try {
+                    const parsed = JSON.parse(p.customFields);
+                    if (Array.isArray(parsed)) {
+                      customFieldEntries = parsed.filter(
+                        (e): e is { label: string; type: string; value: string } =>
+                          Boolean(e && typeof e.label === "string" && typeof e.value === "string"),
+                      );
+                    }
+                  } catch {
+                    // ignore malformed JSON
+                  }
+                }
                 const hasPersonalization = Boolean(
-                  photoList.length > 0 || p?.name || p?.music || p?.audio || p?.led || p?.notes,
+                  photoList.length > 0 ||
+                    customFieldEntries.length > 0 ||
+                    p?.name ||
+                    p?.music ||
+                    p?.audio ||
+                    p?.led ||
+                    p?.giftWrap ||
+                    p?.giftMessage ||
+                    p?.notes,
                 );
 
                 return (
@@ -152,6 +174,29 @@ export default async function AdminOrderDetailPage({
                           Customer Personalization Inputs
                         </p>
                         <div className="space-y-1 text-plum">
+                          {customFieldEntries.length > 0 ? (
+                            <div className="space-y-1.5 pb-1">
+                              {customFieldEntries.map((entry, idx) => (
+                                <p key={`${entry.label}-${idx}`}>
+                                  <span className="font-semibold text-plum-muted">
+                                    {entry.label}:{" "}
+                                  </span>
+                                  {entry.type === "photo" ? (
+                                    <a
+                                      href={entry.value}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="font-semibold text-brand underline"
+                                    >
+                                      View / Download photo
+                                    </a>
+                                  ) : (
+                                    entry.value
+                                  )}
+                                </p>
+                              ))}
+                            </div>
+                          ) : null}
                           {p.name ? (
                             <p>
                               <span className="font-semibold text-plum-muted">Name / Text: </span>
@@ -194,6 +239,18 @@ export default async function AdminOrderDetailPage({
                             <p>
                               <span className="font-semibold text-plum-muted">LED Color: </span>
                               {p.led}
+                            </p>
+                          ) : null}
+                          {p.giftWrap ? (
+                            <p>
+                              <span className="font-semibold text-plum-muted">Gift Wrap: </span>
+                              {p.giftWrap}
+                            </p>
+                          ) : null}
+                          {p.giftMessage ? (
+                            <p>
+                              <span className="font-semibold text-plum-muted">Gift Message: </span>
+                              {p.giftMessage}
                             </p>
                           ) : null}
                           {p.notes ? (

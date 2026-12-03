@@ -33,6 +33,8 @@ export function CartLineItem({ line }: { line: CartLine }) {
   else if (line.variant) details.push(`${cartContent.line.engravingPrefix}: ${line.variant}`);
   if (p.music) details.push(`Song: ${p.music}`);
   if (p.audio) details.push("Audio clip attached ♫");
+  if (p.giftWrap) details.push(`Gift Wrap: ${p.giftWrap}`);
+  if (p.giftMessage) details.push(`Gift Message: ${p.giftMessage}`);
   if (p.notes) details.push(`${cartContent.line.notesPrefix}: ${p.notes}`);
 
   const { leadDays } = useDeliverySettings();

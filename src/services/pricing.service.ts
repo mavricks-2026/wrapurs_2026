@@ -1,4 +1,5 @@
 import { cartContent } from "@/config/cart";
+import { GIFT_WRAP_PRICE_INR } from "@/config/personalization";
 import { getPaymentMethod, type PaymentMethodId } from "@/config/payments";
 import { resolveProductForPricing } from "@/services/product.service";
 import { site } from "@/config/site";
@@ -120,15 +121,23 @@ export async function priceRawLines(
         ? raw.variant.trim().slice(0, 120)
         : null;
 
+    const normalizedPersonalization = normalizeStringMap(raw.personalization);
+    const hasGiftWrap =
+      (product.customization?.giftWrap?.enabled ?? true) &&
+      Boolean(normalizedPersonalization?.giftWrap?.startsWith("Yes"));
+    const giftWrapAddon = hasGiftWrap ? GIFT_WRAP_PRICE_INR : 0;
+
     lines.push({
       slug: product.slug,
       title: product.title,
       image: product.image,
-      unitPriceInr: product.price,
-      compareAtInr: typeof product.compareAt === "number" ? product.compareAt : null,
+      unitPriceInr: product.price + giftWrapAddon,
+      compareAtInr:
+        (typeof product.compareAt === "number" ? product.compareAt : product.price) +
+        giftWrapAddon,
       qty,
       variant,
-      personalization: normalizeStringMap(raw.personalization),
+      personalization: normalizedPersonalization,
     });
   }
 

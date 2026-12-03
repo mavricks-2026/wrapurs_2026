@@ -2,9 +2,12 @@
 
 import {
   createConfigFromPreset,
+  GIFT_WRAP_PRICE_INR,
   normalizeRequirementsList,
   PERSONALIZATION_PRESETS,
   summarizeCustomizationConfig,
+  type CustomizationField,
+  type CustomizationFieldType,
   type ProductCustomizationConfig,
 } from "@/config/personalization";
 
@@ -21,12 +24,65 @@ export function CustomizationBuilder({
   const badges = summarizeCustomizationConfig(value);
   const requirements = value.requirements ?? [];
   const rows = requirements.length > 0 ? requirements : [""];
+  const customFields = value.fields ?? [];
 
   function updateRequirements(nextRows: string[]) {
     onChange({
       ...value,
       requirements: nextRows,
     });
+  }
+
+  function addCustomField(type: CustomizationFieldType) {
+    const nextIdx = customFields.filter((f) => f.type === type).length + 1;
+    const newField: CustomizationField =
+      type === "photo"
+        ? {
+            id: `photo-${Date.now().toString(36)}-${nextIdx}`,
+            type: "photo",
+            label: `UPLOAD PHOTO ${nextIdx}`,
+            required: true,
+            info: "Max file size: 10 MB · Permitted file types: jpg, jpeg, png, webp, heic",
+          }
+        : {
+            id: `text-${Date.now().toString(36)}-${nextIdx}`,
+            type: "text",
+            label: `ENTER NAME ${nextIdx}`,
+            required: true,
+            maxLength: 40,
+            placeholder: "Enter name",
+          };
+
+    onChange({
+      ...value,
+      preset: "custom",
+      // Auto-turn off legacy single photo/text when switching to separate custom slots
+      ...(customFields.length === 0
+        ? {
+            photo: { ...value.photo, enabled: false, required: false },
+            text: { ...value.text, enabled: false, required: false },
+          }
+        : {}),
+      fields: [...customFields, newField],
+    });
+  }
+
+  function updateCustomField(idx: number, patch: Partial<CustomizationField>) {
+    const next = customFields.map((f, i) => (i === idx ? { ...f, ...patch } : f));
+    onChange({ ...value, preset: "custom", fields: next });
+  }
+
+  function removeCustomField(idx: number) {
+    const next = customFields.filter((_, i) => i !== idx);
+    onChange({ ...value, preset: "custom", fields: next });
+  }
+
+  function moveCustomField(idx: number, dir: -1 | 1) {
+    const target = idx + dir;
+    if (target < 0 || target >= customFields.length) return;
+    const next = [...customFields];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    onChange({ ...value, preset: "custom", fields: next });
   }
 
   return (
@@ -162,6 +218,124 @@ export function CustomizationBuilder({
             </div>
           ))}
         </div>
+      </div>
+
+      {/* Separate Custom Photo & Text Fields Builder */}
+      <div className="flex flex-col gap-2.5 rounded-[12px] border border-brand/25 bg-white p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="block text-[13.5px] font-bold text-plum">
+              Separate Upload &amp; Name Input Fields ({customFields.length})
+            </span>
+            <span className="text-[11.5px] text-plum-muted">
+              Create individual labeled boxes (e.g. UPLOAD EYE PHOTO 1, UPLOAD EYE PHOTO 2, ENTER NAME 1, ENTER NAME 2).
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => addCustomField("photo")}
+              disabled={customFields.length >= 15}
+              className="rounded-full border border-brand px-3 py-1 text-[12px] font-bold text-brand hover:bg-section disabled:opacity-50"
+            >
+              + Add Photo Upload
+            </button>
+            <button
+              type="button"
+              onClick={() => addCustomField("text")}
+              disabled={customFields.length >= 15}
+              className="rounded-full border border-brand px-3 py-1 text-[12px] font-bold text-brand hover:bg-section disabled:opacity-50"
+            >
+              + Add Name / Text
+            </button>
+          </div>
+        </div>
+
+        {customFields.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            {customFields.map((field, idx) => (
+              <div
+                key={field.id}
+                className="flex flex-col gap-2 rounded-[10px] border border-line bg-surface/50 p-2.5"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-brand/15 px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase text-brand-dark">
+                    {field.type === "photo" ? "Photo Upload" : "Text Input"}
+                  </span>
+                  <input
+                    type="text"
+                    value={field.label}
+                    maxLength={80}
+                    placeholder={field.type === "photo" ? "UPLOAD EYE PHOTO 1" : "ENTER NAME 1"}
+                    onChange={(e) => updateCustomField(idx, { label: e.target.value })}
+                    className={`${fieldClasses} min-w-[180px] flex-1 font-semibold`}
+                  />
+                  <label className="flex cursor-pointer items-center gap-1 text-[12px] font-semibold text-brand-dark">
+                    <input
+                      type="checkbox"
+                      checked={field.required}
+                      onChange={(e) => updateCustomField(idx, { required: e.target.checked })}
+                    />
+                    Required *
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label="Move up"
+                      disabled={idx === 0}
+                      onClick={() => moveCustomField(idx, -1)}
+                      className="rounded border border-line bg-white px-1.5 py-0.5 text-[11px] text-plum disabled:opacity-30"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Move down"
+                      disabled={idx === customFields.length - 1}
+                      onClick={() => moveCustomField(idx, 1)}
+                      className="rounded border border-line bg-white px-1.5 py-0.5 text-[11px] text-plum disabled:opacity-30"
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${field.label}`}
+                      onClick={() => removeCustomField(idx)}
+                      className="flex h-6 w-6 items-center justify-center rounded-full border border-line bg-white text-[13px] font-bold text-plum-muted hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    value={field.info ?? ""}
+                    maxLength={200}
+                    placeholder="Tooltip info (i) e.g. Max 10 MB, JPG/PNG"
+                    onChange={(e) => updateCustomField(idx, { info: e.target.value })}
+                    className={fieldClasses}
+                  />
+                  {field.type === "text" ? (
+                    <input
+                      type="text"
+                      value={field.placeholder ?? ""}
+                      maxLength={100}
+                      placeholder="Placeholder (e.g. Enter name)"
+                      onChange={(e) => updateCustomField(idx, { placeholder: e.target.value })}
+                      className={fieldClasses}
+                    />
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-[12px] text-plum-muted">
+            No custom separate slots added — using standard Photo/Text controls below (or click <strong>2 Photos + 2 Names</strong> preset above).
+          </p>
+        )}
       </div>
 
       {/* Individual Input Toggles */}
@@ -490,6 +664,40 @@ export function CustomizationBuilder({
             </p>
           )}
         </div>
+      </div>
+
+      {/* Gift Wrap & Gift Message Toggles */}
+      <div className="flex flex-wrap items-center gap-4 rounded-[12px] border border-line bg-white p-3">
+        <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-plum">
+          <input
+            type="checkbox"
+            checked={value.giftWrap?.enabled ?? true}
+            onChange={(e) =>
+              onChange({
+                ...value,
+                giftWrap: {
+                  enabled: e.target.checked,
+                  priceInr: GIFT_WRAP_PRICE_INR,
+                },
+              })
+            }
+          />
+          Show &ldquo;Gift Wrap (+ ₹{GIFT_WRAP_PRICE_INR}.00)&rdquo; toggle on product page
+        </label>
+
+        <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-plum">
+          <input
+            type="checkbox"
+            checked={value.giftMessage?.enabled ?? true}
+            onChange={(e) =>
+              onChange({
+                ...value,
+                giftMessage: { enabled: e.target.checked },
+              })
+            }
+          />
+          Show &ldquo;Gift Message&rdquo; toggle on product page
+        </label>
       </div>
     </div>
   );

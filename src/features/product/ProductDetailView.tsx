@@ -6,6 +6,7 @@ import type { Product } from "@/config/catalog";
 import type { ProductDetail } from "@/config/product-details";
 import {
   DEFAULT_CUSTOMIZATION_CONFIG,
+  GIFT_WRAP_PRICE_INR,
   hasAnyCustomizationInput,
 } from "@/config/personalization";
 import { productTrustBadges } from "@/config/product-details";
@@ -44,7 +45,9 @@ export function ProductDetailView({
   const toggleWishlist = useWishlistStore((s) => s.toggle);
 
   const config = product.customization ?? DEFAULT_CUSTOMIZATION_CONFIG;
+  const customFields = config.fields ?? [];
   const hasInteractiveInputs =
+    customFields.length > 0 ||
     config.photo.enabled ||
     config.text.enabled ||
     config.music.enabled ||
@@ -63,6 +66,13 @@ export function ProductDetailView({
   const [uploadingAudio, setUploadingAudio] = useState(false);
   const [ledColor, setLedColor] = useState(detail.ledColors?.[0]?.name ?? "");
   const [notes, setNotes] = useState("");
+  const [customPhotos, setCustomPhotos] = useState<Record<string, UploadedCustomerPhoto>>({});
+  const [customTexts, setCustomTexts] = useState<Record<string, string>>({});
+  const [uploadingFieldId, setUploadingFieldId] = useState<string | null>(null);
+  const [giftWrap, setGiftWrap] = useState(false);
+  const [giftMessageEnabled, setGiftMessageEnabled] = useState(false);
+  const [giftMessage, setGiftMessage] = useState("");
+  const [copiedShare, setCopiedShare] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const delivery = useDeliverySettings();
   const [previewing, setPreviewing] = useState(false);
@@ -130,11 +140,50 @@ export function ProductDetailView({
     }
   }
 
+  async function uploadFieldPhoto(fieldId: string, file: File) {
+    setUploadingFieldId(fieldId);
+    setValidationError(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok || !payload.url) {
+        throw new Error(
+          payload.message || "Could not upload photo. Please try a JPG/PNG/WEBP under 10 MB.",
+        );
+      }
+      setCustomPhotos((prev) => ({
+        ...prev,
+        [fieldId]: { url: payload.url as string, name: file.name },
+      }));
+    } catch (err) {
+      setValidationError(
+        err instanceof Error ? err.message : "Could not upload photo. Please try again.",
+      );
+    } finally {
+      setUploadingFieldId(null);
+    }
+  }
+
   function validatePersonalization(): boolean {
-    if (uploadingPhoto || uploadingAudio) {
+    if (uploadingPhoto || uploadingAudio || uploadingFieldId) {
       setValidationError("Please wait a moment for your file upload to finish.");
       scrollToPersonalize();
       return false;
+    }
+    for (const field of customFields) {
+      if (!field.required) continue;
+      if (field.type === "photo" && !customPhotos[field.id]?.url) {
+        setValidationError(`Please upload "${field.label}" before adding to cart.`);
+        scrollToPersonalize();
+        return false;
+      }
+      if (field.type === "text" && !(customTexts[field.id] ?? "").trim()) {
+        setValidationError(`Please fill in "${field.label}" before adding to cart.`);
+        scrollToPersonalize();
+        return false;
+      }
     }
     if (config.photo.enabled && config.photo.required && photos.length === 0) {
       setValidationError("Please upload at least 1 photo before adding to cart.");
@@ -158,18 +207,46 @@ export function ProductDetailView({
   function handleAdd(): boolean {
     if (!validatePersonalization()) return false;
 
-    const photoUrls = photos.map((p) => p.url);
-    const trimmedName = name.trim();
+    const customFieldEntries = customFields
+      .map((field) => {
+        const value =
+          field.type === "photo"
+            ? customPhotos[field.id]?.url ?? ""
+            : (customTexts[field.id] ?? "").trim();
+        return value ? { label: field.label, type: field.type, value } : null;
+      })
+      .filter((entry): entry is { label: string; type: "photo" | "text"; value: string } =>
+        Boolean(entry),
+      );
+
+    const customPhotoUrls = customFieldEntries
+      .filter((e) => e.type === "photo")
+      .map((e) => e.value);
+    const customTextSummary = customFieldEntries
+      .filter((e) => e.type === "text")
+      .map((e) => e.value)
+      .join(" · ");
+
+    const photoUrls = [...customPhotoUrls, ...photos.map((p) => p.url)];
+    const trimmedName = name.trim() || customTextSummary;
     const trimmedMusic = musicText.trim();
     const trimmedNotes = notes.trim();
+    const trimmedGiftMessage = giftMessageEnabled ? giftMessage.trim() : "";
+    const giftWrapAddon =
+      (config.giftWrap?.enabled ?? true) && giftWrap ? GIFT_WRAP_PRICE_INR : 0;
+    const finalPrice = product.price + giftWrapAddon;
+    const finalCompareAt = product.compareAt + giftWrapAddon;
+    const customFieldsSignature = customFieldEntries
+      .map((e) => `${e.label}=${e.value}`)
+      .join("|");
 
     add({
-      id: `${product.id}::${trimmedName}::${ledColor}::${trimmedMusic}::${audioUrl}::${photoUrls.join(",")}`,
+      id: `${product.id}::${trimmedName}::${ledColor}::${trimmedMusic}::${audioUrl}::${photoUrls.join(",")}::${customFieldsSignature}::gw=${giftWrap}::gm=${trimmedGiftMessage}`,
       productId: product.id,
       slug: product.slug,
       title: product.title,
-      price: product.price,
-      compareAt: product.compareAt,
+      price: finalPrice,
+      compareAt: finalCompareAt,
       image: detail.gallery[0],
       qty,
       variant: ledColor || undefined,
@@ -181,6 +258,11 @@ export function ProductDetailView({
         ...(audioUrl ? { audio: audioUrl } : {}),
         ...(ledColor ? { led: ledColor } : {}),
         ...(trimmedNotes ? { notes: trimmedNotes } : {}),
+        ...(customFieldEntries.length > 0
+          ? { customFields: JSON.stringify(customFieldEntries) }
+          : {}),
+        ...(giftWrapAddon > 0 ? { giftWrap: `Yes (+ ₹${giftWrapAddon})` } : {}),
+        ...(trimmedGiftMessage ? { giftMessage: trimmedGiftMessage } : {}),
       },
     });
     setAdded(true);
@@ -304,6 +386,66 @@ export function ProductDetailView({
             </div>
           </Reveal>
 
+          {/* Share this product */}
+          <Reveal delay={0.22}>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-line bg-white px-4 py-2.5 shadow-soft">
+              <span className="font-display text-[17px] font-bold text-plum">
+                Share this product
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Copy product link"
+                  onClick={() => {
+                    if (typeof window !== "undefined") {
+                      void navigator.clipboard?.writeText(window.location.href);
+                      setCopiedShare(true);
+                      window.setTimeout(() => setCopiedShare(false), 1600);
+                    }
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 font-body text-[12.5px] font-semibold text-plum transition-colors hover:border-brand hover:text-brand"
+                >
+                  <Icon name={copiedShare ? "check" : "content_copy"} className="text-[16px]" />
+                  <span>{copiedShare ? "Copied!" : "Copy"}</span>
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(`Check out ${product.title} on WrapUrs!`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Share on WhatsApp"
+                  onClick={(e) => {
+                    if (typeof window !== "undefined") {
+                      e.currentTarget.href = `https://wa.me/?text=${encodeURIComponent(
+                        `Check out ${product.title} on WrapUrs: ${window.location.href}`,
+                      )}`;
+                    }
+                  }}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-line bg-surface text-emerald-600 transition-colors hover:border-emerald-400 hover:bg-emerald-50"
+                >
+                  <Icon name="chat" className="text-[18px]" />
+                </a>
+                <button
+                  type="button"
+                  aria-label="Share product"
+                  onClick={() => {
+                    if (typeof navigator !== "undefined" && navigator.share) {
+                      void navigator
+                        .share({ title: product.title, url: window.location.href })
+                        .catch(() => {});
+                    } else if (typeof window !== "undefined") {
+                      void navigator.clipboard?.writeText(window.location.href);
+                      setCopiedShare(true);
+                      window.setTimeout(() => setCopiedShare(false), 1600);
+                    }
+                  }}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-line bg-surface text-brand transition-colors hover:border-brand hover:bg-section"
+                >
+                  <Icon name="share" className="text-[18px]" />
+                </button>
+              </div>
+            </div>
+          </Reveal>
+
           {/* Personalize */}
           {showPersonalize ? (
             <Reveal delay={0.24}>
@@ -342,6 +484,27 @@ export function ProductDetailView({
                   onLedColorChange={setLedColor}
                   notes={notes}
                   onNotesChange={setNotes}
+                  customPhotos={customPhotos}
+                  customTexts={customTexts}
+                  uploadingFieldId={uploadingFieldId}
+                  onUploadFieldPhoto={(fieldId, file) => void uploadFieldPhoto(fieldId, file)}
+                  onRemoveFieldPhoto={(fieldId) =>
+                    setCustomPhotos((prev) => {
+                      const next = { ...prev };
+                      delete next[fieldId];
+                      return next;
+                    })
+                  }
+                  onCustomTextChange={(fieldId, val) => {
+                    setCustomTexts((prev) => ({ ...prev, [fieldId]: val }));
+                    if (validationError) setValidationError(null);
+                  }}
+                  giftWrap={giftWrap}
+                  onGiftWrapChange={setGiftWrap}
+                  giftMessageEnabled={giftMessageEnabled}
+                  onGiftMessageToggle={setGiftMessageEnabled}
+                  giftMessage={giftMessage}
+                  onGiftMessageChange={setGiftMessage}
                   validationError={validationError}
                   onPreview={() => setPreviewing(true)}
                 />

@@ -7,13 +7,28 @@
  * PersonalizeCard) and server services can share one source of truth.
  */
 
+export const GIFT_WRAP_PRICE_INR = 30;
+
 export type PersonalizationPresetId =
   | "custom"
   | "name-only"
   | "single-photo"
+  | "two-photos-two-names"
   | "album"
   | "photo-music"
   | "none";
+
+export type CustomizationFieldType = "photo" | "text";
+
+export type CustomizationField = {
+  id: string;
+  type: CustomizationFieldType;
+  label: string;
+  required: boolean;
+  info?: string;
+  placeholder?: string;
+  maxLength?: number;
+};
 
 export type ProductCustomizationConfig = {
   preset?: PersonalizationPresetId;
@@ -43,6 +58,14 @@ export type ProductCustomizationConfig = {
     label: string;
   };
   requirements?: string[];
+  fields?: CustomizationField[];
+  giftWrap?: {
+    enabled: boolean;
+    priceInr: number;
+  };
+  giftMessage?: {
+    enabled: boolean;
+  };
 };
 
 export type PersonalizationPresetOption = {
@@ -178,6 +201,74 @@ export function createConfigFromPreset(
           label: "Gift message (optional)",
         },
         requirements: [],
+        fields: [],
+        giftWrap: { enabled: true, priceInr: GIFT_WRAP_PRICE_INR },
+        giftMessage: { enabled: true },
+      };
+
+    case "two-photos-two-names":
+      return {
+        preset: "two-photos-two-names",
+        photo: {
+          enabled: false,
+          required: false,
+          maxFiles: 1,
+          label: "Upload your photo",
+          hint: "Clear portrait recommended",
+        },
+        text: {
+          enabled: false,
+          required: false,
+          maxLength: 40,
+          label: "Name or text",
+          placeholder: "e.g. Aarav & Meera",
+        },
+        music: {
+          enabled: false,
+          required: false,
+          allowAudioUpload: false,
+          label: "Song name or Spotify / YouTube link",
+          placeholder: "Paste Spotify link or song title",
+        },
+        notes: {
+          enabled: false,
+          label: "Layout notes (optional)",
+        },
+        requirements: [],
+        fields: [
+          {
+            id: "photo-1",
+            type: "photo",
+            label: "UPLOAD EYE PHOTO 1",
+            required: true,
+            info: "Max file size: 10 MB · Permitted file types: jpg, jpeg, png, webp, heic",
+          },
+          {
+            id: "photo-2",
+            type: "photo",
+            label: "UPLOAD EYE PHOTO 2",
+            required: true,
+            info: "Max file size: 10 MB · Permitted file types: jpg, jpeg, png, webp, heic",
+          },
+          {
+            id: "name-1",
+            type: "text",
+            label: "ENTER NAME 1",
+            required: true,
+            maxLength: 40,
+            placeholder: "Enter first name",
+          },
+          {
+            id: "name-2",
+            type: "text",
+            label: "ENTER NAME 2",
+            required: true,
+            maxLength: 40,
+            placeholder: "Enter second name",
+          },
+        ],
+        giftWrap: { enabled: true, priceInr: GIFT_WRAP_PRICE_INR },
+        giftMessage: { enabled: true },
       };
 
     case "single-photo":
@@ -210,11 +301,20 @@ export function createConfigFromPreset(
           label: "Layout notes (optional)",
         },
         requirements: [],
+        fields: [],
+        giftWrap: { enabled: true, priceInr: GIFT_WRAP_PRICE_INR },
+        giftMessage: { enabled: true },
       };
   }
 }
 
 export const PERSONALIZATION_PRESETS: PersonalizationPresetOption[] = [
+  {
+    id: "two-photos-two-names",
+    label: "2 Photos + 2 Names",
+    summary: "Separate Upload Photo 1 & 2 + Enter Name 1 & 2 slots (ideal for Eye Frames & couple gifts).",
+    config: createConfigFromPreset("two-photos-two-names"),
+  },
   {
     id: "name-only",
     label: "Name / Text Only",
@@ -307,6 +407,58 @@ export function normalizeRequirementsList(raw: unknown): string[] {
     .slice(0, 15);
 }
 
+export function normalizeCustomFields(raw: unknown): CustomizationField[] {
+  if (!Array.isArray(raw)) return [];
+  const seenIds = new Set<string>();
+  const fields: CustomizationField[] = [];
+  for (let i = 0; i < raw.length && fields.length < 15; i += 1) {
+    const entry = raw[i];
+    if (!entry || typeof entry !== "object") continue;
+    const f = entry as Record<string, unknown>;
+    const type: CustomizationFieldType = f.type === "photo" ? "photo" : "text";
+    const label =
+      typeof f.label === "string" && f.label.trim()
+        ? f.label.trim().slice(0, 80)
+        : type === "photo"
+          ? `UPLOAD PHOTO ${fields.length + 1}`
+          : `ENTER NAME ${fields.length + 1}`;
+
+    let id =
+      typeof f.id === "string" && f.id.trim()
+        ? f.id.trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40)
+        : `field-${i + 1}`;
+    if (!id || seenIds.has(id)) {
+      id = `field-${i + 1}`;
+      let suffix = 1;
+      while (seenIds.has(id)) {
+        suffix += 1;
+        id = `field-${i + 1}-${suffix}`;
+      }
+    }
+    seenIds.add(id);
+
+    const info =
+      typeof f.info === "string" && f.info.trim() ? f.info.trim().slice(0, 200) : undefined;
+    const placeholder =
+      type === "text" && typeof f.placeholder === "string" && f.placeholder.trim()
+        ? f.placeholder.trim().slice(0, 100)
+        : undefined;
+    const maxLength =
+      type === "text" ? clampInt(f.maxLength, 5, 200, 40) : undefined;
+
+    fields.push({
+      id,
+      type,
+      label,
+      required: typeof f.required === "boolean" ? f.required : true,
+      ...(info ? { info } : {}),
+      ...(placeholder ? { placeholder } : {}),
+      ...(maxLength ? { maxLength } : {}),
+    });
+  }
+  return fields;
+}
+
 export function normalizeCustomizationConfig(
   raw: unknown,
   fallback: ProductCustomizationConfig = DEFAULT_CUSTOMIZATION_CONFIG,
@@ -320,6 +472,7 @@ export function normalizeCustomizationConfig(
     "custom",
     "name-only",
     "single-photo",
+    "two-photos-two-names",
     "album",
     "photo-music",
     "none",
@@ -407,6 +560,29 @@ export function normalizeCustomizationConfig(
       obj.requirements !== undefined
         ? normalizeRequirementsList(obj.requirements)
         : normalizeRequirementsList(fallback.requirements),
+    fields:
+      obj.fields !== undefined
+        ? normalizeCustomFields(obj.fields)
+        : normalizeCustomFields(fallback.fields),
+    giftWrap: {
+      enabled:
+        obj.giftWrap &&
+        typeof obj.giftWrap === "object" &&
+        !Array.isArray(obj.giftWrap) &&
+        typeof (obj.giftWrap as Record<string, unknown>).enabled === "boolean"
+          ? Boolean((obj.giftWrap as Record<string, unknown>).enabled)
+          : (fallback.giftWrap?.enabled ?? true),
+      priceInr: GIFT_WRAP_PRICE_INR,
+    },
+    giftMessage: {
+      enabled:
+        obj.giftMessage &&
+        typeof obj.giftMessage === "object" &&
+        !Array.isArray(obj.giftMessage) &&
+        typeof (obj.giftMessage as Record<string, unknown>).enabled === "boolean"
+          ? Boolean((obj.giftMessage as Record<string, unknown>).enabled)
+          : (fallback.giftMessage?.enabled ?? true),
+    },
   };
 }
 
@@ -421,13 +597,22 @@ export function hasAnyCustomizationInput(config: ProductCustomizationConfig): bo
     config.text.enabled ||
     config.music.enabled ||
     config.notes.enabled ||
-    (config.requirements?.length ?? 0) > 0
+    (config.requirements?.length ?? 0) > 0 ||
+    (config.fields?.length ?? 0) > 0 ||
+    Boolean(config.giftWrap?.enabled) ||
+    Boolean(config.giftMessage?.enabled)
   );
 }
 
 /** Concise badge label list for Admin Tables & Product Forms. */
 export function summarizeCustomizationConfig(config: ProductCustomizationConfig): string[] {
   const parts: string[] = [];
+  if (config.fields && config.fields.length > 0) {
+    const photosCount = config.fields.filter((f) => f.type === "photo").length;
+    const textsCount = config.fields.filter((f) => f.type === "text").length;
+    if (photosCount > 0) parts.push(`${photosCount} Photo slot${photosCount === 1 ? "" : "s"}`);
+    if (textsCount > 0) parts.push(`${textsCount} Text slot${textsCount === 1 ? "" : "s"}`);
+  }
   if (config.requirements && config.requirements.length > 0) {
     parts.push(
       `${config.requirements.length} requirement${config.requirements.length === 1 ? "" : "s"}`,
