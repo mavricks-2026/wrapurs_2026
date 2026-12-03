@@ -1,7 +1,7 @@
 import { cartContent } from "@/config/cart";
-import { GIFT_WRAP_PRICE_INR } from "@/config/personalization";
 import { getPaymentMethod, type PaymentMethodId } from "@/config/payments";
 import { resolveProductForPricing } from "@/services/product.service";
+import { getSiteSettings } from "@/services/settings.service";
 import { site } from "@/config/site";
 
 /**
@@ -88,6 +88,8 @@ export async function priceRawLines(
   if (rawLines.length > MAX_LINES)
     return { ok: false, kind: "invalid", detail: `An order can contain at most ${MAX_LINES} products.` };
 
+  const siteSettings = await getSiteSettings();
+  const defaultGiftWrapPrice = siteSettings.giftWrap.priceInr;
   const lines: PricedLine[] = [];
   let totalQty = 0;
 
@@ -125,7 +127,9 @@ export async function priceRawLines(
     const hasGiftWrap =
       (product.customization?.giftWrap?.enabled ?? true) &&
       Boolean(normalizedPersonalization?.giftWrap?.startsWith("Yes"));
-    const giftWrapAddon = hasGiftWrap ? GIFT_WRAP_PRICE_INR : 0;
+    const configuredWrapPrice =
+      product.customization?.giftWrap?.priceInr ?? defaultGiftWrapPrice;
+    const giftWrapAddon = hasGiftWrap ? configuredWrapPrice : 0;
 
     lines.push({
       slug: product.slug,

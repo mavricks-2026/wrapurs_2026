@@ -9,6 +9,11 @@ import {
   normalizeDeliverySettings,
   type DeliverySettings,
 } from "@/lib/delivery";
+import {
+  DEFAULT_GIFT_WRAP_SETTINGS,
+  normalizeGiftWrapSettings,
+  type GiftWrapSettings,
+} from "@/lib/gift-wrap";
 
 export type HeroSlide = {
   imageUrl: string;
@@ -92,6 +97,7 @@ export type SiteSettings = {
     items: HomepageVideoItem[];
   };
   delivery: DeliverySettings;
+  giftWrap: GiftWrapSettings;
 };
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -177,6 +183,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     items: [],
   },
   delivery: DEFAULT_DELIVERY_SETTINGS,
+  giftWrap: DEFAULT_GIFT_WRAP_SETTINGS,
 };
 
 function normalizeVideoSection(
@@ -289,6 +296,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
     const aboutPage = (map.get("aboutPage") as Partial<SiteSettings["aboutPage"]>) ?? {};
     const videoSection = (map.get("videoSection") as Partial<SiteSettings["videoSection"]>) ?? {};
     const delivery = (map.get("delivery") as Partial<DeliverySettings>) ?? {};
+    const giftWrap = (map.get("giftWrap") as Partial<GiftWrapSettings>) ?? {};
 
     memorySettings = {
       theme: { ...DEFAULT_SETTINGS.theme, ...memorySettings.theme, ...theme },
@@ -321,6 +329,11 @@ export async function getSiteSettings(): Promise<SiteSettings> {
         ...DEFAULT_DELIVERY_SETTINGS,
         ...memorySettings.delivery,
         ...delivery,
+      }),
+      giftWrap: normalizeGiftWrapSettings({
+        ...DEFAULT_GIFT_WRAP_SETTINGS,
+        ...memorySettings.giftWrap,
+        ...giftWrap,
       }),
     };
 
@@ -372,6 +385,12 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
     memorySettings.delivery = normalizeDeliverySettings({
       ...memorySettings.delivery,
       ...input.delivery,
+    });
+  }
+  if (input.giftWrap) {
+    memorySettings.giftWrap = normalizeGiftWrapSettings({
+      ...memorySettings.giftWrap,
+      ...input.giftWrap,
     });
   }
 
@@ -463,6 +482,17 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
           where: { key: "delivery" },
           update: { value: val },
           create: { key: "delivery", value: val },
+        })
+      );
+    }
+
+    if (input.giftWrap) {
+      const val = memorySettings.giftWrap as unknown as Prisma.InputJsonValue;
+      promises.push(
+        prisma.setting.upsert({
+          where: { key: "giftWrap" },
+          update: { value: val },
+          create: { key: "giftWrap", value: val },
         })
       );
     }

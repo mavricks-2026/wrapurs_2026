@@ -13,6 +13,11 @@ import {
   normalizeBlockedPincodes,
   normalizeDeliverySettings,
 } from "@/lib/delivery";
+import {
+  clampGiftWrapPrice,
+  normalizeGiftWrapSettings,
+  type GiftWrapOption,
+} from "@/lib/gift-wrap";
 import { VideoSectionEditor } from "../studio/VideoSectionDrawer";
 
 export type HeroLinkOption = {
@@ -77,14 +82,19 @@ export function SettingsManager({
         imageUrl: imgs[0] ?? DEFAULT_SETTINGS.hero.imageUrl,
       },
       delivery: normalizeDeliverySettings(initialSettings.delivery),
+      giftWrap: normalizeGiftWrapSettings(initialSettings.giftWrap),
     };
   });
   const [savedSnapshot, setSavedSnapshot] = useState<string>(() => JSON.stringify(settings));
   const [blockedPincodesText, setBlockedPincodesText] = useState<string>(() =>
     normalizeDeliverySettings(initialSettings.delivery).blockedPincodes.join(", "),
   );
+  const [newWrapName, setNewWrapName] = useState("");
+  const [newWrapHex, setNewWrapHex] = useState("#D95D7A");
+  const [newWrapImage, setNewWrapImage] = useState("");
+  const [uploadingWrapIdx, setUploadingWrapIdx] = useState<number | "new" | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "hero" | "videos" | "theme" | "announcement" | "contact" | "delivery"
+    "hero" | "videos" | "theme" | "announcement" | "contact" | "delivery" | "giftWrap"
   >("hero");
   const isDirty = JSON.stringify(settings) !== savedSnapshot;
   const [saving, setSaving] = useState(false);
@@ -202,6 +212,7 @@ export function SettingsManager({
             ...settings,
             ...data.settings,
             delivery: normalizeDeliverySettings(data.settings.delivery),
+            giftWrap: normalizeGiftWrapSettings(data.settings.giftWrap),
           }
         : settings;
       setSettings(nextSettings);
@@ -330,6 +341,15 @@ export function SettingsManager({
           }`}
         >
           Delivery &amp; Pincode ({settings.delivery.leadDays}d)
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("giftWrap")}
+          className={`rounded-full px-4 py-2 text-[14px] font-bold transition-all ${
+            activeTab === "giftWrap" ? "bg-brand text-white shadow-soft" : "text-plum-muted hover:bg-section hover:text-plum"
+          }`}
+        >
+          Gift Wrap (₹{settings.giftWrap.priceInr})
         </button>
       </div>
 
@@ -1278,6 +1298,281 @@ export function SettingsManager({
                 </span>{" "}
                 · {settings.delivery.shippingNote.trim() || DEFAULT_DELIVERY_SETTINGS.shippingNote}
               </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 7: Gift Wrap Designs & Price */}
+      {activeTab === "giftWrap" && (
+        <div className="rounded-[20px] border border-line bg-white p-6 shadow-soft max-w-3xl">
+          <h3 className="font-display text-[20px] font-bold text-plum">
+            Gift Wrap Price &amp; Wrapping Paper Designs
+          </h3>
+          <p className="mt-1 text-[13px] text-plum-muted">
+            Set the Gift Wrap add-on price and manage the gift paper designs or colors customers see when they turn Gift Wrap on.
+          </p>
+
+          <div className="mt-5 flex flex-col gap-6">
+            <div>
+              <label className="block text-[13px] font-bold text-plum">
+                Default Gift Wrap Price (₹)
+              </label>
+              <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                <input
+                  type="number"
+                  min={0}
+                  max={999}
+                  value={settings.giftWrap.priceInr}
+                  onChange={(e) => {
+                    const parsed = Number(e.target.value);
+                    setSettings((prev) => ({
+                      ...prev,
+                      giftWrap: {
+                        ...prev.giftWrap,
+                        priceInr: Number.isFinite(parsed)
+                          ? clampGiftWrapPrice(parsed, prev.giftWrap.priceInr)
+                          : prev.giftWrap.priceInr,
+                      },
+                    }));
+                  }}
+                  className="w-28 rounded-[12px] border border-line px-3.5 py-2.5 text-[15px] font-bold text-plum outline-none focus:border-brand"
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {[0, 20, 30, 49, 99].map((presetPrice) => (
+                    <button
+                      key={presetPrice}
+                      type="button"
+                      onClick={() =>
+                        setSettings((prev) => ({
+                          ...prev,
+                          giftWrap: { ...prev.giftWrap, priceInr: presetPrice },
+                        }))
+                      }
+                      className={`rounded-full border px-3 py-1.5 text-[12px] font-bold transition-colors ${
+                        settings.giftWrap.priceInr === presetPrice
+                          ? "border-brand bg-brand text-white"
+                          : "border-line bg-section text-plum hover:border-brand"
+                      }`}
+                    >
+                      {presetPrice === 0 ? "Free (₹0)" : `₹${presetPrice}`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="mt-1 text-[12px] text-plum-muted">
+                Shown on product pages as <strong>Gift Wrap (+ ₹{settings.giftWrap.priceInr}.00)</strong> unless overridden on a specific product.
+              </p>
+            </div>
+
+            <div className="border-t border-line/70 pt-5">
+              <span className="block text-[13.5px] font-bold text-plum">
+                Gift Paper Designs &amp; Colors ({settings.giftWrap.options.length})
+              </span>
+              <p className="mt-0.5 text-[12px] text-plum-muted">
+                Add wrapping paper colors or upload pattern photos. Customers pick one when Gift Wrap is toggled Yes.
+              </p>
+
+              {/* Existing options */}
+              <div className="mt-3 flex flex-col gap-2.5">
+                {settings.giftWrap.options.map((opt, idx) => (
+                  <div
+                    key={`${opt.id}-${idx}`}
+                    className="flex flex-wrap items-center gap-2.5 rounded-[14px] border border-line bg-surface/60 p-3"
+                  >
+                    <input
+                      type="color"
+                      value={opt.colorHex}
+                      onChange={(e) =>
+                        setSettings((prev) => ({
+                          ...prev,
+                          giftWrap: {
+                            ...prev.giftWrap,
+                            options: prev.giftWrap.options.map((item, i) =>
+                              i === idx ? { ...item, colorHex: e.target.value } : item,
+                            ),
+                          },
+                        }))
+                      }
+                      aria-label={`${opt.name} color`}
+                      className="h-9 w-9 shrink-0 cursor-pointer rounded-full border border-line bg-white p-0.5"
+                    />
+                    {opt.imageUrl ? (
+                      <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-[8px] border border-line bg-white">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={opt.imageUrl} alt={opt.name} className="h-full w-full object-cover" />
+                      </div>
+                    ) : null}
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={opt.name}
+                      onChange={(e) =>
+                        setSettings((prev) => ({
+                          ...prev,
+                          giftWrap: {
+                            ...prev.giftWrap,
+                            options: prev.giftWrap.options.map((item, i) =>
+                              i === idx ? { ...item, name: e.target.value } : item,
+                            ),
+                          },
+                        }))
+                      }
+                      className="min-w-[160px] flex-1 rounded-[10px] border border-line bg-white px-3 py-1.5 text-[13.5px] font-semibold text-plum outline-none focus:border-brand"
+                      placeholder="Design / color name"
+                    />
+                    <label className="cursor-pointer rounded-full border border-line bg-white px-3 py-1.5 text-[12px] font-semibold text-plum hover:border-brand hover:text-brand">
+                      {uploadingWrapIdx === idx ? "Uploading…" : opt.imageUrl ? "Change Photo" : "+ Paper Photo"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!file) return;
+                          setUploadingWrapIdx(idx);
+                          try {
+                            const fd = new FormData();
+                            fd.append("file", file);
+                            const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+                            const payload = await res.json().catch(() => ({}));
+                            if (!res.ok || !payload.url) throw new Error(payload.message || "Upload failed");
+                            setSettings((prev) => ({
+                              ...prev,
+                              giftWrap: {
+                                ...prev.giftWrap,
+                                options: prev.giftWrap.options.map((item, i) =>
+                                  i === idx ? { ...item, imageUrl: payload.url as string } : item,
+                                ),
+                              },
+                            }));
+                          } catch (err) {
+                            setMessage({
+                              text: err instanceof Error ? err.message : "Could not upload paper photo.",
+                              type: "error",
+                            });
+                          } finally {
+                            setUploadingWrapIdx(null);
+                          }
+                        }}
+                      />
+                    </label>
+                    {opt.imageUrl ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSettings((prev) => ({
+                            ...prev,
+                            giftWrap: {
+                              ...prev.giftWrap,
+                              options: prev.giftWrap.options.map((item, i) => {
+                                if (i !== idx) return item;
+                                const copy = { ...item };
+                                delete copy.imageUrl;
+                                return copy;
+                              }),
+                            },
+                          }))
+                        }
+                        className="rounded-full border border-line bg-white px-2.5 py-1 text-[11.5px] font-semibold text-plum-muted hover:text-red-600"
+                      >
+                        Clear photo
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${opt.name}`}
+                      onClick={() =>
+                        setSettings((prev) => ({
+                          ...prev,
+                          giftWrap: {
+                            ...prev.giftWrap,
+                            options: prev.giftWrap.options.filter((_, i) => i !== idx),
+                          },
+                        }))
+                      }
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-white text-[14px] font-bold text-plum-muted hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {/* Add new gift wrap paper design */}
+              <div className="mt-4 flex flex-wrap items-center gap-2.5 rounded-[14px] border border-dashed border-brand/40 bg-section/40 p-3">
+                <input
+                  type="color"
+                  value={newWrapHex}
+                  onChange={(e) => setNewWrapHex(e.target.value)}
+                  aria-label="Pick new gift paper color"
+                  className="h-9 w-9 shrink-0 cursor-pointer rounded-full border border-line bg-white p-0.5"
+                />
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={newWrapName}
+                  onChange={(e) => setNewWrapName(e.target.value)}
+                  placeholder="New wrap design or color (e.g. Floral Gold Foil)"
+                  className="min-w-[200px] flex-1 rounded-[10px] border border-line bg-white px-3 py-2 text-[13.5px] text-plum outline-none focus:border-brand"
+                />
+                <label className="cursor-pointer rounded-full border border-line bg-white px-3 py-2 text-[12px] font-semibold text-plum hover:border-brand">
+                  {uploadingWrapIdx === "new" ? "Uploading…" : newWrapImage ? "✓ Photo Ready" : "+ Paper Photo"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      setUploadingWrapIdx("new");
+                      try {
+                        const fd = new FormData();
+                        fd.append("file", file);
+                        const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+                        const payload = await res.json().catch(() => ({}));
+                        if (!res.ok || !payload.url) throw new Error(payload.message || "Upload failed");
+                        setNewWrapImage(payload.url as string);
+                      } catch (err) {
+                        setMessage({
+                          text: err instanceof Error ? err.message : "Upload failed",
+                          type: "error",
+                        });
+                      } finally {
+                        setUploadingWrapIdx(null);
+                      }
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={!newWrapName.trim() || settings.giftWrap.options.length >= 20}
+                  onClick={() => {
+                    const cleanName = newWrapName.trim().slice(0, 60);
+                    if (!cleanName) return;
+                    const nextOption: GiftWrapOption = {
+                      id: `wrap-${Date.now().toString(36)}`,
+                      name: cleanName,
+                      colorHex: newWrapHex,
+                      ...(newWrapImage ? { imageUrl: newWrapImage } : {}),
+                    };
+                    setSettings((prev) => ({
+                      ...prev,
+                      giftWrap: {
+                        ...prev.giftWrap,
+                        options: [...prev.giftWrap.options, nextOption],
+                      },
+                    }));
+                    setNewWrapName("");
+                    setNewWrapImage("");
+                  }}
+                  className="rounded-full bg-brand px-4 py-2 text-[12.5px] font-bold text-white shadow-soft hover:bg-brand-dark disabled:opacity-50"
+                >
+                  + Add Wrap Design
+                </button>
+              </div>
             </div>
           </div>
         </div>

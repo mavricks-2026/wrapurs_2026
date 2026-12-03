@@ -818,22 +818,48 @@ export function CustomizationBuilder({
 
       {/* Gift Wrap & Gift Message Toggles */}
       <div className="flex flex-wrap items-center gap-4 rounded-[12px] border border-line bg-white p-3">
-        <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-plum">
-          <input
-            type="checkbox"
-            checked={value.giftWrap?.enabled ?? true}
-            onChange={(e) =>
-              onChange({
-                ...value,
-                giftWrap: {
-                  enabled: e.target.checked,
-                  priceInr: GIFT_WRAP_PRICE_INR,
-                },
-              })
-            }
-          />
-          Show &ldquo;Gift Wrap (+ ₹{GIFT_WRAP_PRICE_INR}.00)&rdquo; toggle on product page
-        </label>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-plum">
+            <input
+              type="checkbox"
+              checked={value.giftWrap?.enabled ?? true}
+              onChange={(e) =>
+                onChange({
+                  ...value,
+                  giftWrap: {
+                    enabled: e.target.checked,
+                    priceInr: value.giftWrap?.priceInr ?? null,
+                  },
+                })
+              }
+            />
+            Show &ldquo;Gift Wrap&rdquo; toggle
+          </label>
+          {(value.giftWrap?.enabled ?? true) ? (
+            <label className="flex items-center gap-1.5 text-[12px] font-semibold text-plum-muted">
+              <span>Price (₹):</span>
+              <input
+                type="number"
+                min={0}
+                max={999}
+                value={value.giftWrap?.priceInr ?? ""}
+                placeholder={`Default (₹${GIFT_WRAP_PRICE_INR})`}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const parsed = raw === "" ? null : Math.min(999, Math.max(0, Math.round(Number(raw) || 0)));
+                  onChange({
+                    ...value,
+                    giftWrap: {
+                      enabled: true,
+                      priceInr: parsed,
+                    },
+                  });
+                }}
+                className={`${fieldClasses} w-32`}
+              />
+            </label>
+          ) : null}
+        </div>
 
         <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-plum">
           <input

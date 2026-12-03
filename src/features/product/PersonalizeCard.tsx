@@ -7,6 +7,7 @@ import {
   type CustomizationField,
   type ProductCustomizationConfig,
 } from "@/config/personalization";
+import type { GiftWrapOption } from "@/lib/gift-wrap";
 import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/utils";
 
@@ -197,7 +198,11 @@ export function PersonalizeCard({
   onRemoveFieldPhoto,
   onCustomTextChange,
   giftWrap = false,
+  giftWrapPrice: giftWrapPriceProp,
+  giftWrapOptions = [],
+  giftWrapStyle = "",
   onGiftWrapChange,
+  onGiftWrapStyleChange,
   giftMessageEnabled = false,
   onGiftMessageToggle,
   giftMessage = "",
@@ -233,7 +238,11 @@ export function PersonalizeCard({
   onRemoveFieldPhoto?: (fieldId: string) => void;
   onCustomTextChange?: (fieldId: string, value: string) => void;
   giftWrap?: boolean;
+  giftWrapPrice?: number;
+  giftWrapOptions?: GiftWrapOption[];
+  giftWrapStyle?: string;
   onGiftWrapChange?: (enabled: boolean) => void;
+  onGiftWrapStyleChange?: (styleName: string) => void;
   giftMessageEnabled?: boolean;
   onGiftMessageToggle?: (enabled: boolean) => void;
   giftMessage?: string;
@@ -258,7 +267,8 @@ export function PersonalizeCard({
 
   const customFields = config.fields ?? [];
   const showGiftWrap = config.giftWrap?.enabled ?? true;
-  const giftWrapPrice = config.giftWrap?.priceInr ?? GIFT_WRAP_PRICE_INR;
+  const giftWrapPrice =
+    giftWrapPriceProp ?? config.giftWrap?.priceInr ?? GIFT_WRAP_PRICE_INR;
   const showGiftMessage = config.giftMessage?.enabled ?? true;
 
   const hasAnyInputField =
@@ -621,7 +631,9 @@ export function PersonalizeCard({
             {showGiftWrap ? (
               <div className="flex flex-col gap-1.5">
                 <span className="font-body text-[13.5px] font-bold text-plum">
-                  Gift Wrap (+ ₹{giftWrapPrice}.00)
+                  {giftWrapPrice > 0
+                    ? `Gift Wrap (+ ₹${giftWrapPrice}.00)`
+                    : "Gift Wrap (Free)"}
                 </span>
                 <button
                   type="button"
@@ -692,6 +704,52 @@ export function PersonalizeCard({
               </div>
             ) : null}
           </div>
+
+          {showGiftWrap && giftWrap && giftWrapOptions.length > 0 ? (
+            <div className="rounded-[14px] border border-brand/25 bg-section/60 p-3">
+              <p className="mb-2 font-body text-[12.5px] font-bold text-plum">
+                Choose Gift Paper Design / Color:
+                {giftWrapStyle ? (
+                  <span className="ml-1.5 text-brand-dark">{giftWrapStyle}</span>
+                ) : null}
+              </p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {giftWrapOptions.map((opt) => {
+                  const selected = giftWrapStyle === opt.name;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onGiftWrapStyleChange?.(opt.name)}
+                      className={cn(
+                        "flex items-center gap-2.5 rounded-[12px] border px-3 py-2 text-left transition-all",
+                        selected
+                          ? "border-brand bg-white ring-1 ring-brand shadow-soft"
+                          : "border-line bg-white/80 hover:border-brand/60 hover:bg-white",
+                      )}
+                    >
+                      {opt.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={opt.imageUrl}
+                          alt={opt.name}
+                          className="h-7 w-7 shrink-0 rounded-[8px] border border-line object-cover"
+                        />
+                      ) : (
+                        <span
+                          className="h-6 w-6 shrink-0 rounded-full border border-black/15 shadow-sm"
+                          style={{ backgroundColor: opt.colorHex }}
+                        />
+                      )}
+                      <span className="truncate font-body text-[13px] font-semibold text-plum">
+                        {opt.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
 
           {showGiftMessage && giftMessageEnabled ? (
             <textarea

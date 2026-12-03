@@ -6,7 +6,6 @@ import type { Product } from "@/config/catalog";
 import type { ProductDetail } from "@/config/product-details";
 import {
   DEFAULT_CUSTOMIZATION_CONFIG,
-  GIFT_WRAP_PRICE_INR,
   hasAnyCustomizationInput,
 } from "@/config/personalization";
 import { productTrustBadges } from "@/config/product-details";
@@ -16,7 +15,10 @@ import { StarRating } from "@/components/common/StarRating";
 import { useCartStore } from "@/features/cart/useCartStore";
 import { useWishlistStore } from "@/features/wishlist/useWishlistStore";
 import { useMounted } from "@/hooks/useMounted";
-import { useDeliverySettings } from "@/components/providers/DeliverySettingsProvider";
+import {
+  useDeliverySettings,
+  useGiftWrapSettings,
+} from "@/components/providers/DeliverySettingsProvider";
 import { checkPincodeDelivery, type PincodeCheckResult } from "@/lib/delivery";
 import { cn, discountPercent, formatPrice } from "@/lib/utils";
 import { ProductGallery } from "./ProductGallery";
@@ -73,12 +75,15 @@ export function ProductDetailView({
   const [customPhotos, setCustomPhotos] = useState<Record<string, UploadedCustomerPhoto>>({});
   const [customTexts, setCustomTexts] = useState<Record<string, string>>({});
   const [uploadingFieldId, setUploadingFieldId] = useState<string | null>(null);
+  const delivery = useDeliverySettings();
+  const giftWrapSettings = useGiftWrapSettings();
+  const effectiveGiftWrapPrice = config.giftWrap?.priceInr ?? giftWrapSettings.priceInr;
   const [giftWrap, setGiftWrap] = useState(false);
+  const [giftWrapStyle, setGiftWrapStyle] = useState(giftWrapSettings.options[0]?.name ?? "");
   const [giftMessageEnabled, setGiftMessageEnabled] = useState(false);
   const [giftMessage, setGiftMessage] = useState("");
   const [copiedShare, setCopiedShare] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const delivery = useDeliverySettings();
   const [previewing, setPreviewing] = useState(false);
   const [pincode, setPincode] = useState("");
   const [deliveryResult, setDeliveryResult] = useState<PincodeCheckResult | null>(null);
@@ -236,8 +241,11 @@ export function ProductDetailView({
     const trimmedMusic = musicText.trim();
     const trimmedNotes = notes.trim();
     const trimmedGiftMessage = giftMessageEnabled ? giftMessage.trim() : "";
-    const giftWrapAddon =
-      (config.giftWrap?.enabled ?? true) && giftWrap ? GIFT_WRAP_PRICE_INR : 0;
+    const giftWrapEnabledForProduct = config.giftWrap?.enabled ?? true;
+    const isGiftWrapped = giftWrapEnabledForProduct && giftWrap;
+    const giftWrapAddon = isGiftWrapped ? effectiveGiftWrapPrice : 0;
+    const selectedGiftWrapStyle =
+      isGiftWrapped ? giftWrapStyle || giftWrapSettings.options[0]?.name || "" : "";
     const finalPrice = product.price + giftWrapAddon;
     const finalCompareAt = product.compareAt + giftWrapAddon;
     const customFieldsSignature = customFieldEntries
@@ -247,7 +255,7 @@ export function ProductDetailView({
     const activeVariant = [selectedColor, ledColor].filter(Boolean).join(" · ") || undefined;
 
     add({
-      id: `${product.id}::${trimmedName}::${activeVariant ?? ""}::${trimmedMusic}::${audioUrl}::${photoUrls.join(",")}::${customFieldsSignature}::gw=${giftWrap}::gm=${trimmedGiftMessage}`,
+      id: `${product.id}::${trimmedName}::${activeVariant ?? ""}::${trimmedMusic}::${audioUrl}::${photoUrls.join(",")}::${customFieldsSignature}::gw=${isGiftWrapped}:${selectedGiftWrapStyle}::gm=${trimmedGiftMessage}`,
       productId: product.id,
       slug: product.slug,
       title: product.title,
@@ -268,7 +276,13 @@ export function ProductDetailView({
         ...(customFieldEntries.length > 0
           ? { customFields: JSON.stringify(customFieldEntries) }
           : {}),
-        ...(giftWrapAddon > 0 ? { giftWrap: `Yes (+ ₹${giftWrapAddon})` } : {}),
+        ...(isGiftWrapped
+          ? {
+              giftWrap:
+                giftWrapAddon > 0 ? `Yes (+ ₹${giftWrapAddon})` : "Yes (Free)",
+            }
+          : {}),
+        ...(selectedGiftWrapStyle ? { giftWrapStyle: selectedGiftWrapStyle } : {}),
         ...(trimmedGiftMessage ? { giftMessage: trimmedGiftMessage } : {}),
       },
     });
@@ -507,7 +521,16 @@ export function ProductDetailView({
                     if (validationError) setValidationError(null);
                   }}
                   giftWrap={giftWrap}
-                  onGiftWrapChange={setGiftWrap}
+                  giftWrapPrice={effectiveGiftWrapPrice}
+                  giftWrapOptions={giftWrapSettings.options}
+                  giftWrapStyle={giftWrapStyle}
+                  onGiftWrapChange={(next) => {
+                    setGiftWrap(next);
+                    if (next && !giftWrapStyle && giftWrapSettings.options[0]) {
+                      setGiftWrapStyle(giftWrapSettings.options[0].name);
+                    }
+                  }}
+                  onGiftWrapStyleChange={setGiftWrapStyle}
                   giftMessageEnabled={giftMessageEnabled}
                   onGiftMessageToggle={setGiftMessageEnabled}
                   giftMessage={giftMessage}

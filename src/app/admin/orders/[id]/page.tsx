@@ -251,7 +251,7 @@ export default async function AdminOrderDetailPage({
                           {p.giftWrap ? (
                             <p>
                               <span className="font-semibold text-plum-muted">Gift Wrap: </span>
-                              {p.giftWrap}
+                              {p.giftWrapStyle ? `${p.giftWrapStyle} (${p.giftWrap})` : p.giftWrap}
                             </p>
                           ) : null}
                           {p.giftMessage ? (

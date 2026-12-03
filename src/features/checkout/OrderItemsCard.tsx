@@ -23,7 +23,11 @@ export function personalizationSummary(
   if (p.audio) parts.push("Audio clip attached");
   if (p.charm) parts.push(`Charm: '${p.charm}'`);
   if (p.led) parts.push(`LED: ${p.led}`);
-  if (p.giftWrap) parts.push(`Gift Wrap: ${p.giftWrap}`);
+  if (p.giftWrap) {
+    parts.push(
+      p.giftWrapStyle ? `Gift Wrap: ${p.giftWrapStyle} (${p.giftWrap})` : `Gift Wrap: ${p.giftWrap}`,
+    );
+  }
   if (p.giftMessage) parts.push(`Gift Message: ${p.giftMessage}`);
   if (p.notes) parts.push(p.notes);
   if (!parts.length && variant) parts.push(variant);

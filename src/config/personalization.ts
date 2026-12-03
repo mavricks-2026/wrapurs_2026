@@ -85,7 +85,7 @@ export type ProductCustomizationConfig = {
   colors?: ProductColorOption[];
   giftWrap?: {
     enabled: boolean;
-    priceInr: number;
+    priceInr?: number | null;
   };
   giftMessage?: {
     enabled: boolean;
@@ -226,7 +226,7 @@ export function createConfigFromPreset(
         },
         requirements: [],
         fields: [],
-        giftWrap: { enabled: true, priceInr: GIFT_WRAP_PRICE_INR },
+        giftWrap: { enabled: true },
         giftMessage: { enabled: true },
       };
 
@@ -291,7 +291,7 @@ export function createConfigFromPreset(
             placeholder: "Enter second name",
           },
         ],
-        giftWrap: { enabled: true, priceInr: GIFT_WRAP_PRICE_INR },
+        giftWrap: { enabled: true },
         giftMessage: { enabled: true },
       };
 
@@ -326,7 +326,7 @@ export function createConfigFromPreset(
         },
         requirements: [],
         fields: [],
-        giftWrap: { enabled: true, priceInr: GIFT_WRAP_PRICE_INR },
+        giftWrap: { enabled: true },
         giftMessage: { enabled: true },
       };
   }
@@ -622,7 +622,23 @@ export function normalizeCustomizationConfig(
         typeof (obj.giftWrap as Record<string, unknown>).enabled === "boolean"
           ? Boolean((obj.giftWrap as Record<string, unknown>).enabled)
           : (fallback.giftWrap?.enabled ?? true),
-      priceInr: GIFT_WRAP_PRICE_INR,
+      priceInr: (() => {
+        if (
+          !obj.giftWrap ||
+          typeof obj.giftWrap !== "object" ||
+          Array.isArray(obj.giftWrap)
+        ) {
+          return fallback.giftWrap?.priceInr ?? null;
+        }
+        const rawPrice = (obj.giftWrap as Record<string, unknown>).priceInr;
+        if (rawPrice === undefined || rawPrice === null || rawPrice === "") {
+          return null;
+        }
+        const parsed = typeof rawPrice === "number" ? rawPrice : Number(rawPrice);
+        return Number.isFinite(parsed)
+          ? Math.min(999, Math.max(0, Math.round(parsed)))
+          : null;
+      })(),
     },
     giftMessage: {
       enabled:
