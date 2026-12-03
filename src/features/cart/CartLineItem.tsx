@@ -26,11 +26,12 @@ export function CartLineItem({ line }: { line: CartLine }) {
   if (photoList.length > 1) details.push(`${photoList.length} photos uploaded ♥`);
   else if (photoList.length === 1)
     details.push(`${cartContent.line.photoPrefix}: uploaded ♥`);
+  if (p.color) details.push(`Color: ${p.color}`);
   if (p.name)
     details.push(
-      `${cartContent.line.engravingPrefix}: '${p.name}'${line.variant ? ` · ${line.variant}` : ""}`,
+      `${cartContent.line.engravingPrefix}: '${p.name}'${p.led ? ` · ${p.led}` : ""}`,
     );
-  else if (line.variant) details.push(`${cartContent.line.engravingPrefix}: ${line.variant}`);
+  else if (line.variant && !p.color) details.push(`${cartContent.line.engravingPrefix}: ${line.variant}`);
   if (p.music) details.push(`Song: ${p.music}`);
   if (p.audio) details.push("Audio clip attached ♫");
   if (p.giftWrap) details.push(`Gift Wrap: ${p.giftWrap}`);

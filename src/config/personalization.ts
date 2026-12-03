@@ -30,6 +30,29 @@ export type CustomizationField = {
   maxLength?: number;
 };
 
+export type ProductColorOption = {
+  name: string;
+  hex: string;
+  inStock?: boolean;
+};
+
+export const PREDEFINED_PRODUCT_COLORS: ProductColorOption[] = [
+  { name: "Black", hex: "#111111", inStock: true },
+  { name: "Crimson Red", hex: "#9E0B0F", inStock: true },
+  { name: "Sky Blue", hex: "#82B1F9", inStock: true },
+  { name: "Amber Orange", hex: "#F5820D", inStock: true },
+  { name: "Silver Grey", hex: "#C8CDD4", inStock: true },
+  { name: "Blush Pink", hex: "#F6D6DE", inStock: true },
+  { name: "White", hex: "#FFFFFF", inStock: true },
+  { name: "Rose Gold", hex: "#E0A899", inStock: true },
+  { name: "Gold", hex: "#D4AF37", inStock: true },
+  { name: "Navy Blue", hex: "#1E3A5F", inStock: true },
+  { name: "Lavender", hex: "#B96CB4", inStock: true },
+  { name: "Emerald Green", hex: "#1F7A59", inStock: true },
+  { name: "Walnut Brown", hex: "#6B4226", inStock: true },
+  { name: "Pine Wood", hex: "#C8A27A", inStock: true },
+];
+
 export type ProductCustomizationConfig = {
   preset?: PersonalizationPresetId;
   photo: {
@@ -59,6 +82,7 @@ export type ProductCustomizationConfig = {
   };
   requirements?: string[];
   fields?: CustomizationField[];
+  colors?: ProductColorOption[];
   giftWrap?: {
     enabled: boolean;
     priceInr: number;
@@ -407,6 +431,28 @@ export function normalizeRequirementsList(raw: unknown): string[] {
     .slice(0, 15);
 }
 
+export function normalizeProductColors(raw: unknown): ProductColorOption[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const colors: ProductColorOption[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const c = entry as Record<string, unknown>;
+    const name = typeof c.name === "string" ? c.name.trim().slice(0, 40) : "";
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const rawHex = typeof c.hex === "string" ? c.hex.trim() : "";
+    const hex = /^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$/.test(rawHex) ? rawHex : "#111111";
+    const inStock = typeof c.inStock === "boolean" ? c.inStock : true;
+    colors.push({ name, hex, inStock });
+    if (colors.length >= 20) break;
+  }
+  return colors;
+}
+
 export function normalizeCustomFields(raw: unknown): CustomizationField[] {
   if (!Array.isArray(raw)) return [];
   const seenIds = new Set<string>();
@@ -564,6 +610,10 @@ export function normalizeCustomizationConfig(
       obj.fields !== undefined
         ? normalizeCustomFields(obj.fields)
         : normalizeCustomFields(fallback.fields),
+    colors:
+      obj.colors !== undefined
+        ? normalizeProductColors(obj.colors)
+        : normalizeProductColors(fallback.colors),
     giftWrap: {
       enabled:
         obj.giftWrap &&
@@ -607,6 +657,9 @@ export function hasAnyCustomizationInput(config: ProductCustomizationConfig): bo
 /** Concise badge label list for Admin Tables & Product Forms. */
 export function summarizeCustomizationConfig(config: ProductCustomizationConfig): string[] {
   const parts: string[] = [];
+  if (config.colors && config.colors.length > 0) {
+    parts.push(`${config.colors.length} color${config.colors.length === 1 ? "" : "s"}`);
+  }
   if (config.fields && config.fields.length > 0) {
     const photosCount = config.fields.filter((f) => f.type === "photo").length;
     const textsCount = config.fields.filter((f) => f.type === "text").length;

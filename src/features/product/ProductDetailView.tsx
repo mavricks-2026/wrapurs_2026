@@ -18,7 +18,7 @@ import { useWishlistStore } from "@/features/wishlist/useWishlistStore";
 import { useMounted } from "@/hooks/useMounted";
 import { useDeliverySettings } from "@/components/providers/DeliverySettingsProvider";
 import { checkPincodeDelivery, type PincodeCheckResult } from "@/lib/delivery";
-import { discountPercent, formatPrice } from "@/lib/utils";
+import { cn, discountPercent, formatPrice } from "@/lib/utils";
 import { ProductGallery } from "./ProductGallery";
 import { PersonalizeCard, type UploadedCustomerPhoto } from "./PersonalizeCard";
 import { PreviewModal } from "./PreviewModal";
@@ -46,6 +46,9 @@ export function ProductDetailView({
 
   const config = product.customization ?? DEFAULT_CUSTOMIZATION_CONFIG;
   const customFields = config.fields ?? [];
+  const productColors = config.colors ?? [];
+  const firstAvailableColor =
+    productColors.find((c) => c.inStock !== false)?.name ?? productColors[0]?.name ?? "";
   const hasInteractiveInputs =
     customFields.length > 0 ||
     config.photo.enabled ||
@@ -57,6 +60,7 @@ export function ProductDetailView({
 
   const [activeImage, setActiveImage] = useState(0);
   const [qty, setQty] = useState(1);
+  const [selectedColor, setSelectedColor] = useState(firstAvailableColor);
   const [photos, setPhotos] = useState<UploadedCustomerPhoto[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [name, setName] = useState("");
@@ -240,8 +244,10 @@ export function ProductDetailView({
       .map((e) => `${e.label}=${e.value}`)
       .join("|");
 
+    const activeVariant = [selectedColor, ledColor].filter(Boolean).join(" · ") || undefined;
+
     add({
-      id: `${product.id}::${trimmedName}::${ledColor}::${trimmedMusic}::${audioUrl}::${photoUrls.join(",")}::${customFieldsSignature}::gw=${giftWrap}::gm=${trimmedGiftMessage}`,
+      id: `${product.id}::${trimmedName}::${activeVariant ?? ""}::${trimmedMusic}::${audioUrl}::${photoUrls.join(",")}::${customFieldsSignature}::gw=${giftWrap}::gm=${trimmedGiftMessage}`,
       productId: product.id,
       slug: product.slug,
       title: product.title,
@@ -249,11 +255,12 @@ export function ProductDetailView({
       compareAt: finalCompareAt,
       image: detail.gallery[0],
       qty,
-      variant: ledColor || undefined,
+      variant: activeVariant,
       personalization: {
         ...(photoUrls[0] ? { photo: photoUrls[0] } : {}),
         ...(photoUrls.length > 0 ? { photos: photoUrls.join("\n") } : {}),
         ...(trimmedName ? { name: trimmedName } : {}),
+        ...(selectedColor ? { color: selectedColor } : {}),
         ...(trimmedMusic ? { music: trimmedMusic } : {}),
         ...(audioUrl ? { audio: audioUrl } : {}),
         ...(ledColor ? { led: ledColor } : {}),
@@ -508,6 +515,53 @@ export function ProductDetailView({
                   validationError={validationError}
                   onPreview={() => setPreviewing(true)}
                 />
+              </div>
+            </Reveal>
+          ) : null}
+
+          {/* Color swatches (when configured by Admin) */}
+          {productColors.length > 0 ? (
+            <Reveal delay={0.26}>
+              <div className="flex flex-col gap-2">
+                <span className="font-body text-[14px] text-plum">
+                  <span className="font-semibold text-plum-muted">Color:</span>{" "}
+                  <span className="font-bold text-plum">{selectedColor}</span>
+                </span>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {productColors.map((c) => {
+                    const available = c.inStock !== false;
+                    const isSelected = c.name === selectedColor;
+                    return (
+                      <button
+                        key={c.name}
+                        type="button"
+                        disabled={!available}
+                        aria-label={`${c.name}${available ? "" : " (Out of stock)"}`}
+                        title={available ? c.name : `${c.name} (Out of stock)`}
+                        onClick={() => setSelectedColor(c.name)}
+                        className={cn(
+                          "relative h-9 w-9 rounded-full border transition-all",
+                          c.hex.toLowerCase() === "#ffffff" ? "border-line" : "border-black/15",
+                          isSelected && available
+                            ? "ring-2 ring-plum ring-offset-2"
+                            : available
+                              ? "hover:scale-105 hover:ring-2 hover:ring-brand/40 hover:ring-offset-1"
+                              : "cursor-not-allowed opacity-70",
+                        )}
+                        style={{ backgroundColor: c.hex }}
+                      >
+                        {!available ? (
+                          <span
+                            aria-hidden
+                            className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                          >
+                            <span className="h-[1.5px] w-7 -rotate-45 bg-plum-muted/80" />
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </Reveal>
           ) : null}

@@ -1,13 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import {
   createConfigFromPreset,
   GIFT_WRAP_PRICE_INR,
   normalizeRequirementsList,
   PERSONALIZATION_PRESETS,
+  PREDEFINED_PRODUCT_COLORS,
   summarizeCustomizationConfig,
   type CustomizationField,
   type CustomizationFieldType,
+  type ProductColorOption,
   type ProductCustomizationConfig,
 } from "@/config/personalization";
 
@@ -25,6 +28,43 @@ export function CustomizationBuilder({
   const requirements = value.requirements ?? [];
   const rows = requirements.length > 0 ? requirements : [""];
   const customFields = value.fields ?? [];
+  const productColors = value.colors ?? [];
+  const [newColorName, setNewColorName] = useState("");
+  const [newColorHex, setNewColorHex] = useState("#B96CB4");
+
+  function togglePredefinedColor(preset: ProductColorOption) {
+    const exists = productColors.some(
+      (c) => c.name.toLowerCase() === preset.name.toLowerCase(),
+    );
+    const next = exists
+      ? productColors.filter((c) => c.name.toLowerCase() !== preset.name.toLowerCase())
+      : [...productColors, { ...preset, inStock: true }];
+    onChange({ ...value, colors: next });
+  }
+
+  function addCustomColor() {
+    const cleanName = newColorName.trim().slice(0, 40);
+    if (!cleanName) return;
+    const exists = productColors.some(
+      (c) => c.name.toLowerCase() === cleanName.toLowerCase(),
+    );
+    if (exists) return;
+    onChange({
+      ...value,
+      colors: [...productColors, { name: cleanName, hex: newColorHex, inStock: true }],
+    });
+    setNewColorName("");
+  }
+
+  function updateColor(idx: number, patch: Partial<ProductColorOption>) {
+    const next = productColors.map((c, i) => (i === idx ? { ...c, ...patch } : c));
+    onChange({ ...value, colors: next });
+  }
+
+  function removeColor(idx: number) {
+    const next = productColors.filter((_, i) => i !== idx);
+    onChange({ ...value, colors: next });
+  }
 
   function updateRequirements(nextRows: string[]) {
     onChange({
@@ -664,6 +704,116 @@ export function CustomizationBuilder({
             </p>
           )}
         </div>
+      </div>
+
+      {/* Product Color Swatches (Predefined + Custom) */}
+      <div className="flex flex-col gap-2.5 rounded-[12px] border border-brand/25 bg-white p-3">
+        <div>
+          <span className="block text-[13.5px] font-bold text-plum">
+            Product Colors (Optional — {productColors.length} selected)
+          </span>
+          <span className="text-[11.5px] text-plum-muted">
+            Click predefined colors below or add a custom color so buyers can pick a color on the product page.
+          </span>
+        </div>
+
+        {/* Predefined quick palette */}
+        <div className="flex flex-wrap gap-1.5">
+          {PREDEFINED_PRODUCT_COLORS.map((preset) => {
+            const active = productColors.some(
+              (c) => c.name.toLowerCase() === preset.name.toLowerCase(),
+            );
+            return (
+              <button
+                key={preset.name}
+                type="button"
+                onClick={() => togglePredefinedColor(preset)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                  active
+                    ? "border-brand bg-brand/10 text-brand-dark"
+                    : "border-line bg-surface/60 text-plum hover:border-brand"
+                }`}
+              >
+                <span
+                  className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/20"
+                  style={{ backgroundColor: preset.hex }}
+                />
+                <span>{preset.name}</span>
+                {active ? <span className="text-[11px] font-bold">✓</span> : null}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Custom color adder */}
+        <div className="flex flex-wrap items-center gap-2 border-t border-line/60 pt-2">
+          <input
+            type="color"
+            value={newColorHex}
+            onChange={(e) => setNewColorHex(e.target.value)}
+            aria-label="Pick custom color"
+            className="h-9 w-10 cursor-pointer rounded-[8px] border border-line bg-white p-0.5"
+          />
+          <input
+            type="text"
+            value={newColorName}
+            maxLength={40}
+            onChange={(e) => setNewColorName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addCustomColor();
+              }
+            }}
+            placeholder="Custom color name (e.g. Sage Green)"
+            className={`${fieldClasses} min-w-[180px] flex-1`}
+          />
+          <button
+            type="button"
+            disabled={!newColorName.trim() || productColors.length >= 20}
+            onClick={addCustomColor}
+            className="rounded-full border border-brand px-3.5 py-1.5 text-[12px] font-bold text-brand hover:bg-section disabled:opacity-50"
+          >
+            + Add Custom Color
+          </button>
+        </div>
+
+        {/* Selected colors management */}
+        {productColors.length > 0 ? (
+          <div className="flex flex-wrap gap-2 border-t border-line/60 pt-2">
+            {productColors.map((color, idx) => (
+              <div
+                key={`${color.name}-${idx}`}
+                className="flex items-center gap-2 rounded-full border border-line bg-surface/70 py-1 pl-2 pr-2.5 text-[12px]"
+              >
+                <input
+                  type="color"
+                  value={color.hex}
+                  onChange={(e) => updateColor(idx, { hex: e.target.value })}
+                  aria-label={`${color.name} swatch`}
+                  className="h-5 w-5 cursor-pointer rounded-full border-0 bg-transparent p-0"
+                />
+                <span className="font-semibold text-plum">{color.name}</span>
+                <label className="flex cursor-pointer items-center gap-1 text-[11px] text-plum-muted">
+                  <input
+                    type="checkbox"
+                    checked={color.inStock !== false}
+                    onChange={(e) => updateColor(idx, { inStock: e.target.checked })}
+                  />
+                  In stock
+                </label>
+                <button
+                  type="button"
+                  aria-label={`Remove ${color.name}`}
+                  onClick={() => removeColor(idx)}
+                  className="text-[13px] font-bold text-plum-muted hover:text-red-600"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       {/* Gift Wrap & Gift Message Toggles */}

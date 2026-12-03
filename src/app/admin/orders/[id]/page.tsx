@@ -146,6 +146,7 @@ export default async function AdminOrderDetailPage({
                   photoList.length > 0 ||
                     customFieldEntries.length > 0 ||
                     p?.name ||
+                    p?.color ||
                     p?.music ||
                     p?.audio ||
                     p?.led ||
@@ -196,6 +197,12 @@ export default async function AdminOrderDetailPage({
                                 </p>
                               ))}
                             </div>
+                          ) : null}
+                          {p.color ? (
+                            <p>
+                              <span className="font-semibold text-plum-muted">Color: </span>
+                              {p.color}
+                            </p>
                           ) : null}
                           {p.name ? (
                             <p>
