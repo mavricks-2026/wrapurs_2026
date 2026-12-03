@@ -111,7 +111,17 @@ export const useOrderStore = create<OrderState>()(
         })),
       clear: () => set({ orders: [] }),
     }),
-    { name: "wrapurs-orders" },
+    {
+      name: "wrapurs-orders",
+      version: 1,
+      // Drop pre-launch test orders stored under unversioned `wrapurs-orders`.
+      migrate: (persistedState) => ({
+        ...(typeof persistedState === "object" && persistedState !== null
+          ? (persistedState as OrderState)
+          : ({} as OrderState)),
+        orders: [],
+      }),
+    },
   ),
 );
 
