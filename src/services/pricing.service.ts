@@ -131,14 +131,33 @@ export async function priceRawLines(
       product.customization?.giftWrap?.priceInr ?? defaultGiftWrapPrice;
     const giftWrapAddon = hasGiftWrap ? configuredWrapPrice : 0;
 
+    const selectedSizeLabel = normalizedPersonalization?.size;
+    const matchedSize = selectedSizeLabel
+      ? product.customization?.sizes?.find(
+          (s) => s.label === selectedSizeLabel && s.inStock !== false,
+        )
+      : undefined;
+    const sizeAddon = matchedSize?.priceDeltaInr ?? 0;
+
+    const selectedLightLabel = normalizedPersonalization?.ledLight;
+    const matchedLight =
+      selectedLightLabel && product.customization?.light?.enabled
+        ? product.customization.light.options.find(
+            (o) => o.label === selectedLightLabel && o.inStock !== false,
+          )
+        : undefined;
+    const lightAddon = matchedLight?.priceDeltaInr ?? 0;
+
+    const totalAddon = giftWrapAddon + sizeAddon + lightAddon;
+
     lines.push({
       slug: product.slug,
       title: product.title,
       image: product.image,
-      unitPriceInr: product.price + giftWrapAddon,
+      unitPriceInr: product.price + totalAddon,
       compareAtInr:
         (typeof product.compareAt === "number" ? product.compareAt : product.price) +
-        giftWrapAddon,
+        totalAddon,
       qty,
       variant,
       personalization: normalizedPersonalization,

@@ -3,15 +3,21 @@
 import { useState } from "react";
 import {
   createConfigFromPreset,
+  DEFAULT_LIGHT_OPTIONS,
   GIFT_WRAP_PRICE_INR,
   normalizeRequirementsList,
   PERSONALIZATION_PRESETS,
+  PREDEFINED_FRAME_SIZES,
+  PREDEFINED_LIGHT_CHOICES,
   PREDEFINED_PRODUCT_COLORS,
   summarizeCustomizationConfig,
   type CustomizationField,
   type CustomizationFieldType,
   type ProductColorOption,
   type ProductCustomizationConfig,
+  type ProductLightConfig,
+  type ProductLightOption,
+  type ProductSizeOption,
 } from "@/config/personalization";
 
 const fieldClasses =
@@ -29,8 +35,112 @@ export function CustomizationBuilder({
   const rows = requirements.length > 0 ? requirements : [""];
   const customFields = value.fields ?? [];
   const productColors = value.colors ?? [];
+  const productSizes = value.sizes ?? [];
+  const lightConfig: ProductLightConfig = value.light ?? {
+    enabled: false,
+    label: "Add LED light",
+    options: [],
+  };
   const [newColorName, setNewColorName] = useState("");
   const [newColorHex, setNewColorHex] = useState("#B96CB4");
+  const [newSizeLabel, setNewSizeLabel] = useState("");
+  const [newSizeDelta, setNewSizeDelta] = useState("");
+  const [newLightLabel, setNewLightLabel] = useState("");
+  const [newLightDelta, setNewLightDelta] = useState("");
+
+  function clampDelta(raw: string): number {
+    if (!raw.trim()) return 0;
+    const num = Math.round(Number(raw) || 0);
+    return Math.max(0, Math.min(100_000, num));
+  }
+
+  function togglePredefinedSize(preset: ProductSizeOption) {
+    const exists = productSizes.some(
+      (s) => s.label.toLowerCase() === preset.label.toLowerCase(),
+    );
+    const next = exists
+      ? productSizes.filter((s) => s.label.toLowerCase() !== preset.label.toLowerCase())
+      : [...productSizes, { label: preset.label, priceDeltaInr: preset.priceDeltaInr ?? 0, inStock: true }];
+    onChange({ ...value, sizes: next });
+  }
+
+  function addCustomSize() {
+    const cleanLabel = newSizeLabel.trim().slice(0, 60);
+    if (!cleanLabel) return;
+    const exists = productSizes.some(
+      (s) => s.label.toLowerCase() === cleanLabel.toLowerCase(),
+    );
+    if (exists) return;
+    onChange({
+      ...value,
+      sizes: [
+        ...productSizes,
+        { label: cleanLabel, priceDeltaInr: clampDelta(newSizeDelta), inStock: true },
+      ],
+    });
+    setNewSizeLabel("");
+    setNewSizeDelta("");
+  }
+
+  function updateSize(idx: number, patch: Partial<ProductSizeOption>) {
+    const next = productSizes.map((s, i) => (i === idx ? { ...s, ...patch } : s));
+    onChange({ ...value, sizes: next });
+  }
+
+  function removeSize(idx: number) {
+    const next = productSizes.filter((_, i) => i !== idx);
+    onChange({ ...value, sizes: next });
+  }
+
+  function updateLightConfig(patch: Partial<ProductLightConfig>) {
+    onChange({
+      ...value,
+      light: {
+        ...lightConfig,
+        ...patch,
+      },
+    });
+  }
+
+  function togglePredefinedLight(preset: ProductLightOption) {
+    const current = lightConfig.options ?? [];
+    const exists = current.some(
+      (o) => o.label.toLowerCase() === preset.label.toLowerCase(),
+    );
+    const next = exists
+      ? current.filter((o) => o.label.toLowerCase() !== preset.label.toLowerCase())
+      : [...current, { label: preset.label, priceDeltaInr: preset.priceDeltaInr ?? 0, inStock: true }];
+    updateLightConfig({ enabled: true, options: next });
+  }
+
+  function addCustomLightOption() {
+    const cleanLabel = newLightLabel.trim().slice(0, 60);
+    if (!cleanLabel) return;
+    const current = lightConfig.options ?? [];
+    const exists = current.some(
+      (o) => o.label.toLowerCase() === cleanLabel.toLowerCase(),
+    );
+    if (exists) return;
+    updateLightConfig({
+      enabled: true,
+      options: [
+        ...current,
+        { label: cleanLabel, priceDeltaInr: clampDelta(newLightDelta), inStock: true },
+      ],
+    });
+    setNewLightLabel("");
+    setNewLightDelta("");
+  }
+
+  function updateLightOption(idx: number, patch: Partial<ProductLightOption>) {
+    const next = (lightConfig.options ?? []).map((o, i) => (i === idx ? { ...o, ...patch } : o));
+    updateLightConfig({ options: next });
+  }
+
+  function removeLightOption(idx: number) {
+    const next = (lightConfig.options ?? []).filter((_, i) => i !== idx);
+    updateLightConfig({ options: next });
+  }
 
   function togglePredefinedColor(preset: ProductColorOption) {
     const exists = productColors.some(
@@ -143,6 +253,9 @@ export function CustomizationBuilder({
                 onChange({
                   ...createConfigFromPreset(preset.id),
                   requirements: value.requirements ?? [],
+                  colors: value.colors ?? [],
+                  sizes: value.sizes ?? [],
+                  light: value.light,
                 })
               }
               className={`rounded-full border px-3 py-1 text-[12px] font-semibold transition-colors ${
@@ -814,6 +927,276 @@ export function CustomizationBuilder({
             ))}
           </div>
         ) : null}
+      </div>
+
+      {/* Frame Sizes & LED Light Options (Admin Choice) */}
+      <div className="flex flex-col gap-3 rounded-[12px] border border-brand/25 bg-white p-3">
+        <div>
+          <span className="block text-[13.5px] font-bold text-plum">
+            Frame Sizes &amp; Lights (Optional — {productSizes.length} size
+            {productSizes.length === 1 ? "" : "s"}
+            {lightConfig.enabled ? " · Light Enabled" : ""})
+          </span>
+          <span className="text-[11.5px] text-plum-muted">
+            Add frame sizes (with optional extra price ₹) and choose whether customers can select LED light options.
+          </span>
+        </div>
+
+        {/* Predefined Sizes quick picker */}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[12px] font-bold text-plum">Frame Sizes:</span>
+          <div className="flex flex-wrap gap-1.5">
+            {PREDEFINED_FRAME_SIZES.map((preset) => {
+              const active = productSizes.some(
+                (s) => s.label.toLowerCase() === preset.label.toLowerCase(),
+              );
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => togglePredefinedSize(preset)}
+                  className={`inline-flex items-center gap-1 rounded-[10px] border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                    active
+                      ? "border-brand bg-brand/10 text-brand-dark"
+                      : "border-line bg-surface/60 text-plum hover:border-brand"
+                  }`}
+                >
+                  <span>{preset.label}</span>
+                  {active ? <span className="text-[11px] font-bold">✓</span> : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Custom Size input */}
+        <div className="flex flex-wrap items-center gap-2 border-t border-line/60 pt-2">
+          <input
+            type="text"
+            value={newSizeLabel}
+            maxLength={60}
+            onChange={(e) => setNewSizeLabel(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addCustomSize();
+              }
+            }}
+            placeholder="Custom size (e.g. 18 x 12 Inch (4 Partitions))"
+            className={`${fieldClasses} min-w-[200px] flex-1`}
+          />
+          <input
+            type="number"
+            min={0}
+            max={100000}
+            value={newSizeDelta}
+            onChange={(e) => setNewSizeDelta(e.target.value)}
+            placeholder="+ ₹ extra (0)"
+            aria-label="Extra price for size in rupees"
+            className={`${fieldClasses} w-32`}
+          />
+          <button
+            type="button"
+            disabled={!newSizeLabel.trim() || productSizes.length >= 20}
+            onClick={addCustomSize}
+            className="rounded-full border border-brand px-3.5 py-1.5 text-[12px] font-bold text-brand hover:bg-section disabled:opacity-50"
+          >
+            + Add Size
+          </button>
+        </div>
+
+        {/* Active Sizes list */}
+        {productSizes.length > 0 ? (
+          <div className="flex flex-col gap-1.5 border-t border-line/60 pt-2">
+            {productSizes.map((size, idx) => (
+              <div
+                key={`${size.label}-${idx}`}
+                className="flex flex-wrap items-center gap-2 rounded-[10px] border border-line bg-surface/60 px-2.5 py-1.5 text-[12px]"
+              >
+                <input
+                  type="text"
+                  value={size.label}
+                  maxLength={60}
+                  onChange={(e) => updateSize(idx, { label: e.target.value })}
+                  className={`${fieldClasses} min-w-[170px] flex-1 py-1 text-[12.5px] font-semibold`}
+                />
+                <label className="flex items-center gap-1 text-[11.5px] font-semibold text-plum-muted">
+                  <span>+ ₹</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100000}
+                    value={size.priceDeltaInr ?? 0}
+                    onChange={(e) =>
+                      updateSize(idx, { priceDeltaInr: clampDelta(e.target.value) })
+                    }
+                    className={`${fieldClasses} w-20 py-1 text-[12px]`}
+                  />
+                </label>
+                <label className="flex cursor-pointer items-center gap-1 text-[11px] text-plum-muted">
+                  <input
+                    type="checkbox"
+                    checked={size.inStock !== false}
+                    onChange={(e) => updateSize(idx, { inStock: e.target.checked })}
+                  />
+                  In stock
+                </label>
+                <button
+                  type="button"
+                  aria-label={`Remove ${size.label}`}
+                  onClick={() => removeSize(idx)}
+                  className="text-[14px] font-bold text-plum-muted hover:text-red-600"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {/* LED Light toggle + options */}
+        <div className="flex flex-col gap-2 border-t border-line pt-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-plum">
+              <input
+                type="checkbox"
+                checked={lightConfig.enabled}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  updateLightConfig({
+                    enabled,
+                    label: lightConfig.label || "Add LED light",
+                    options:
+                      enabled && lightConfig.options.length === 0
+                        ? DEFAULT_LIGHT_OPTIONS.map((o) => ({ ...o }))
+                        : lightConfig.options,
+                  });
+                }}
+              />
+              Enable &ldquo;Add LED light&rdquo; / Light selector
+            </label>
+            {lightConfig.enabled ? (
+              <input
+                type="text"
+                value={lightConfig.label ?? "Add LED light"}
+                maxLength={60}
+                onChange={(e) => updateLightConfig({ label: e.target.value })}
+                placeholder="Selector label (e.g. Add LED light)"
+                className={`${fieldClasses} w-48 py-1 text-[12px]`}
+              />
+            ) : null}
+          </div>
+
+          {lightConfig.enabled ? (
+            <>
+              <div className="flex flex-wrap gap-1.5">
+                {PREDEFINED_LIGHT_CHOICES.map((preset) => {
+                  const active = (lightConfig.options ?? []).some(
+                    (o) => o.label.toLowerCase() === preset.label.toLowerCase(),
+                  );
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => togglePredefinedLight(preset)}
+                      className={`inline-flex items-center gap-1 rounded-[10px] border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                        active
+                          ? "border-brand bg-brand/10 text-brand-dark"
+                          : "border-line bg-surface/60 text-plum hover:border-brand"
+                      }`}
+                    >
+                      <span>{preset.label}</span>
+                      {active ? <span className="text-[11px] font-bold">✓</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={newLightLabel}
+                  maxLength={60}
+                  onChange={(e) => setNewLightLabel(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addCustomLightOption();
+                    }
+                  }}
+                  placeholder="Custom light choice (e.g. Golden Fairy LED)"
+                  className={`${fieldClasses} min-w-[200px] flex-1`}
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={100000}
+                  value={newLightDelta}
+                  onChange={(e) => setNewLightDelta(e.target.value)}
+                  placeholder="+ ₹ extra (0)"
+                  aria-label="Extra price for light option in rupees"
+                  className={`${fieldClasses} w-32`}
+                />
+                <button
+                  type="button"
+                  disabled={!newLightLabel.trim() || lightConfig.options.length >= 12}
+                  onClick={addCustomLightOption}
+                  className="rounded-full border border-brand px-3.5 py-1.5 text-[12px] font-bold text-brand hover:bg-section disabled:opacity-50"
+                >
+                  + Add Light
+                </button>
+              </div>
+
+              {lightConfig.options.length > 0 ? (
+                <div className="flex flex-col gap-1.5">
+                  {lightConfig.options.map((opt, idx) => (
+                    <div
+                      key={`${opt.label}-${idx}`}
+                      className="flex flex-wrap items-center gap-2 rounded-[10px] border border-line bg-surface/60 px-2.5 py-1.5 text-[12px]"
+                    >
+                      <input
+                        type="text"
+                        value={opt.label}
+                        maxLength={60}
+                        onChange={(e) => updateLightOption(idx, { label: e.target.value })}
+                        className={`${fieldClasses} min-w-[150px] flex-1 py-1 text-[12.5px] font-semibold`}
+                      />
+                      <label className="flex items-center gap-1 text-[11.5px] font-semibold text-plum-muted">
+                        <span>+ ₹</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100000}
+                          value={opt.priceDeltaInr ?? 0}
+                          onChange={(e) =>
+                            updateLightOption(idx, { priceDeltaInr: clampDelta(e.target.value) })
+                          }
+                          className={`${fieldClasses} w-20 py-1 text-[12px]`}
+                        />
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-1 text-[11px] text-plum-muted">
+                        <input
+                          type="checkbox"
+                          checked={opt.inStock !== false}
+                          onChange={(e) => updateLightOption(idx, { inStock: e.target.checked })}
+                        />
+                        In stock
+                      </label>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${opt.label}`}
+                        onClick={() => removeLightOption(idx)}
+                        className="text-[14px] font-bold text-plum-muted hover:text-red-600"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </div>
       </div>
 
       {/* Gift Wrap & Gift Message Toggles */}

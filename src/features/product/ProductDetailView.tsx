@@ -52,6 +52,13 @@ export function ProductDetailView({
   const productColors = config.colors ?? [];
   const firstAvailableColor =
     productColors.find((c) => c.inStock !== false)?.name ?? productColors[0]?.name ?? "";
+  const productSizes = config.sizes ?? [];
+  const firstAvailableSize =
+    productSizes.find((s) => s.inStock !== false)?.label ?? productSizes[0]?.label ?? "";
+  const lightConfig = config.light;
+  const lightOptions = lightConfig?.enabled ? (lightConfig.options ?? []) : [];
+  const firstAvailableLight =
+    lightOptions.find((o) => o.inStock !== false)?.label ?? lightOptions[0]?.label ?? "";
   const hasInteractiveInputs =
     customFields.length > 0 ||
     config.photo.enabled ||
@@ -64,6 +71,8 @@ export function ProductDetailView({
   const [activeImage, setActiveImage] = useState(0);
   const [qty, setQty] = useState(1);
   const [selectedColor, setSelectedColor] = useState(firstAvailableColor);
+  const [selectedSize, setSelectedSize] = useState(firstAvailableSize);
+  const [selectedLight, setSelectedLight] = useState(firstAvailableLight);
   const [photos, setPhotos] = useState<UploadedCustomerPhoto[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [name, setName] = useState("");
@@ -94,8 +103,21 @@ export function ProductDetailView({
     setDeliveryResult(checkPincodeDelivery(pincode, delivery));
   }
 
+  const selectedSizeObj = productSizes.find((s) => s.label === selectedSize);
+  const selectedLightObj = lightOptions.find((o) => o.label === selectedLight);
+  const sizeAddon =
+    selectedSizeObj && selectedSizeObj.inStock !== false
+      ? (selectedSizeObj.priceDeltaInr ?? 0)
+      : 0;
+  const lightAddon =
+    selectedLightObj && selectedLightObj.inStock !== false
+      ? (selectedLightObj.priceDeltaInr ?? 0)
+      : 0;
+  const livePrice = product.price + sizeAddon + lightAddon;
+  const liveCompareAt = product.compareAt + sizeAddon + lightAddon;
+
   const { rating, total } = detail.reviewSummary;
-  const discount = discountPercent(product.price, product.compareAt);
+  const discount = discountPercent(livePrice, liveCompareAt);
 
   async function uploadCustomerPhotos(files: FileList) {
     const remaining = Math.max(0, config.photo.maxFiles - photos.length);
@@ -247,13 +269,19 @@ export function ProductDetailView({
     const giftWrapAddon = isGiftWrapped ? effectiveGiftWrapPrice : 0;
     const selectedGiftWrapStyle =
       isGiftWrapped ? giftWrapStyle || giftWrapSettings.options[0]?.name || "" : "";
-    const finalPrice = product.price + giftWrapAddon;
-    const finalCompareAt = product.compareAt + giftWrapAddon;
+    const finalPrice = livePrice + giftWrapAddon;
+    const finalCompareAt = liveCompareAt + giftWrapAddon;
     const customFieldsSignature = customFieldEntries
       .map((e) => `${e.label}=${e.value}`)
       .join("|");
 
-    const activeVariant = [selectedColor, ledColor].filter(Boolean).join(" · ") || undefined;
+    const lightSummary =
+      lightConfig?.enabled && selectedLight
+        ? `${lightConfig.label || "LED light"}: ${selectedLight}`
+        : "";
+    const activeVariant =
+      [selectedColor, selectedSize, lightSummary, ledColor].filter(Boolean).join(" · ") ||
+      undefined;
 
     add({
       id: `${product.id}::${trimmedName}::${activeVariant ?? ""}::${trimmedMusic}::${audioUrl}::${photoUrls.join(",")}::${customFieldsSignature}::gw=${isGiftWrapped}:${selectedGiftWrapStyle}::gm=${trimmedGiftMessage}`,
@@ -270,6 +298,8 @@ export function ProductDetailView({
         ...(photoUrls.length > 0 ? { photos: photoUrls.join("\n") } : {}),
         ...(trimmedName ? { name: trimmedName } : {}),
         ...(selectedColor ? { color: selectedColor } : {}),
+        ...(selectedSize ? { size: selectedSize } : {}),
+        ...(lightConfig?.enabled && selectedLight ? { ledLight: selectedLight } : {}),
         ...(trimmedMusic ? { music: trimmedMusic } : {}),
         ...(audioUrl ? { audio: audioUrl } : {}),
         ...(ledColor ? { led: ledColor } : {}),
@@ -366,11 +396,11 @@ export function ProductDetailView({
           <Reveal delay={0.16}>
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-body text-[34px] font-bold leading-none text-brand-dark">
-                {formatPrice(product.price)}
+                {formatPrice(livePrice)}
               </span>
-              {product.compareAt > product.price ? (
+              {liveCompareAt > livePrice ? (
                 <span className="font-body text-[16px] leading-none text-plum-muted line-through">
-                  {formatPrice(product.compareAt)}
+                  {formatPrice(liveCompareAt)}
                 </span>
               ) : null}
               {discount > 0 ? (
@@ -593,6 +623,101 @@ export function ProductDetailView({
             </Reveal>
           ) : null}
 
+          {/* Frame Sizes & Add LED light selectors (when configured by Admin) */}
+          {productSizes.length > 0 || lightOptions.length > 0 ? (
+            <Reveal delay={0.27}>
+              <div className="flex flex-col gap-3">
+                {productSizes.length > 0 ? (
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
+                    <span className="shrink-0 pt-2 font-body text-[14px] font-bold text-plum">
+                      Size:
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {productSizes.map((s) => {
+                        const available = s.inStock !== false;
+                        const isSelected = s.label === selectedSize;
+                        const delta = s.priceDeltaInr ?? 0;
+                        return (
+                          <motion.button
+                            key={s.label}
+                            type="button"
+                            disabled={!available}
+                            whileTap={available ? { scale: 0.96 } : undefined}
+                            onClick={() => setSelectedSize(s.label)}
+                            className={cn(
+                              "rounded-[10px] border px-3.5 py-2 font-body text-[13.5px] font-semibold transition-all",
+                              isSelected && available
+                                ? "border-plum bg-plum text-white shadow-soft"
+                                : available
+                                  ? "border-line bg-white text-plum hover:border-brand hover:text-brand-dark"
+                                  : "cursor-not-allowed border-line bg-surface text-plum-muted/60 line-through",
+                            )}
+                          >
+                            <span>{s.label}</span>
+                            {delta > 0 ? (
+                              <span
+                                className={cn(
+                                  "ml-1.5 text-[12px]",
+                                  isSelected ? "text-white/85" : "text-plum-muted",
+                                )}
+                              >
+                                (+₹{delta})
+                              </span>
+                            ) : null}
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+
+                {lightOptions.length > 0 ? (
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+                    <span className="shrink-0 font-body text-[14px] font-bold text-plum">
+                      {lightConfig?.label || "Add LED light"}:
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {lightOptions.map((opt) => {
+                        const available = opt.inStock !== false;
+                        const isSelected = opt.label === selectedLight;
+                        const delta = opt.priceDeltaInr ?? 0;
+                        return (
+                          <motion.button
+                            key={opt.label}
+                            type="button"
+                            disabled={!available}
+                            whileTap={available ? { scale: 0.96 } : undefined}
+                            onClick={() => setSelectedLight(opt.label)}
+                            className={cn(
+                              "min-w-[74px] rounded-[10px] border px-4 py-2 text-center font-body text-[13.5px] font-semibold transition-all",
+                              isSelected && available
+                                ? "border-plum bg-plum text-white shadow-soft"
+                                : available
+                                  ? "border-line bg-white text-plum hover:border-brand hover:text-brand-dark"
+                                  : "cursor-not-allowed border-line bg-surface text-plum-muted/60 line-through",
+                            )}
+                          >
+                            <span>{opt.label}</span>
+                            {delta > 0 ? (
+                              <span
+                                className={cn(
+                                  "ml-1.5 text-[12px]",
+                                  isSelected ? "text-white/85" : "text-plum-muted",
+                                )}
+                              >
+                                (+₹{delta})
+                              </span>
+                            ) : null}
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </Reveal>
+          ) : null}
+
           {/* Quantity + delivery */}
           <Reveal delay={0.28}>
             <div className="flex flex-wrap items-end gap-4">
@@ -743,8 +868,8 @@ export function ProductDetailView({
       <StickyAddBar
         title={product.title}
         image={detail.gallery[0]}
-        price={product.price}
-        compareAt={product.compareAt}
+        price={livePrice}
+        compareAt={liveCompareAt}
         added={added}
         onEdit={scrollToPersonalize}
         onAdd={handleAdd}

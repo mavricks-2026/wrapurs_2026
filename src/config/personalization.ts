@@ -36,6 +36,49 @@ export type ProductColorOption = {
   inStock?: boolean;
 };
 
+export type ProductSizeOption = {
+  label: string;
+  priceDeltaInr?: number;
+  inStock?: boolean;
+};
+
+export type ProductLightOption = {
+  label: string;
+  priceDeltaInr?: number;
+  inStock?: boolean;
+};
+
+export type ProductLightConfig = {
+  enabled: boolean;
+  label?: string;
+  options: ProductLightOption[];
+};
+
+export const PREDEFINED_FRAME_SIZES: ProductSizeOption[] = [
+  { label: "10 x 8 Inch", priceDeltaInr: 0, inStock: true },
+  { label: "15 x 11 Inch (2 Partitions)", priceDeltaInr: 0, inStock: true },
+  { label: "21 x 11 Inch (3 Partitions)", priceDeltaInr: 0, inStock: true },
+  { label: "6 x 8 Inch", priceDeltaInr: 0, inStock: true },
+  { label: "8 x 12 Inch", priceDeltaInr: 0, inStock: true },
+  { label: "12 x 18 Inch", priceDeltaInr: 0, inStock: true },
+  { label: "A4 Frame", priceDeltaInr: 0, inStock: true },
+  { label: "A3 Frame", priceDeltaInr: 0, inStock: true },
+];
+
+export const DEFAULT_LIGHT_OPTIONS: ProductLightOption[] = [
+  { label: "Yes", priceDeltaInr: 0, inStock: true },
+  { label: "No", priceDeltaInr: 0, inStock: true },
+];
+
+export const PREDEFINED_LIGHT_CHOICES: ProductLightOption[] = [
+  { label: "Yes", priceDeltaInr: 0, inStock: true },
+  { label: "No", priceDeltaInr: 0, inStock: true },
+  { label: "Warm White LED", priceDeltaInr: 0, inStock: true },
+  { label: "Cool White LED", priceDeltaInr: 0, inStock: true },
+  { label: "Multicolor RGB LED", priceDeltaInr: 0, inStock: true },
+  { label: "No Light", priceDeltaInr: 0, inStock: true },
+];
+
 export const PREDEFINED_PRODUCT_COLORS: ProductColorOption[] = [
   { name: "Black", hex: "#111111", inStock: true },
   { name: "Crimson Red", hex: "#9E0B0F", inStock: true },
@@ -83,6 +126,8 @@ export type ProductCustomizationConfig = {
   requirements?: string[];
   fields?: CustomizationField[];
   colors?: ProductColorOption[];
+  sizes?: ProductSizeOption[];
+  light?: ProductLightConfig;
   giftWrap?: {
     enabled: boolean;
     priceInr?: number | null;
@@ -453,6 +498,58 @@ export function normalizeProductColors(raw: unknown): ProductColorOption[] {
   return colors;
 }
 
+function normalizeLabeledPricedOptions(
+  raw: unknown,
+  maxItems = 20,
+): { label: string; priceDeltaInr: number; inStock: boolean }[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const items: { label: string; priceDeltaInr: number; inStock: boolean }[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Record<string, unknown>;
+    const label = typeof item.label === "string" ? item.label.trim().slice(0, 60) : "";
+    if (!label) continue;
+    const key = label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const priceDeltaInr = clampInt(item.priceDeltaInr, 0, 100_000, 0);
+    const inStock = typeof item.inStock === "boolean" ? item.inStock : true;
+    items.push({ label, priceDeltaInr, inStock });
+    if (items.length >= maxItems) break;
+  }
+  return items;
+}
+
+export function normalizeProductSizes(raw: unknown): ProductSizeOption[] {
+  return normalizeLabeledPricedOptions(raw, 20);
+}
+
+export function normalizeProductLight(
+  raw: unknown,
+  fallback?: ProductLightConfig,
+): ProductLightConfig {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return fallback
+      ? {
+          enabled: Boolean(fallback.enabled),
+          label: cleanString(fallback.label, 60, "Add LED light"),
+          options: normalizeLabeledPricedOptions(fallback.options, 12),
+        }
+      : { enabled: false, label: "Add LED light", options: [] };
+  }
+  const obj = raw as Record<string, unknown>;
+  const enabled = typeof obj.enabled === "boolean" ? obj.enabled : Boolean(fallback?.enabled);
+  const label = cleanString(obj.label, 60, fallback?.label || "Add LED light");
+  const normalizedOptions = normalizeLabeledPricedOptions(obj.options, 12);
+  const options =
+    enabled && normalizedOptions.length === 0
+      ? DEFAULT_LIGHT_OPTIONS.map((o) => ({ ...o }))
+      : normalizedOptions;
+  return { enabled, label, options };
+}
+
 export function normalizeCustomFields(raw: unknown): CustomizationField[] {
   if (!Array.isArray(raw)) return [];
   const seenIds = new Set<string>();
@@ -614,6 +711,11 @@ export function normalizeCustomizationConfig(
       obj.colors !== undefined
         ? normalizeProductColors(obj.colors)
         : normalizeProductColors(fallback.colors),
+    sizes:
+      obj.sizes !== undefined
+        ? normalizeProductSizes(obj.sizes)
+        : normalizeProductSizes(fallback.sizes),
+    light: normalizeProductLight(obj.light, fallback.light),
     giftWrap: {
       enabled:
         obj.giftWrap &&
@@ -675,6 +777,12 @@ export function summarizeCustomizationConfig(config: ProductCustomizationConfig)
   const parts: string[] = [];
   if (config.colors && config.colors.length > 0) {
     parts.push(`${config.colors.length} color${config.colors.length === 1 ? "" : "s"}`);
+  }
+  if (config.sizes && config.sizes.length > 0) {
+    parts.push(`${config.sizes.length} size${config.sizes.length === 1 ? "" : "s"}`);
+  }
+  if (config.light?.enabled && config.light.options.length > 0) {
+    parts.push(`${config.light.label || "LED Light"} (${config.light.options.length})`);
   }
   if (config.fields && config.fields.length > 0) {
     const photosCount = config.fields.filter((f) => f.type === "photo").length;

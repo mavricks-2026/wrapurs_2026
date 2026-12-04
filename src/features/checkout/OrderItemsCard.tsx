@@ -18,6 +18,8 @@ export function personalizationSummary(
   if (photoList.length > 1) parts.push(`${photoList.length} photos uploaded`);
   else if (photoList.length === 1) parts.push("Photo uploaded");
   if (p.color) parts.push(`Color: ${p.color}`);
+  if (p.size) parts.push(`Size: ${p.size}`);
+  if (p.ledLight) parts.push(`LED Light: ${p.ledLight}`);
   if (p.name) parts.push(`Name: ${p.name}`);
   if (p.music) parts.push(`Song: ${p.music}`);
   if (p.audio) parts.push("Audio clip attached");

@@ -147,6 +147,8 @@ export default async function AdminOrderDetailPage({
                     customFieldEntries.length > 0 ||
                     p?.name ||
                     p?.color ||
+                    p?.size ||
+                    p?.ledLight ||
                     p?.music ||
                     p?.audio ||
                     p?.led ||
@@ -202,6 +204,18 @@ export default async function AdminOrderDetailPage({
                             <p>
                               <span className="font-semibold text-plum-muted">Color: </span>
                               {p.color}
+                            </p>
+                          ) : null}
+                          {p.size ? (
+                            <p>
+                              <span className="font-semibold text-plum-muted">Frame Size: </span>
+                              {p.size}
+                            </p>
+                          ) : null}
+                          {p.ledLight ? (
+                            <p>
+                              <span className="font-semibold text-plum-muted">LED Light: </span>
+                              {p.ledLight}
                             </p>
                           ) : null}
                           {p.name ? (
