@@ -1517,8 +1517,16 @@ export function SettingsManager({
                   placeholder="New wrap design or color (e.g. Floral Gold Foil)"
                   className="min-w-[200px] flex-1 rounded-[10px] border border-line bg-white px-3 py-2 text-[13.5px] text-plum outline-none focus:border-brand"
                 />
+                {newWrapImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={newWrapImage}
+                    alt="New paper design preview"
+                    className="h-9 w-9 shrink-0 rounded-[8px] border border-line bg-white object-cover"
+                  />
+                ) : null}
                 <label className="cursor-pointer rounded-full border border-line bg-white px-3 py-2 text-[12px] font-semibold text-plum hover:border-brand">
-                  {uploadingWrapIdx === "new" ? "Uploading…" : newWrapImage ? "✓ Photo Ready" : "+ Paper Photo"}
+                  {uploadingWrapIdx === "new" ? "Uploading…" : newWrapImage ? "Change Photo" : "+ Paper Photo"}
                   <input
                     type="file"
                     accept="image/*"

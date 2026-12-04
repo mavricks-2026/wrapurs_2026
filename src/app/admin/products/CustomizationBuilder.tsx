@@ -15,6 +15,7 @@ import {
   type ProductOptionChoice,
   type ProductOptionGroup,
 } from "@/config/personalization";
+import type { GiftWrapOption } from "@/lib/gift-wrap";
 
 const fieldClasses =
   "rounded-[10px] border border-line bg-white px-3 py-1.5 text-[13px] text-plum outline-none focus:border-brand";
@@ -52,6 +53,37 @@ export function CustomizationBuilder({
   const [drafts, setDrafts] = useState<Record<string, DraftChoiceState>>({});
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [newWrapName, setNewWrapName] = useState("");
+  const [newWrapColorHex, setNewWrapColorHex] = useState("#B96CB4");
+  const [newWrapImageUrl, setNewWrapImageUrl] = useState("");
+
+  const customWrapOptions = value.giftWrap?.options ?? [];
+
+  function updateProductWrapOptions(nextOpts: GiftWrapOption[]) {
+    onChange({
+      ...value,
+      giftWrap: {
+        enabled: value.giftWrap?.enabled ?? true,
+        priceInr: value.giftWrap?.priceInr ?? null,
+        options: nextOpts,
+      },
+    });
+  }
+
+  function addProductWrapOption() {
+    const cleanName = newWrapName.trim().slice(0, 60);
+    if (!cleanName || customWrapOptions.length >= 20) return;
+    if (customWrapOptions.some((o) => o.name.toLowerCase() === cleanName.toLowerCase())) return;
+    const nextOption: GiftWrapOption = {
+      id: `wrap-${Date.now().toString(36)}`,
+      name: cleanName,
+      colorHex: newWrapColorHex,
+      ...(newWrapImageUrl ? { imageUrl: newWrapImageUrl } : {}),
+    };
+    updateProductWrapOptions([...customWrapOptions, nextOption]);
+    setNewWrapName("");
+    setNewWrapImageUrl("");
+  }
 
   function clampDelta(raw: string): number {
     if (!raw.trim()) return 0;
@@ -273,6 +305,8 @@ export function CustomizationBuilder({
                   colors: value.colors ?? [],
                   sizes: value.sizes ?? [],
                   light: value.light,
+                  ...(value.giftWrap ? { giftWrap: value.giftWrap } : {}),
+                  ...(value.giftMessage ? { giftMessage: value.giftMessage } : {}),
                 })
               }
               className={`rounded-full border px-3 py-1 text-[12px] font-semibold transition-colors ${
@@ -1257,63 +1291,258 @@ export function CustomizationBuilder({
       </div>
 
       {/* Gift Wrap & Gift Message Toggles */}
-      <div className="flex flex-wrap items-center gap-4 rounded-[12px] border border-line bg-white p-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-plum">
-            <input
-              type="checkbox"
-              checked={value.giftWrap?.enabled ?? true}
-              onChange={(e) =>
-                onChange({
-                  ...value,
-                  giftWrap: {
-                    enabled: e.target.checked,
-                    priceInr: value.giftWrap?.priceInr ?? null,
-                  },
-                })
-              }
-            />
-            Show &ldquo;Gift Wrap&rdquo; toggle
-          </label>
-          {(value.giftWrap?.enabled ?? true) ? (
-            <label className="flex items-center gap-1.5 text-[12px] font-semibold text-plum-muted">
-              <span>Price (₹):</span>
+      <div className="flex flex-col gap-3 rounded-[12px] border border-brand/25 bg-white p-3">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-plum">
               <input
-                type="number"
-                min={0}
-                max={999}
-                value={value.giftWrap?.priceInr ?? ""}
-                placeholder={`Default (₹${GIFT_WRAP_PRICE_INR})`}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  const parsed = raw === "" ? null : Math.min(999, Math.max(0, Math.round(Number(raw) || 0)));
+                type="checkbox"
+                checked={value.giftWrap?.enabled ?? true}
+                onChange={(e) =>
                   onChange({
                     ...value,
                     giftWrap: {
-                      enabled: true,
-                      priceInr: parsed,
+                      enabled: e.target.checked,
+                      priceInr: value.giftWrap?.priceInr ?? null,
+                      ...(value.giftWrap?.options ? { options: value.giftWrap.options } : {}),
                     },
-                  });
-                }}
-                className={`${fieldClasses} w-32`}
+                  })
+                }
               />
+              Show &ldquo;Gift Wrap&rdquo; toggle
             </label>
-          ) : null}
+            {(value.giftWrap?.enabled ?? true) ? (
+              <label className="flex items-center gap-1.5 text-[12px] font-semibold text-plum-muted">
+                <span>Price (₹):</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={999}
+                  value={value.giftWrap?.priceInr ?? ""}
+                  placeholder={`Default (₹${GIFT_WRAP_PRICE_INR})`}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    const parsed =
+                      raw === "" ? null : Math.min(999, Math.max(0, Math.round(Number(raw) || 0)));
+                    onChange({
+                      ...value,
+                      giftWrap: {
+                        enabled: true,
+                        priceInr: parsed,
+                        ...(value.giftWrap?.options ? { options: value.giftWrap.options } : {}),
+                      },
+                    });
+                  }}
+                  className={`${fieldClasses} w-32`}
+                />
+              </label>
+            ) : null}
+          </div>
+
+          <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-plum">
+            <input
+              type="checkbox"
+              checked={value.giftMessage?.enabled ?? true}
+              onChange={(e) =>
+                onChange({
+                  ...value,
+                  giftMessage: { enabled: e.target.checked },
+                })
+              }
+            />
+            Show &ldquo;Gift Message&rdquo; toggle on product page
+          </label>
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-plum">
-          <input
-            type="checkbox"
-            checked={value.giftMessage?.enabled ?? true}
-            onChange={(e) =>
-              onChange({
-                ...value,
-                giftMessage: { enabled: e.target.checked },
-              })
-            }
-          />
-          Show &ldquo;Gift Message&rdquo; toggle on product page
-        </label>
+        {(value.giftWrap?.enabled ?? true) ? (
+          <div className="flex flex-col gap-2 border-t border-line/70 pt-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="block text-[12.5px] font-bold text-plum">
+                  Gift Wrap Paper Designs / Colors ({customWrapOptions.length} custom)
+                </span>
+                <span className="text-[11.5px] text-plum-muted">
+                  {customWrapOptions.length > 0
+                    ? "Customers choose from these product-specific paper designs or colors."
+                    : "Optional: leave empty to use Store Settings defaults, or upload/add custom paper designs & colors for this product."}
+                </span>
+              </div>
+              {customWrapOptions.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => updateProductWrapOptions([])}
+                  className="rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-plum-muted hover:border-red-300 hover:text-red-600"
+                >
+                  Use Store Defaults
+                </button>
+              ) : null}
+            </div>
+
+            {customWrapOptions.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                {customWrapOptions.map((opt, idx) => {
+                  const wrapUploadKey = `product-wrap-${opt.id}`;
+                  return (
+                    <div
+                      key={`${opt.id}-${idx}`}
+                      className="flex flex-wrap items-center gap-2 rounded-[10px] border border-line bg-surface/60 px-2.5 py-1.5 text-[12px]"
+                    >
+                      <input
+                        type="color"
+                        value={opt.colorHex}
+                        onChange={(e) =>
+                          updateProductWrapOptions(
+                            customWrapOptions.map((item, i) =>
+                              i === idx ? { ...item, colorHex: e.target.value } : item,
+                            ),
+                          )
+                        }
+                        aria-label={`${opt.name} color`}
+                        className="h-7 w-7 shrink-0 cursor-pointer rounded-full border border-line bg-white p-0.5"
+                      />
+                      {opt.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={opt.imageUrl}
+                          alt={opt.name}
+                          className="h-8 w-8 shrink-0 rounded-[8px] border border-line bg-white object-cover"
+                        />
+                      ) : null}
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={opt.name}
+                        onChange={(e) =>
+                          updateProductWrapOptions(
+                            customWrapOptions.map((item, i) =>
+                              i === idx ? { ...item, name: e.target.value } : item,
+                            ),
+                          )
+                        }
+                        placeholder="Paper design or color name"
+                        className={`${fieldClasses} min-w-[160px] flex-1 py-1 font-semibold`}
+                      />
+                      <label className="cursor-pointer rounded-full border border-line bg-white px-2.5 py-1 text-[11.5px] font-semibold text-plum hover:border-brand hover:text-brand">
+                        {uploadingKey === wrapUploadKey
+                          ? "Uploading…"
+                          : opt.imageUrl
+                            ? "Change Paper Photo"
+                            : "+ Upload Paper Photo"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            if (!file) return;
+                            void uploadSwatchImage(file, wrapUploadKey, (url) =>
+                              updateProductWrapOptions(
+                                customWrapOptions.map((item, i) =>
+                                  i === idx ? { ...item, imageUrl: url } : item,
+                                ),
+                              ),
+                            );
+                          }}
+                        />
+                      </label>
+                      {opt.imageUrl ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateProductWrapOptions(
+                              customWrapOptions.map((item, i) => {
+                                if (i !== idx) return item;
+                                const copy = { ...item };
+                                delete copy.imageUrl;
+                                return copy;
+                              }),
+                            )
+                          }
+                          className="text-[11px] font-semibold text-plum-muted underline hover:text-red-600"
+                        >
+                          Clear photo
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        aria-label={`Remove ${opt.name}`}
+                        onClick={() =>
+                          updateProductWrapOptions(
+                            customWrapOptions.filter((_, i) => i !== idx),
+                          )
+                        }
+                        className="text-[14px] font-bold text-plum-muted hover:text-red-600"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-dashed border-brand/35 bg-section/30 p-2">
+              <input
+                type="color"
+                value={newWrapColorHex}
+                onChange={(e) => setNewWrapColorHex(e.target.value)}
+                aria-label="Pick gift wrap color"
+                className="h-8 w-8 shrink-0 cursor-pointer rounded-full border border-line bg-white p-0.5"
+              />
+              <input
+                type="text"
+                maxLength={60}
+                value={newWrapName}
+                onChange={(e) => setNewWrapName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addProductWrapOption();
+                  }
+                }}
+                placeholder="Wrap design or color name (e.g. Floral Gold Foil, Velvet Red)"
+                className={`${fieldClasses} min-w-[200px] flex-1`}
+              />
+              {newWrapImageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={newWrapImageUrl}
+                  alt="New wrap paper design preview"
+                  className="h-8 w-8 shrink-0 rounded-[8px] border border-line bg-white object-cover"
+                />
+              ) : null}
+              <label className="cursor-pointer rounded-full border border-line bg-white px-3 py-1.5 text-[11.5px] font-semibold text-plum hover:border-brand">
+                {uploadingKey === "product-wrap-new"
+                  ? "Uploading…"
+                  : newWrapImageUrl
+                    ? "Change Photo"
+                    : "+ Upload Paper Photo"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    void uploadSwatchImage(file, "product-wrap-new", (url) =>
+                      setNewWrapImageUrl(url),
+                    );
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                disabled={!newWrapName.trim() || customWrapOptions.length >= 20}
+                onClick={addProductWrapOption}
+                className="rounded-full border border-brand px-3.5 py-1.5 text-[12px] font-bold text-brand hover:bg-section disabled:opacity-50"
+              >
+                + Add Wrap Design
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -7,6 +7,8 @@
  * PersonalizeCard) and server services can share one source of truth.
  */
 
+import { normalizeGiftWrapOptions, type GiftWrapOption } from "@/lib/gift-wrap";
+
 export const GIFT_WRAP_PRICE_INR = 30;
 
 export type PersonalizationPresetId =
@@ -187,6 +189,7 @@ export type ProductCustomizationConfig = {
   giftWrap?: {
     enabled: boolean;
     priceInr?: number | null;
+    options?: GiftWrapOption[];
   };
   giftMessage?: {
     enabled: boolean;
@@ -933,6 +936,21 @@ export function normalizeCustomizationConfig(
         return Number.isFinite(parsed)
           ? Math.min(999, Math.max(0, Math.round(parsed)))
           : null;
+      })(),
+      ...(() => {
+        const rawOpts =
+          obj.giftWrap &&
+          typeof obj.giftWrap === "object" &&
+          !Array.isArray(obj.giftWrap)
+            ? (obj.giftWrap as Record<string, unknown>).options
+            : undefined;
+        if (Array.isArray(rawOpts)) {
+          return { options: normalizeGiftWrapOptions(rawOpts) };
+        }
+        if (fallback.giftWrap?.options) {
+          return { options: normalizeGiftWrapOptions(fallback.giftWrap.options) };
+        }
+        return {};
       })(),
     },
     giftMessage: {

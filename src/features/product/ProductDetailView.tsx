@@ -86,8 +86,12 @@ export function ProductDetailView({
   const delivery = useDeliverySettings();
   const giftWrapSettings = useGiftWrapSettings();
   const effectiveGiftWrapPrice = config.giftWrap?.priceInr ?? giftWrapSettings.priceInr;
+  const effectiveGiftWrapOptions =
+    config.giftWrap?.options && config.giftWrap.options.length > 0
+      ? config.giftWrap.options
+      : giftWrapSettings.options;
   const [giftWrap, setGiftWrap] = useState(false);
-  const [giftWrapStyle, setGiftWrapStyle] = useState(giftWrapSettings.options[0]?.name ?? "");
+  const [giftWrapStyle, setGiftWrapStyle] = useState(effectiveGiftWrapOptions[0]?.name ?? "");
   const [giftMessageEnabled, setGiftMessageEnabled] = useState(false);
   const [giftMessage, setGiftMessage] = useState("");
   const [copiedShare, setCopiedShare] = useState(false);
@@ -262,7 +266,7 @@ export function ProductDetailView({
     const isGiftWrapped = giftWrapEnabledForProduct && giftWrap;
     const giftWrapAddon = isGiftWrapped ? effectiveGiftWrapPrice : 0;
     const selectedGiftWrapStyle =
-      isGiftWrapped ? giftWrapStyle || giftWrapSettings.options[0]?.name || "" : "";
+      isGiftWrapped ? giftWrapStyle || effectiveGiftWrapOptions[0]?.name || "" : "";
     const finalPrice = livePrice + giftWrapAddon;
     const finalCompareAt = liveCompareAt + giftWrapAddon;
     const customFieldsSignature = customFieldEntries
@@ -559,12 +563,12 @@ export function ProductDetailView({
                   }}
                   giftWrap={giftWrap}
                   giftWrapPrice={effectiveGiftWrapPrice}
-                  giftWrapOptions={giftWrapSettings.options}
+                  giftWrapOptions={effectiveGiftWrapOptions}
                   giftWrapStyle={giftWrapStyle}
                   onGiftWrapChange={(next) => {
                     setGiftWrap(next);
-                    if (next && !giftWrapStyle && giftWrapSettings.options[0]) {
-                      setGiftWrapStyle(giftWrapSettings.options[0].name);
+                    if (next && !giftWrapStyle && effectiveGiftWrapOptions[0]) {
+                      setGiftWrapStyle(effectiveGiftWrapOptions[0].name);
                     }
                   }}
                   onGiftWrapStyleChange={setGiftWrapStyle}

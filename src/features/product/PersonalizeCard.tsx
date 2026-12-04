@@ -751,7 +751,7 @@ export function PersonalizeCard({
                             <img
                               src={opt.imageUrl}
                               alt={opt.name}
-                              className="h-7 w-7 shrink-0 rounded-[8px] border border-line object-cover"
+                              className="h-9 w-9 shrink-0 rounded-[8px] border border-line object-cover"
                             />
                           ) : (
                             <span
