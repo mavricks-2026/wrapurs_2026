@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import type { CartLine } from "./useCartStore";
 import { useCartStore } from "./useCartStore";
 import { cartContent } from "@/config/cart";
+import { parseSelectedOptions } from "@/config/personalization";
 import { Icon } from "@/components/ui/Icon";
 import { animationConfig } from "@/config/motion";
 import { useDeliverySettings } from "@/components/providers/DeliverySettingsProvider";
@@ -26,14 +27,26 @@ export function CartLineItem({ line }: { line: CartLine }) {
   if (photoList.length > 1) details.push(`${photoList.length} photos uploaded ♥`);
   else if (photoList.length === 1)
     details.push(`${cartContent.line.photoPrefix}: uploaded ♥`);
-  if (p.color) details.push(`Color: ${p.color}`);
-  if (p.size) details.push(`Size: ${p.size}`);
-  if (p.ledLight) details.push(`LED Light: ${p.ledLight}`);
+  const selectedOptionEntries = parseSelectedOptions(p.selectedOptions);
+  for (const entry of selectedOptionEntries) {
+    details.push(`${entry.group}: ${entry.label}`);
+  }
+  if (selectedOptionEntries.length === 0) {
+    if (p.color) details.push(`Color: ${p.color}`);
+    if (p.size) details.push(`Size: ${p.size}`);
+    if (p.ledLight) details.push(`LED Light: ${p.ledLight}`);
+  }
   if (p.name)
     details.push(
       `${cartContent.line.engravingPrefix}: '${p.name}'${p.led ? ` · ${p.led}` : ""}`,
     );
-  else if (line.variant && !p.color && !p.size && !p.ledLight)
+  else if (
+    line.variant &&
+    selectedOptionEntries.length === 0 &&
+    !p.color &&
+    !p.size &&
+    !p.ledLight
+  )
     details.push(`${cartContent.line.engravingPrefix}: ${line.variant}`);
   if (p.music) details.push(`Song: ${p.music}`);
   if (p.audio) details.push("Audio clip attached ♫");

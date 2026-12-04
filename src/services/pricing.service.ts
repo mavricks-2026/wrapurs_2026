@@ -1,4 +1,5 @@
 import { cartContent } from "@/config/cart";
+import { parseSelectedOptions, resolveEffectiveOptionGroups } from "@/config/personalization";
 import { getPaymentMethod, type PaymentMethodId } from "@/config/payments";
 import { resolveProductForPricing } from "@/services/product.service";
 import { getSiteSettings } from "@/services/settings.service";
@@ -131,24 +132,43 @@ export async function priceRawLines(
       product.customization?.giftWrap?.priceInr ?? defaultGiftWrapPrice;
     const giftWrapAddon = hasGiftWrap ? configuredWrapPrice : 0;
 
-    const selectedSizeLabel = normalizedPersonalization?.size;
-    const matchedSize = selectedSizeLabel
-      ? product.customization?.sizes?.find(
-          (s) => s.label === selectedSizeLabel && s.inStock !== false,
-        )
-      : undefined;
-    const sizeAddon = matchedSize?.priceDeltaInr ?? 0;
+    const effectiveGroups = product.customization
+      ? resolveEffectiveOptionGroups(product.customization)
+      : [];
+    const submittedOptions = parseSelectedOptions(normalizedPersonalization?.selectedOptions);
+    let optionsAddon = 0;
 
-    const selectedLightLabel = normalizedPersonalization?.ledLight;
-    const matchedLight =
-      selectedLightLabel && product.customization?.light?.enabled
-        ? product.customization.light.options.find(
-            (o) => o.label === selectedLightLabel && o.inStock !== false,
-          )
-        : undefined;
-    const lightAddon = matchedLight?.priceDeltaInr ?? 0;
+    if (submittedOptions.length > 0 && effectiveGroups.length > 0) {
+      for (const group of effectiveGroups) {
+        const submitted = submittedOptions.find(
+          (entry) => entry.group.toLowerCase() === group.name.toLowerCase(),
+        );
+        if (!submitted) continue;
+        const matched = group.options.find(
+          (o) => o.label === submitted.label && o.inStock !== false,
+        );
+        optionsAddon += matched?.priceDeltaInr ?? 0;
+      }
+    } else if (effectiveGroups.length > 0) {
+      // Fallback for legacy cart items saved with standalone `size` / `ledLight` keys
+      const selectedSizeLabel = normalizedPersonalization?.size;
+      const selectedLightLabel = normalizedPersonalization?.ledLight;
+      for (const group of effectiveGroups) {
+        const candidateLabel =
+          group.id === "legacy-sizes"
+            ? selectedSizeLabel
+            : group.id === "legacy-light"
+              ? selectedLightLabel
+              : undefined;
+        if (!candidateLabel) continue;
+        const matched = group.options.find(
+          (o) => o.label === candidateLabel && o.inStock !== false,
+        );
+        optionsAddon += matched?.priceDeltaInr ?? 0;
+      }
+    }
 
-    const totalAddon = giftWrapAddon + sizeAddon + lightAddon;
+    const totalAddon = giftWrapAddon + optionsAddon;
 
     lines.push({
       slug: product.slug,

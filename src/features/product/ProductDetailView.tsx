@@ -7,6 +7,7 @@ import type { ProductDetail } from "@/config/product-details";
 import {
   DEFAULT_CUSTOMIZATION_CONFIG,
   hasAnyCustomizationInput,
+  resolveEffectiveOptionGroups,
 } from "@/config/personalization";
 import { productTrustBadges } from "@/config/product-details";
 import { motion } from "framer-motion";
@@ -49,16 +50,7 @@ export function ProductDetailView({
 
   const config = product.customization ?? DEFAULT_CUSTOMIZATION_CONFIG;
   const customFields = config.fields ?? [];
-  const productColors = config.colors ?? [];
-  const firstAvailableColor =
-    productColors.find((c) => c.inStock !== false)?.name ?? productColors[0]?.name ?? "";
-  const productSizes = config.sizes ?? [];
-  const firstAvailableSize =
-    productSizes.find((s) => s.inStock !== false)?.label ?? productSizes[0]?.label ?? "";
-  const lightConfig = config.light;
-  const lightOptions = lightConfig?.enabled ? (lightConfig.options ?? []) : [];
-  const firstAvailableLight =
-    lightOptions.find((o) => o.inStock !== false)?.label ?? lightOptions[0]?.label ?? "";
+  const optionGroups = resolveEffectiveOptionGroups(config);
   const hasInteractiveInputs =
     customFields.length > 0 ||
     config.photo.enabled ||
@@ -70,9 +62,15 @@ export function ProductDetailView({
 
   const [activeImage, setActiveImage] = useState(0);
   const [qty, setQty] = useState(1);
-  const [selectedColor, setSelectedColor] = useState(firstAvailableColor);
-  const [selectedSize, setSelectedSize] = useState(firstAvailableSize);
-  const [selectedLight, setSelectedLight] = useState(firstAvailableLight);
+  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    for (const group of optionGroups) {
+      const firstAvailable =
+        group.options.find((o) => o.inStock !== false)?.label ?? group.options[0]?.label ?? "";
+      if (firstAvailable) initial[group.id] = firstAvailable;
+    }
+    return initial;
+  });
   const [photos, setPhotos] = useState<UploadedCustomerPhoto[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [name, setName] = useState("");
@@ -103,18 +101,14 @@ export function ProductDetailView({
     setDeliveryResult(checkPincodeDelivery(pincode, delivery));
   }
 
-  const selectedSizeObj = productSizes.find((s) => s.label === selectedSize);
-  const selectedLightObj = lightOptions.find((o) => o.label === selectedLight);
-  const sizeAddon =
-    selectedSizeObj && selectedSizeObj.inStock !== false
-      ? (selectedSizeObj.priceDeltaInr ?? 0)
-      : 0;
-  const lightAddon =
-    selectedLightObj && selectedLightObj.inStock !== false
-      ? (selectedLightObj.priceDeltaInr ?? 0)
-      : 0;
-  const livePrice = product.price + sizeAddon + lightAddon;
-  const liveCompareAt = product.compareAt + sizeAddon + lightAddon;
+  const optionsAddon = optionGroups.reduce((sum, group) => {
+    const chosenLabel = selectedOptions[group.id];
+    const chosen = group.options.find((o) => o.label === chosenLabel);
+    if (!chosen || chosen.inStock === false) return sum;
+    return sum + (chosen.priceDeltaInr ?? 0);
+  }, 0);
+  const livePrice = product.price + optionsAddon;
+  const liveCompareAt = product.compareAt + optionsAddon;
 
   const { rating, total } = detail.reviewSummary;
   const discount = discountPercent(livePrice, liveCompareAt);
@@ -275,13 +269,25 @@ export function ProductDetailView({
       .map((e) => `${e.label}=${e.value}`)
       .join("|");
 
-    const lightSummary =
-      lightConfig?.enabled && selectedLight
-        ? `${lightConfig.label || "LED light"}: ${selectedLight}`
-        : "";
+    const selectedOptionEntries = optionGroups
+      .map((group) => {
+        const label = selectedOptions[group.id];
+        const choice = group.options.find((o) => o.label === label);
+        if (!choice) return null;
+        return {
+          group: group.name,
+          label: choice.label,
+          ...(choice.imageUrl ? { imageUrl: choice.imageUrl } : {}),
+        };
+      })
+      .filter(
+        (entry): entry is { group: string; label: string; imageUrl?: string } => Boolean(entry),
+      );
+
     const activeVariant =
-      [selectedColor, selectedSize, lightSummary, ledColor].filter(Boolean).join(" · ") ||
-      undefined;
+      [...selectedOptionEntries.map((e) => `${e.group}: ${e.label}`), ledColor]
+        .filter(Boolean)
+        .join(" · ") || undefined;
 
     add({
       id: `${product.id}::${trimmedName}::${activeVariant ?? ""}::${trimmedMusic}::${audioUrl}::${photoUrls.join(",")}::${customFieldsSignature}::gw=${isGiftWrapped}:${selectedGiftWrapStyle}::gm=${trimmedGiftMessage}`,
@@ -297,9 +303,9 @@ export function ProductDetailView({
         ...(photoUrls[0] ? { photo: photoUrls[0] } : {}),
         ...(photoUrls.length > 0 ? { photos: photoUrls.join("\n") } : {}),
         ...(trimmedName ? { name: trimmedName } : {}),
-        ...(selectedColor ? { color: selectedColor } : {}),
-        ...(selectedSize ? { size: selectedSize } : {}),
-        ...(lightConfig?.enabled && selectedLight ? { ledLight: selectedLight } : {}),
+        ...(selectedOptionEntries.length > 0
+          ? { selectedOptions: JSON.stringify(selectedOptionEntries) }
+          : {}),
         ...(trimmedMusic ? { music: trimmedMusic } : {}),
         ...(audioUrl ? { audio: audioUrl } : {}),
         ...(ledColor ? { led: ledColor } : {}),
@@ -573,147 +579,196 @@ export function ProductDetailView({
             </Reveal>
           ) : null}
 
-          {/* Color swatches (when configured by Admin) */}
-          {productColors.length > 0 ? (
+          {/* Dynamic Admin-Configured Option Groups (Colors, Uploaded Designs, Sizes, Lights, Custom Options) */}
+          {optionGroups.some((g) => g.options.length > 0) ? (
             <Reveal delay={0.26}>
-              <div className="flex flex-col gap-2">
-                <span className="font-body text-[14px] text-plum">
-                  <span className="font-semibold text-plum-muted">Color:</span>{" "}
-                  <span className="font-bold text-plum">{selectedColor}</span>
-                </span>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {productColors.map((c) => {
-                    const available = c.inStock !== false;
-                    const isSelected = c.name === selectedColor;
+              <div className="flex flex-col gap-3.5">
+                {optionGroups.map((group) => {
+                  if (group.options.length === 0) return null;
+                  const activeLabel = selectedOptions[group.id] ?? "";
+                  const activeChoice = group.options.find((o) => o.label === activeLabel);
+
+                  if (group.style === "swatch") {
                     return (
-                      <motion.button
-                        key={c.name}
-                        type="button"
-                        disabled={!available}
-                        whileTap={available ? { scale: 0.88 } : undefined}
-                        animate={isSelected && available ? { scale: 1.06 } : { scale: 1 }}
-                        transition={{ type: "spring", stiffness: 420, damping: 24 }}
-                        aria-label={`${c.name}${available ? "" : " (Out of stock)"}`}
-                        title={available ? c.name : `${c.name} (Out of stock)`}
-                        onClick={() => setSelectedColor(c.name)}
-                        className={cn(
-                          "relative h-9 w-9 rounded-full border transition-shadow",
-                          c.hex.toLowerCase() === "#ffffff" ? "border-line" : "border-black/15",
-                          isSelected && available
-                            ? "ring-2 ring-plum ring-offset-2"
-                            : available
-                              ? "hover:ring-2 hover:ring-brand/40 hover:ring-offset-1"
-                              : "cursor-not-allowed opacity-70",
-                        )}
-                        style={{ backgroundColor: c.hex }}
-                      >
-                        {!available ? (
-                          <span
-                            aria-hidden
-                            className="pointer-events-none absolute inset-0 flex items-center justify-center"
-                          >
-                            <span className="h-[1.5px] w-7 -rotate-45 bg-plum-muted/80" />
-                          </span>
-                        ) : null}
-                      </motion.button>
+                      <div key={group.id} className="flex flex-col gap-2">
+                        <span className="font-body text-[14px] text-plum">
+                          <span className="font-semibold text-plum-muted">{group.name}:</span>{" "}
+                          <span className="font-bold text-plum">{activeLabel}</span>
+                          {activeChoice &&
+                          activeChoice.inStock !== false &&
+                          (activeChoice.priceDeltaInr ?? 0) > 0 ? (
+                            <span className="ml-1.5 text-[12.5px] font-semibold text-brand-dark">
+                              (+₹{activeChoice.priceDeltaInr})
+                            </span>
+                          ) : null}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          {group.options.map((opt) => {
+                            const available = opt.inStock !== false;
+                            const isSelected = opt.label === activeLabel;
+                            const delta = opt.priceDeltaInr ?? 0;
+                            const titleText = `${opt.label}${delta > 0 ? ` (+₹${delta})` : ""}${available ? "" : " (Out of stock)"}`;
+
+                            if (opt.imageUrl || opt.colorHex) {
+                              return (
+                                <motion.button
+                                  key={opt.id}
+                                  type="button"
+                                  disabled={!available}
+                                  whileTap={available ? { scale: 0.9 } : undefined}
+                                  animate={isSelected && available ? { scale: 1.06 } : { scale: 1 }}
+                                  transition={{ type: "spring", stiffness: 420, damping: 24 }}
+                                  aria-label={titleText}
+                                  title={titleText}
+                                  onClick={() =>
+                                    setSelectedOptions((prev) => ({
+                                      ...prev,
+                                      [group.id]: opt.label,
+                                    }))
+                                  }
+                                  className={cn(
+                                    "relative overflow-hidden border transition-shadow",
+                                    opt.imageUrl ? "h-11 w-11 rounded-[12px]" : "h-9 w-9 rounded-full",
+                                    opt.colorHex?.toLowerCase() === "#ffffff"
+                                      ? "border-line"
+                                      : "border-black/15",
+                                    isSelected && available
+                                      ? "ring-2 ring-plum ring-offset-2"
+                                      : available
+                                        ? "hover:ring-2 hover:ring-brand/40 hover:ring-offset-1"
+                                        : "cursor-not-allowed opacity-60",
+                                  )}
+                                  style={
+                                    !opt.imageUrl && opt.colorHex
+                                      ? { backgroundColor: opt.colorHex }
+                                      : undefined
+                                  }
+                                >
+                                  {opt.imageUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={opt.imageUrl}
+                                      alt={opt.label}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : null}
+                                  {!available ? (
+                                    <span
+                                      aria-hidden
+                                      className="pointer-events-none absolute inset-0 flex items-center justify-center bg-white/40"
+                                    >
+                                      <span className="h-[1.5px] w-7 -rotate-45 bg-plum" />
+                                    </span>
+                                  ) : null}
+                                </motion.button>
+                              );
+                            }
+
+                            return (
+                              <motion.button
+                                key={opt.id}
+                                type="button"
+                                disabled={!available}
+                                whileTap={available ? { scale: 0.96 } : undefined}
+                                onClick={() =>
+                                  setSelectedOptions((prev) => ({
+                                    ...prev,
+                                    [group.id]: opt.label,
+                                  }))
+                                }
+                                className={cn(
+                                  "rounded-full border px-3.5 py-1.5 font-body text-[13px] font-semibold transition-all",
+                                  isSelected && available
+                                    ? "border-plum bg-plum text-white shadow-soft"
+                                    : available
+                                      ? "border-line bg-white text-plum hover:border-brand"
+                                      : "cursor-not-allowed border-line bg-surface text-plum-muted/60 line-through",
+                                )}
+                              >
+                                <span>{opt.label}</span>
+                                {delta > 0 ? (
+                                  <span
+                                    className={cn(
+                                      "ml-1 text-[11.5px]",
+                                      isSelected ? "text-white/85" : "text-plum-muted",
+                                    )}
+                                  >
+                                    (+₹{delta})
+                                  </span>
+                                ) : null}
+                              </motion.button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     );
-                  })}
-                </div>
-              </div>
-            </Reveal>
-          ) : null}
+                  }
 
-          {/* Frame Sizes & Add LED light selectors (when configured by Admin) */}
-          {productSizes.length > 0 || lightOptions.length > 0 ? (
-            <Reveal delay={0.27}>
-              <div className="flex flex-col gap-3">
-                {productSizes.length > 0 ? (
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
-                    <span className="shrink-0 pt-2 font-body text-[14px] font-bold text-plum">
-                      Size:
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {productSizes.map((s) => {
-                        const available = s.inStock !== false;
-                        const isSelected = s.label === selectedSize;
-                        const delta = s.priceDeltaInr ?? 0;
-                        return (
-                          <motion.button
-                            key={s.label}
-                            type="button"
-                            disabled={!available}
-                            whileTap={available ? { scale: 0.96 } : undefined}
-                            onClick={() => setSelectedSize(s.label)}
-                            className={cn(
-                              "rounded-[10px] border px-3.5 py-2 font-body text-[13.5px] font-semibold transition-all",
-                              isSelected && available
-                                ? "border-plum bg-plum text-white shadow-soft"
-                                : available
-                                  ? "border-line bg-white text-plum hover:border-brand hover:text-brand-dark"
-                                  : "cursor-not-allowed border-line bg-surface text-plum-muted/60 line-through",
-                            )}
-                          >
-                            <span>{s.label}</span>
-                            {delta > 0 ? (
-                              <span
-                                className={cn(
-                                  "ml-1.5 text-[12px]",
-                                  isSelected ? "text-white/85" : "text-plum-muted",
-                                )}
-                              >
-                                (+₹{delta})
-                              </span>
-                            ) : null}
-                          </motion.button>
-                        );
-                      })}
+                  return (
+                    <div
+                      key={group.id}
+                      className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3"
+                    >
+                      <span className="shrink-0 pt-2 font-body text-[14px] font-bold text-plum">
+                        {group.name}:
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {group.options.map((opt) => {
+                          const available = opt.inStock !== false;
+                          const isSelected = opt.label === activeLabel;
+                          const delta = opt.priceDeltaInr ?? 0;
+                          return (
+                            <motion.button
+                              key={opt.id}
+                              type="button"
+                              disabled={!available}
+                              whileTap={available ? { scale: 0.96 } : undefined}
+                              onClick={() =>
+                                setSelectedOptions((prev) => ({
+                                  ...prev,
+                                  [group.id]: opt.label,
+                                }))
+                              }
+                              className={cn(
+                                "inline-flex items-center gap-2 rounded-[10px] border px-3.5 py-2 font-body text-[13.5px] font-semibold transition-all",
+                                isSelected && available
+                                  ? "border-plum bg-plum text-white shadow-soft"
+                                  : available
+                                    ? "border-line bg-white text-plum hover:border-brand hover:text-brand-dark"
+                                    : "cursor-not-allowed border-line bg-surface text-plum-muted/60 line-through",
+                              )}
+                            >
+                              {opt.imageUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={opt.imageUrl}
+                                  alt=""
+                                  className="h-5 w-5 shrink-0 rounded object-cover"
+                                />
+                              ) : opt.colorHex ? (
+                                <span
+                                  className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/20"
+                                  style={{ backgroundColor: opt.colorHex }}
+                                />
+                              ) : null}
+                              <span>{opt.label}</span>
+                              {delta > 0 ? (
+                                <span
+                                  className={cn(
+                                    "text-[12px]",
+                                    isSelected ? "text-white/85" : "text-plum-muted",
+                                  )}
+                                >
+                                  (+₹{delta})
+                                </span>
+                              ) : null}
+                            </motion.button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                ) : null}
-
-                {lightOptions.length > 0 ? (
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-                    <span className="shrink-0 font-body text-[14px] font-bold text-plum">
-                      {lightConfig?.label || "Add LED light"}:
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {lightOptions.map((opt) => {
-                        const available = opt.inStock !== false;
-                        const isSelected = opt.label === selectedLight;
-                        const delta = opt.priceDeltaInr ?? 0;
-                        return (
-                          <motion.button
-                            key={opt.label}
-                            type="button"
-                            disabled={!available}
-                            whileTap={available ? { scale: 0.96 } : undefined}
-                            onClick={() => setSelectedLight(opt.label)}
-                            className={cn(
-                              "min-w-[74px] rounded-[10px] border px-4 py-2 text-center font-body text-[13.5px] font-semibold transition-all",
-                              isSelected && available
-                                ? "border-plum bg-plum text-white shadow-soft"
-                                : available
-                                  ? "border-line bg-white text-plum hover:border-brand hover:text-brand-dark"
-                                  : "cursor-not-allowed border-line bg-surface text-plum-muted/60 line-through",
-                            )}
-                          >
-                            <span>{opt.label}</span>
-                            {delta > 0 ? (
-                              <span
-                                className={cn(
-                                  "ml-1.5 text-[12px]",
-                                  isSelected ? "text-white/85" : "text-plum-muted",
-                                )}
-                              >
-                                (+₹{delta})
-                              </span>
-                            ) : null}
-                          </motion.button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : null}
+                  );
+                })}
               </div>
             </Reveal>
           ) : null}

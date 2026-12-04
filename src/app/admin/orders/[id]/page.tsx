@@ -7,6 +7,7 @@ import {
   type OrderDetail,
 } from "@/services/order-admin.service";
 import { formatPrice } from "@/lib/utils";
+import { parseSelectedOptions } from "@/config/personalization";
 import { OrderStatusPanel } from "./OrderStatusPanel";
 import { PrintOrderButton } from "./PrintOrderButton";
 
@@ -142,9 +143,11 @@ export default async function AdminOrderDetailPage({
                     // ignore malformed JSON
                   }
                 }
+                const selectedOptionEntries = parseSelectedOptions(p?.selectedOptions);
                 const hasPersonalization = Boolean(
                   photoList.length > 0 ||
                     customFieldEntries.length > 0 ||
+                    selectedOptionEntries.length > 0 ||
                     p?.name ||
                     p?.color ||
                     p?.size ||
@@ -200,19 +203,39 @@ export default async function AdminOrderDetailPage({
                               ))}
                             </div>
                           ) : null}
-                          {p.color ? (
+                          {selectedOptionEntries.length > 0 ? (
+                            <div className="space-y-1">
+                              {selectedOptionEntries.map((entry, idx) => (
+                                <p key={`${entry.group}-${idx}`} className="flex items-center gap-2">
+                                  <span className="font-semibold text-plum-muted">
+                                    {entry.group}:{" "}
+                                  </span>
+                                  {entry.imageUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={entry.imageUrl}
+                                      alt={entry.label}
+                                      className="h-5 w-5 rounded border border-line object-cover"
+                                    />
+                                  ) : null}
+                                  <span>{entry.label}</span>
+                                </p>
+                              ))}
+                            </div>
+                          ) : null}
+                          {selectedOptionEntries.length === 0 && p.color ? (
                             <p>
                               <span className="font-semibold text-plum-muted">Color: </span>
                               {p.color}
                             </p>
                           ) : null}
-                          {p.size ? (
+                          {selectedOptionEntries.length === 0 && p.size ? (
                             <p>
                               <span className="font-semibold text-plum-muted">Frame Size: </span>
                               {p.size}
                             </p>
                           ) : null}
-                          {p.ledLight ? (
+                          {selectedOptionEntries.length === 0 && p.ledLight ? (
                             <p>
                               <span className="font-semibold text-plum-muted">LED Light: </span>
                               {p.ledLight}

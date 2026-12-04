@@ -3,25 +3,37 @@
 import { useState } from "react";
 import {
   createConfigFromPreset,
-  DEFAULT_LIGHT_OPTIONS,
   GIFT_WRAP_PRICE_INR,
   normalizeRequirementsList,
   PERSONALIZATION_PRESETS,
-  PREDEFINED_FRAME_SIZES,
-  PREDEFINED_LIGHT_CHOICES,
-  PREDEFINED_PRODUCT_COLORS,
+  resolveEffectiveOptionGroups,
   summarizeCustomizationConfig,
   type CustomizationField,
   type CustomizationFieldType,
-  type ProductColorOption,
+  type OptionGroupDisplayStyle,
   type ProductCustomizationConfig,
-  type ProductLightConfig,
-  type ProductLightOption,
-  type ProductSizeOption,
+  type ProductOptionChoice,
+  type ProductOptionGroup,
 } from "@/config/personalization";
 
 const fieldClasses =
   "rounded-[10px] border border-line bg-white px-3 py-1.5 text-[13px] text-plum outline-none focus:border-brand";
+
+type DraftChoiceState = {
+  label: string;
+  useColor: boolean;
+  colorHex: string;
+  imageUrl: string;
+  priceDelta: string;
+};
+
+const EMPTY_DRAFT_CHOICE: DraftChoiceState = {
+  label: "",
+  useColor: false,
+  colorHex: "#B96CB4",
+  imageUrl: "",
+  priceDelta: "",
+};
 
 export function CustomizationBuilder({
   value,
@@ -34,19 +46,12 @@ export function CustomizationBuilder({
   const requirements = value.requirements ?? [];
   const rows = requirements.length > 0 ? requirements : [""];
   const customFields = value.fields ?? [];
-  const productColors = value.colors ?? [];
-  const productSizes = value.sizes ?? [];
-  const lightConfig: ProductLightConfig = value.light ?? {
-    enabled: false,
-    label: "Add LED light",
-    options: [],
-  };
-  const [newColorName, setNewColorName] = useState("");
-  const [newColorHex, setNewColorHex] = useState("#B96CB4");
-  const [newSizeLabel, setNewSizeLabel] = useState("");
-  const [newSizeDelta, setNewSizeDelta] = useState("");
-  const [newLightLabel, setNewLightLabel] = useState("");
-  const [newLightDelta, setNewLightDelta] = useState("");
+  const optionGroups = resolveEffectiveOptionGroups(value);
+  const [newGroupName, setNewGroupName] = useState("");
+  const [newGroupStyle, setNewGroupStyle] = useState<OptionGroupDisplayStyle>("pills");
+  const [drafts, setDrafts] = useState<Record<string, DraftChoiceState>>({});
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   function clampDelta(raw: string): number {
     if (!raw.trim()) return 0;
@@ -54,126 +59,135 @@ export function CustomizationBuilder({
     return Math.max(0, Math.min(100_000, num));
   }
 
-  function togglePredefinedSize(preset: ProductSizeOption) {
-    const exists = productSizes.some(
-      (s) => s.label.toLowerCase() === preset.label.toLowerCase(),
-    );
-    const next = exists
-      ? productSizes.filter((s) => s.label.toLowerCase() !== preset.label.toLowerCase())
-      : [...productSizes, { label: preset.label, priceDeltaInr: preset.priceDeltaInr ?? 0, inStock: true }];
-    onChange({ ...value, sizes: next });
-  }
-
-  function addCustomSize() {
-    const cleanLabel = newSizeLabel.trim().slice(0, 60);
-    if (!cleanLabel) return;
-    const exists = productSizes.some(
-      (s) => s.label.toLowerCase() === cleanLabel.toLowerCase(),
-    );
-    if (exists) return;
+  function updateOptionGroups(nextGroups: ProductOptionGroup[]) {
     onChange({
       ...value,
-      sizes: [
-        ...productSizes,
-        { label: cleanLabel, priceDeltaInr: clampDelta(newSizeDelta), inStock: true },
-      ],
-    });
-    setNewSizeLabel("");
-    setNewSizeDelta("");
-  }
-
-  function updateSize(idx: number, patch: Partial<ProductSizeOption>) {
-    const next = productSizes.map((s, i) => (i === idx ? { ...s, ...patch } : s));
-    onChange({ ...value, sizes: next });
-  }
-
-  function removeSize(idx: number) {
-    const next = productSizes.filter((_, i) => i !== idx);
-    onChange({ ...value, sizes: next });
-  }
-
-  function updateLightConfig(patch: Partial<ProductLightConfig>) {
-    onChange({
-      ...value,
-      light: {
-        ...lightConfig,
-        ...patch,
-      },
+      optionGroups: nextGroups,
+      // Clear legacy standalone sections once managed via unified optionGroups
+      colors: [],
+      sizes: [],
+      light: { enabled: false, label: "Add LED light", options: [] },
     });
   }
 
-  function togglePredefinedLight(preset: ProductLightOption) {
-    const current = lightConfig.options ?? [];
-    const exists = current.some(
-      (o) => o.label.toLowerCase() === preset.label.toLowerCase(),
-    );
-    const next = exists
-      ? current.filter((o) => o.label.toLowerCase() !== preset.label.toLowerCase())
-      : [...current, { label: preset.label, priceDeltaInr: preset.priceDeltaInr ?? 0, inStock: true }];
-    updateLightConfig({ enabled: true, options: next });
+  function addOptionGroup(
+    name: string,
+    style: OptionGroupDisplayStyle,
+    initialOptions: ProductOptionChoice[] = [],
+  ) {
+    const cleanName = name.trim().slice(0, 60);
+    if (!cleanName || optionGroups.length >= 15) return;
+    const groupId = `group-${Date.now().toString(36)}-${optionGroups.length + 1}`;
+    const nextGroup: ProductOptionGroup = {
+      id: groupId,
+      name: cleanName,
+      style,
+      required: true,
+      options: initialOptions,
+    };
+    updateOptionGroups([...optionGroups, nextGroup]);
+    setDrafts((prev) => ({
+      ...prev,
+      [groupId]: { ...EMPTY_DRAFT_CHOICE, useColor: style === "swatch" },
+    }));
   }
 
-  function addCustomLightOption() {
-    const cleanLabel = newLightLabel.trim().slice(0, 60);
+  function updateGroup(groupIdx: number, patch: Partial<ProductOptionGroup>) {
+    const next = optionGroups.map((g, i) => (i === groupIdx ? { ...g, ...patch } : g));
+    updateOptionGroups(next);
+  }
+
+  function moveGroup(groupIdx: number, dir: -1 | 1) {
+    const target = groupIdx + dir;
+    if (target < 0 || target >= optionGroups.length) return;
+    const next = [...optionGroups];
+    [next[groupIdx], next[target]] = [next[target], next[groupIdx]];
+    updateOptionGroups(next);
+  }
+
+  function removeGroup(groupIdx: number) {
+    const next = optionGroups.filter((_, i) => i !== groupIdx);
+    updateOptionGroups(next);
+  }
+
+  function getDraft(group: ProductOptionGroup): DraftChoiceState {
+    return drafts[group.id] ?? { ...EMPTY_DRAFT_CHOICE, useColor: group.style === "swatch" };
+  }
+
+  function setDraft(groupId: string, patch: Partial<DraftChoiceState>, fallbackUseColor = false) {
+    setDrafts((prev) => {
+      const current = prev[groupId] ?? { ...EMPTY_DRAFT_CHOICE, useColor: fallbackUseColor };
+      return { ...prev, [groupId]: { ...current, ...patch } };
+    });
+  }
+
+  function addChoiceToGroup(groupIdx: number) {
+    const group = optionGroups[groupIdx];
+    if (!group || group.options.length >= 30) return;
+    const draft = getDraft(group);
+    const cleanLabel = draft.label.trim().slice(0, 60);
     if (!cleanLabel) return;
-    const current = lightConfig.options ?? [];
-    const exists = current.some(
+    const duplicate = group.options.some(
       (o) => o.label.toLowerCase() === cleanLabel.toLowerCase(),
     );
-    if (exists) return;
-    updateLightConfig({
-      enabled: true,
-      options: [
-        ...current,
-        { label: cleanLabel, priceDeltaInr: clampDelta(newLightDelta), inStock: true },
-      ],
-    });
-    setNewLightLabel("");
-    setNewLightDelta("");
+    if (duplicate) return;
+
+    const newChoice: ProductOptionChoice = {
+      id: `opt-${Date.now().toString(36)}-${group.options.length + 1}`,
+      label: cleanLabel,
+      ...(draft.useColor ? { colorHex: draft.colorHex } : {}),
+      ...(draft.imageUrl ? { imageUrl: draft.imageUrl } : {}),
+      priceDeltaInr: clampDelta(draft.priceDelta),
+      inStock: true,
+    };
+
+    updateGroup(groupIdx, { options: [...group.options, newChoice] });
+    setDrafts((prev) => ({
+      ...prev,
+      [group.id]: { ...EMPTY_DRAFT_CHOICE, useColor: draft.useColor, colorHex: draft.colorHex },
+    }));
   }
 
-  function updateLightOption(idx: number, patch: Partial<ProductLightOption>) {
-    const next = (lightConfig.options ?? []).map((o, i) => (i === idx ? { ...o, ...patch } : o));
-    updateLightConfig({ options: next });
+  function updateChoice(groupIdx: number, optIdx: number, patch: Partial<ProductOptionChoice>) {
+    const group = optionGroups[groupIdx];
+    if (!group) return;
+    const nextOpts = group.options.map((o, i) => (i === optIdx ? { ...o, ...patch } : o));
+    updateGroup(groupIdx, { options: nextOpts });
   }
 
-  function removeLightOption(idx: number) {
-    const next = (lightConfig.options ?? []).filter((_, i) => i !== idx);
-    updateLightConfig({ options: next });
+  function removeChoice(groupIdx: number, optIdx: number) {
+    const group = optionGroups[groupIdx];
+    if (!group) return;
+    updateGroup(groupIdx, { options: group.options.filter((_, i) => i !== optIdx) });
   }
 
-  function togglePredefinedColor(preset: ProductColorOption) {
-    const exists = productColors.some(
-      (c) => c.name.toLowerCase() === preset.name.toLowerCase(),
-    );
-    const next = exists
-      ? productColors.filter((c) => c.name.toLowerCase() !== preset.name.toLowerCase())
-      : [...productColors, { ...preset, inStock: true }];
-    onChange({ ...value, colors: next });
+  function moveChoice(groupIdx: number, optIdx: number, dir: -1 | 1) {
+    const group = optionGroups[groupIdx];
+    if (!group) return;
+    const target = optIdx + dir;
+    if (target < 0 || target >= group.options.length) return;
+    const nextOpts = [...group.options];
+    [nextOpts[optIdx], nextOpts[target]] = [nextOpts[target], nextOpts[optIdx]];
+    updateGroup(groupIdx, { options: nextOpts });
   }
 
-  function addCustomColor() {
-    const cleanName = newColorName.trim().slice(0, 40);
-    if (!cleanName) return;
-    const exists = productColors.some(
-      (c) => c.name.toLowerCase() === cleanName.toLowerCase(),
-    );
-    if (exists) return;
-    onChange({
-      ...value,
-      colors: [...productColors, { name: cleanName, hex: newColorHex, inStock: true }],
-    });
-    setNewColorName("");
-  }
-
-  function updateColor(idx: number, patch: Partial<ProductColorOption>) {
-    const next = productColors.map((c, i) => (i === idx ? { ...c, ...patch } : c));
-    onChange({ ...value, colors: next });
-  }
-
-  function removeColor(idx: number) {
-    const next = productColors.filter((_, i) => i !== idx);
-    onChange({ ...value, colors: next });
+  async function uploadSwatchImage(file: File, key: string, onSuccess: (url: string) => void) {
+    setUploadingKey(key);
+    setUploadError(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok || !payload.url) {
+        throw new Error(payload.message || "Could not upload design image.");
+      }
+      onSuccess(payload.url as string);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Could not upload image.");
+    } finally {
+      setUploadingKey(null);
+    }
   }
 
   function updateRequirements(nextRows: string[]) {
@@ -253,6 +267,9 @@ export function CustomizationBuilder({
                 onChange({
                   ...createConfigFromPreset(preset.id),
                   requirements: value.requirements ?? [],
+                  ...(value.optionGroups !== undefined
+                    ? { optionGroups: value.optionGroups }
+                    : {}),
                   colors: value.colors ?? [],
                   sizes: value.sizes ?? [],
                   light: value.light,
@@ -819,384 +836,424 @@ export function CustomizationBuilder({
         </div>
       </div>
 
-      {/* Product Color Swatches (Predefined + Custom) */}
-      <div className="flex flex-col gap-2.5 rounded-[12px] border border-brand/25 bg-white p-3">
-        <div>
-          <span className="block text-[13.5px] font-bold text-plum">
-            Product Colors (Optional — {productColors.length} selected)
-          </span>
-          <span className="text-[11.5px] text-plum-muted">
-            Click predefined colors below or add a custom color so buyers can pick a color on the product page.
-          </span>
+      {/* Dynamic Product Option Groups (Colors, Uploaded Designs, Sizes, Lights, Any Custom Option) */}
+      <div className="flex flex-col gap-3 rounded-[12px] border border-brand/25 bg-white p-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <span className="block text-[13.5px] font-bold text-plum">
+              Product Options, Colors &amp; Designs (Optional — {optionGroups.length} group
+              {optionGroups.length === 1 ? "" : "s"})
+            </span>
+            <span className="text-[11.5px] text-plum-muted">
+              Add custom option groups for this product (e.g. Color / Uploaded Design, Frame Size, Add LED light, Finish) with optional uploaded photos and extra price ₹.
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              disabled={optionGroups.length >= 15}
+              onClick={() => addOptionGroup("Color & Design", "swatch")}
+              className="rounded-full border border-brand px-3 py-1 text-[11.5px] font-bold text-brand hover:bg-section disabled:opacity-50"
+            >
+              + Color / Design Group
+            </button>
+            <button
+              type="button"
+              disabled={optionGroups.length >= 15}
+              onClick={() => addOptionGroup("Size", "pills")}
+              className="rounded-full border border-brand px-3 py-1 text-[11.5px] font-bold text-brand hover:bg-section disabled:opacity-50"
+            >
+              + Size Group
+            </button>
+            <button
+              type="button"
+              disabled={optionGroups.length >= 15}
+              onClick={() =>
+                addOptionGroup("Add LED light", "pills", [
+                  { id: `opt-yes-${Date.now().toString(36)}`, label: "Yes", priceDeltaInr: 0, inStock: true },
+                  { id: `opt-no-${Date.now().toString(36)}`, label: "No", priceDeltaInr: 0, inStock: true },
+                ])
+              }
+              className="rounded-full border border-brand px-3 py-1 text-[11.5px] font-bold text-brand hover:bg-section disabled:opacity-50"
+            >
+              + LED Light Group
+            </button>
+          </div>
         </div>
 
-        {/* Predefined quick palette */}
-        <div className="flex flex-wrap gap-1.5">
-          {PREDEFINED_PRODUCT_COLORS.map((preset) => {
-            const active = productColors.some(
-              (c) => c.name.toLowerCase() === preset.name.toLowerCase(),
-            );
-            return (
-              <button
-                key={preset.name}
-                type="button"
-                onClick={() => togglePredefinedColor(preset)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
-                  active
-                    ? "border-brand bg-brand/10 text-brand-dark"
-                    : "border-line bg-surface/60 text-plum hover:border-brand"
-                }`}
-              >
-                <span
-                  className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/20"
-                  style={{ backgroundColor: preset.hex }}
-                />
-                <span>{preset.name}</span>
-                {active ? <span className="text-[11px] font-bold">✓</span> : null}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Custom color adder */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-line/60 pt-2">
-          <input
-            type="color"
-            value={newColorHex}
-            onChange={(e) => setNewColorHex(e.target.value)}
-            aria-label="Pick custom color"
-            className="h-9 w-10 cursor-pointer rounded-[8px] border border-line bg-white p-0.5"
-          />
+        {/* Create custom option group with any name */}
+        <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-dashed border-brand/35 bg-surface/50 p-2.5">
           <input
             type="text"
-            value={newColorName}
-            maxLength={40}
-            onChange={(e) => setNewColorName(e.target.value)}
+            value={newGroupName}
+            maxLength={60}
+            onChange={(e) => setNewGroupName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                addCustomColor();
+                if (newGroupName.trim()) {
+                  addOptionGroup(newGroupName, newGroupStyle);
+                  setNewGroupName("");
+                }
               }
             }}
-            placeholder="Custom color name (e.g. Sage Green)"
-            className={`${fieldClasses} min-w-[180px] flex-1`}
+            placeholder="Custom option group name (e.g. Paper Finish, Mug Size, Charm Style)"
+            className={`${fieldClasses} min-w-[220px] flex-1`}
           />
+          <select
+            value={newGroupStyle}
+            onChange={(e) => setNewGroupStyle(e.target.value as OptionGroupDisplayStyle)}
+            aria-label="Option display style"
+            className={`${fieldClasses} font-semibold`}
+          >
+            <option value="pills">Display as Buttons / Pills</option>
+            <option value="swatch">Display as Swatches / Photos</option>
+          </select>
           <button
             type="button"
-            disabled={!newColorName.trim() || productColors.length >= 20}
-            onClick={addCustomColor}
-            className="rounded-full border border-brand px-3.5 py-1.5 text-[12px] font-bold text-brand hover:bg-section disabled:opacity-50"
+            disabled={!newGroupName.trim() || optionGroups.length >= 15}
+            onClick={() => {
+              addOptionGroup(newGroupName, newGroupStyle);
+              setNewGroupName("");
+            }}
+            className="rounded-full bg-brand px-4 py-1.5 text-[12px] font-bold text-white shadow-soft hover:bg-brand-dark disabled:opacity-50"
           >
-            + Add Custom Color
+            + Add Option Group
           </button>
         </div>
 
-        {/* Selected colors management */}
-        {productColors.length > 0 ? (
-          <div className="flex flex-wrap gap-2 border-t border-line/60 pt-2">
-            {productColors.map((color, idx) => (
-              <div
-                key={`${color.name}-${idx}`}
-                className="flex items-center gap-2 rounded-full border border-line bg-surface/70 py-1 pl-2 pr-2.5 text-[12px]"
-              >
-                <input
-                  type="color"
-                  value={color.hex}
-                  onChange={(e) => updateColor(idx, { hex: e.target.value })}
-                  aria-label={`${color.name} swatch`}
-                  className="h-5 w-5 cursor-pointer rounded-full border-0 bg-transparent p-0"
-                />
-                <span className="font-semibold text-plum">{color.name}</span>
-                <label className="flex cursor-pointer items-center gap-1 text-[11px] text-plum-muted">
-                  <input
-                    type="checkbox"
-                    checked={color.inStock !== false}
-                    onChange={(e) => updateColor(idx, { inStock: e.target.checked })}
-                  />
-                  In stock
-                </label>
-                <button
-                  type="button"
-                  aria-label={`Remove ${color.name}`}
-                  onClick={() => removeColor(idx)}
-                  className="text-[13px] font-bold text-plum-muted hover:text-red-600"
-                >
-                  ×
-                </button>
-              </div>
-            ))}
-          </div>
+        {uploadError ? (
+          <p className="rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-[12.5px] font-semibold text-red-700">
+            {uploadError}
+          </p>
         ) : null}
-      </div>
 
-      {/* Frame Sizes & LED Light Options (Admin Choice) */}
-      <div className="flex flex-col gap-3 rounded-[12px] border border-brand/25 bg-white p-3">
-        <div>
-          <span className="block text-[13.5px] font-bold text-plum">
-            Frame Sizes &amp; Lights (Optional — {productSizes.length} size
-            {productSizes.length === 1 ? "" : "s"}
-            {lightConfig.enabled ? " · Light Enabled" : ""})
-          </span>
-          <span className="text-[11.5px] text-plum-muted">
-            Add frame sizes (with optional extra price ₹) and choose whether customers can select LED light options.
-          </span>
-        </div>
-
-        {/* Predefined Sizes quick picker */}
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[12px] font-bold text-plum">Frame Sizes:</span>
-          <div className="flex flex-wrap gap-1.5">
-            {PREDEFINED_FRAME_SIZES.map((preset) => {
-              const active = productSizes.some(
-                (s) => s.label.toLowerCase() === preset.label.toLowerCase(),
-              );
+        {optionGroups.length > 0 ? (
+          <div className="flex flex-col gap-3">
+            {optionGroups.map((group, gIdx) => {
+              const draft = getDraft(group);
+              const draftUploadKey = `draft-${group.id}`;
               return (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => togglePredefinedSize(preset)}
-                  className={`inline-flex items-center gap-1 rounded-[10px] border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
-                    active
-                      ? "border-brand bg-brand/10 text-brand-dark"
-                      : "border-line bg-surface/60 text-plum hover:border-brand"
-                  }`}
+                <div
+                  key={group.id}
+                  className="flex flex-col gap-2.5 rounded-[12px] border border-line bg-surface/50 p-3"
                 >
-                  <span>{preset.label}</span>
-                  {active ? <span className="text-[11px] font-bold">✓</span> : null}
-                </button>
+                  {/* Group header */}
+                  <div className="flex flex-wrap items-center gap-2 border-b border-line/70 pb-2">
+                    <span className="font-mono text-[11px] font-bold uppercase text-brand-dark">
+                      Option #{gIdx + 1}
+                    </span>
+                    <input
+                      type="text"
+                      value={group.name}
+                      maxLength={60}
+                      onChange={(e) => updateGroup(gIdx, { name: e.target.value })}
+                      placeholder="Option group title"
+                      className={`${fieldClasses} min-w-[160px] flex-1 font-bold`}
+                    />
+                    <select
+                      value={group.style}
+                      onChange={(e) =>
+                        updateGroup(gIdx, { style: e.target.value as OptionGroupDisplayStyle })
+                      }
+                      className={`${fieldClasses} text-[12px] font-semibold`}
+                    >
+                      <option value="pills">Buttons / Pills</option>
+                      <option value="swatch">Visual Swatches / Designs</option>
+                    </select>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={gIdx === 0}
+                        onClick={() => moveGroup(gIdx, -1)}
+                        title="Move group up"
+                        className="rounded border border-line bg-white px-2 py-1 text-[11px] font-bold text-plum disabled:opacity-35"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        disabled={gIdx === optionGroups.length - 1}
+                        onClick={() => moveGroup(gIdx, 1)}
+                        title="Move group down"
+                        className="rounded border border-line bg-white px-2 py-1 text-[11px] font-bold text-plum disabled:opacity-35"
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeGroup(gIdx)}
+                        className="rounded-full border border-red-200 bg-white px-2.5 py-1 text-[11.5px] font-bold text-red-600 hover:bg-red-50"
+                      >
+                        Remove Group
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Existing options inside group */}
+                  {group.options.length > 0 ? (
+                    <div className="flex flex-col gap-1.5">
+                      {group.options.map((opt, oIdx) => {
+                        const optUploadKey = `${group.id}-${opt.id}`;
+                        return (
+                          <div
+                            key={opt.id}
+                            className="flex flex-wrap items-center gap-2 rounded-[10px] border border-line bg-white px-2.5 py-2 text-[12px]"
+                          >
+                            {opt.imageUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={opt.imageUrl}
+                                alt={opt.label}
+                                className="h-8 w-8 shrink-0 rounded-[8px] border border-line object-cover"
+                              />
+                            ) : opt.colorHex ? (
+                              <span
+                                className="h-7 w-7 shrink-0 rounded-full border border-black/20"
+                                style={{ backgroundColor: opt.colorHex }}
+                              />
+                            ) : null}
+
+                            <input
+                              type="text"
+                              value={opt.label}
+                              maxLength={60}
+                              onChange={(e) => updateChoice(gIdx, oIdx, { label: e.target.value })}
+                              placeholder="Option label"
+                              className={`${fieldClasses} min-w-[140px] flex-1 py-1 font-semibold`}
+                            />
+
+                            {/* Optional color swatch toggle + picker */}
+                            <label className="flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-plum-muted">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(opt.colorHex)}
+                                onChange={(e) =>
+                                  updateChoice(gIdx, oIdx, {
+                                    colorHex: e.target.checked ? opt.colorHex || "#111111" : undefined,
+                                  })
+                                }
+                              />
+                              <span>Color</span>
+                            </label>
+                            {opt.colorHex ? (
+                              <input
+                                type="color"
+                                value={opt.colorHex}
+                                onChange={(e) => updateChoice(gIdx, oIdx, { colorHex: e.target.value })}
+                                aria-label={`${opt.label} color`}
+                                className="h-7 w-8 cursor-pointer rounded border border-line bg-white p-0.5"
+                              />
+                            ) : null}
+
+                            {/* Upload design / color image */}
+                            <label className="cursor-pointer rounded-full border border-line bg-surface px-2.5 py-1 text-[11.5px] font-semibold text-plum hover:border-brand hover:text-brand">
+                              {uploadingKey === optUploadKey
+                                ? "Uploading…"
+                                : opt.imageUrl
+                                  ? "Change Design Photo"
+                                  : "+ Upload Design"}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  e.target.value = "";
+                                  if (!file) return;
+                                  void uploadSwatchImage(file, optUploadKey, (url) =>
+                                    updateChoice(gIdx, oIdx, { imageUrl: url }),
+                                  );
+                                }}
+                              />
+                            </label>
+                            {opt.imageUrl ? (
+                              <button
+                                type="button"
+                                onClick={() => updateChoice(gIdx, oIdx, { imageUrl: undefined })}
+                                className="text-[11px] font-semibold text-plum-muted underline hover:text-red-600"
+                              >
+                                Clear photo
+                              </button>
+                            ) : null}
+
+                            {/* Extra price */}
+                            <label className="flex items-center gap-1 text-[11px] font-semibold text-plum-muted">
+                              <span>+ ₹</span>
+                              <input
+                                type="number"
+                                min={0}
+                                max={100000}
+                                value={opt.priceDeltaInr ?? 0}
+                                onChange={(e) =>
+                                  updateChoice(gIdx, oIdx, {
+                                    priceDeltaInr: clampDelta(e.target.value),
+                                  })
+                                }
+                                className={`${fieldClasses} w-20 py-1 text-[12px]`}
+                              />
+                            </label>
+
+                            <label className="flex cursor-pointer items-center gap-1 text-[11px] text-plum-muted">
+                              <input
+                                type="checkbox"
+                                checked={opt.inStock !== false}
+                                onChange={(e) =>
+                                  updateChoice(gIdx, oIdx, { inStock: e.target.checked })
+                                }
+                              />
+                              In stock
+                            </label>
+
+                            <button
+                              type="button"
+                              disabled={oIdx === 0}
+                              onClick={() => moveChoice(gIdx, oIdx, -1)}
+                              title="Move choice up"
+                              className="rounded border border-line px-1.5 py-0.5 text-[11px] font-bold text-plum disabled:opacity-30"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              disabled={oIdx === group.options.length - 1}
+                              onClick={() => moveChoice(gIdx, oIdx, 1)}
+                              title="Move choice down"
+                              className="rounded border border-line px-1.5 py-0.5 text-[11px] font-bold text-plum disabled:opacity-30"
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${opt.label}`}
+                              onClick={() => removeChoice(gIdx, oIdx)}
+                              className="text-[14px] font-bold text-plum-muted hover:text-red-600"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-[12px] text-plum-muted">
+                      No choices added yet. Add a choice below (with optional color, uploaded design photo, and extra ₹).
+                    </p>
+                  )}
+
+                  {/* Add new choice row */}
+                  <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-line/70 bg-white p-2">
+                    <input
+                      type="text"
+                      value={draft.label}
+                      maxLength={60}
+                      onChange={(e) =>
+                        setDraft(group.id, { label: e.target.value }, group.style === "swatch")
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addChoiceToGroup(gIdx);
+                        }
+                      }}
+                      placeholder={
+                        group.style === "swatch"
+                          ? "Choice name (e.g. Walnut Wood, Rose Gold Foil)"
+                          : "Choice label (e.g. 15 x 11 Inch, Yes, Large)"
+                      }
+                      className={`${fieldClasses} min-w-[180px] flex-1`}
+                    />
+
+                    <label className="flex cursor-pointer items-center gap-1 text-[11.5px] font-semibold text-plum-muted">
+                      <input
+                        type="checkbox"
+                        checked={draft.useColor}
+                        onChange={(e) =>
+                          setDraft(
+                            group.id,
+                            { useColor: e.target.checked },
+                            group.style === "swatch",
+                          )
+                        }
+                      />
+                      <span>Color</span>
+                    </label>
+                    {draft.useColor ? (
+                      <input
+                        type="color"
+                        value={draft.colorHex}
+                        onChange={(e) =>
+                          setDraft(
+                            group.id,
+                            { colorHex: e.target.value },
+                            group.style === "swatch",
+                          )
+                        }
+                        aria-label="Pick option color"
+                        className="h-8 w-9 cursor-pointer rounded border border-line bg-white p-0.5"
+                      />
+                    ) : null}
+
+                    {draft.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={draft.imageUrl}
+                        alt="Uploaded design preview"
+                        className="h-8 w-8 shrink-0 rounded-[8px] border border-line object-cover"
+                      />
+                    ) : null}
+                    <label className="cursor-pointer rounded-full border border-line bg-surface px-3 py-1.5 text-[11.5px] font-semibold text-plum hover:border-brand">
+                      {uploadingKey === draftUploadKey
+                        ? "Uploading…"
+                        : draft.imageUrl
+                          ? "Change Photo"
+                          : "+ Upload Color / Design"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!file) return;
+                          void uploadSwatchImage(file, draftUploadKey, (url) =>
+                            setDraft(group.id, { imageUrl: url }, group.style === "swatch"),
+                          );
+                        }}
+                      />
+                    </label>
+
+                    <input
+                      type="number"
+                      min={0}
+                      max={100000}
+                      value={draft.priceDelta}
+                      onChange={(e) =>
+                        setDraft(
+                          group.id,
+                          { priceDelta: e.target.value },
+                          group.style === "swatch",
+                        )
+                      }
+                      placeholder="+ ₹ (0)"
+                      aria-label="Extra price in rupees"
+                      className={`${fieldClasses} w-24`}
+                    />
+
+                    <button
+                      type="button"
+                      disabled={!draft.label.trim() || group.options.length >= 30}
+                      onClick={() => addChoiceToGroup(gIdx)}
+                      className="rounded-full border border-brand px-3.5 py-1.5 text-[12px] font-bold text-brand hover:bg-section disabled:opacity-50"
+                    >
+                      + Add Choice
+                    </button>
+                  </div>
+                </div>
               );
             })}
           </div>
-        </div>
-
-        {/* Custom Size input */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-line/60 pt-2">
-          <input
-            type="text"
-            value={newSizeLabel}
-            maxLength={60}
-            onChange={(e) => setNewSizeLabel(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addCustomSize();
-              }
-            }}
-            placeholder="Custom size (e.g. 18 x 12 Inch (4 Partitions))"
-            className={`${fieldClasses} min-w-[200px] flex-1`}
-          />
-          <input
-            type="number"
-            min={0}
-            max={100000}
-            value={newSizeDelta}
-            onChange={(e) => setNewSizeDelta(e.target.value)}
-            placeholder="+ ₹ extra (0)"
-            aria-label="Extra price for size in rupees"
-            className={`${fieldClasses} w-32`}
-          />
-          <button
-            type="button"
-            disabled={!newSizeLabel.trim() || productSizes.length >= 20}
-            onClick={addCustomSize}
-            className="rounded-full border border-brand px-3.5 py-1.5 text-[12px] font-bold text-brand hover:bg-section disabled:opacity-50"
-          >
-            + Add Size
-          </button>
-        </div>
-
-        {/* Active Sizes list */}
-        {productSizes.length > 0 ? (
-          <div className="flex flex-col gap-1.5 border-t border-line/60 pt-2">
-            {productSizes.map((size, idx) => (
-              <div
-                key={`${size.label}-${idx}`}
-                className="flex flex-wrap items-center gap-2 rounded-[10px] border border-line bg-surface/60 px-2.5 py-1.5 text-[12px]"
-              >
-                <input
-                  type="text"
-                  value={size.label}
-                  maxLength={60}
-                  onChange={(e) => updateSize(idx, { label: e.target.value })}
-                  className={`${fieldClasses} min-w-[170px] flex-1 py-1 text-[12.5px] font-semibold`}
-                />
-                <label className="flex items-center gap-1 text-[11.5px] font-semibold text-plum-muted">
-                  <span>+ ₹</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100000}
-                    value={size.priceDeltaInr ?? 0}
-                    onChange={(e) =>
-                      updateSize(idx, { priceDeltaInr: clampDelta(e.target.value) })
-                    }
-                    className={`${fieldClasses} w-20 py-1 text-[12px]`}
-                  />
-                </label>
-                <label className="flex cursor-pointer items-center gap-1 text-[11px] text-plum-muted">
-                  <input
-                    type="checkbox"
-                    checked={size.inStock !== false}
-                    onChange={(e) => updateSize(idx, { inStock: e.target.checked })}
-                  />
-                  In stock
-                </label>
-                <button
-                  type="button"
-                  aria-label={`Remove ${size.label}`}
-                  onClick={() => removeSize(idx)}
-                  className="text-[14px] font-bold text-plum-muted hover:text-red-600"
-                >
-                  ×
-                </button>
-              </div>
-            ))}
-          </div>
         ) : null}
-
-        {/* LED Light toggle + options */}
-        <div className="flex flex-col gap-2 border-t border-line pt-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-plum">
-              <input
-                type="checkbox"
-                checked={lightConfig.enabled}
-                onChange={(e) => {
-                  const enabled = e.target.checked;
-                  updateLightConfig({
-                    enabled,
-                    label: lightConfig.label || "Add LED light",
-                    options:
-                      enabled && lightConfig.options.length === 0
-                        ? DEFAULT_LIGHT_OPTIONS.map((o) => ({ ...o }))
-                        : lightConfig.options,
-                  });
-                }}
-              />
-              Enable &ldquo;Add LED light&rdquo; / Light selector
-            </label>
-            {lightConfig.enabled ? (
-              <input
-                type="text"
-                value={lightConfig.label ?? "Add LED light"}
-                maxLength={60}
-                onChange={(e) => updateLightConfig({ label: e.target.value })}
-                placeholder="Selector label (e.g. Add LED light)"
-                className={`${fieldClasses} w-48 py-1 text-[12px]`}
-              />
-            ) : null}
-          </div>
-
-          {lightConfig.enabled ? (
-            <>
-              <div className="flex flex-wrap gap-1.5">
-                {PREDEFINED_LIGHT_CHOICES.map((preset) => {
-                  const active = (lightConfig.options ?? []).some(
-                    (o) => o.label.toLowerCase() === preset.label.toLowerCase(),
-                  );
-                  return (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => togglePredefinedLight(preset)}
-                      className={`inline-flex items-center gap-1 rounded-[10px] border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
-                        active
-                          ? "border-brand bg-brand/10 text-brand-dark"
-                          : "border-line bg-surface/60 text-plum hover:border-brand"
-                      }`}
-                    >
-                      <span>{preset.label}</span>
-                      {active ? <span className="text-[11px] font-bold">✓</span> : null}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="text"
-                  value={newLightLabel}
-                  maxLength={60}
-                  onChange={(e) => setNewLightLabel(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addCustomLightOption();
-                    }
-                  }}
-                  placeholder="Custom light choice (e.g. Golden Fairy LED)"
-                  className={`${fieldClasses} min-w-[200px] flex-1`}
-                />
-                <input
-                  type="number"
-                  min={0}
-                  max={100000}
-                  value={newLightDelta}
-                  onChange={(e) => setNewLightDelta(e.target.value)}
-                  placeholder="+ ₹ extra (0)"
-                  aria-label="Extra price for light option in rupees"
-                  className={`${fieldClasses} w-32`}
-                />
-                <button
-                  type="button"
-                  disabled={!newLightLabel.trim() || lightConfig.options.length >= 12}
-                  onClick={addCustomLightOption}
-                  className="rounded-full border border-brand px-3.5 py-1.5 text-[12px] font-bold text-brand hover:bg-section disabled:opacity-50"
-                >
-                  + Add Light
-                </button>
-              </div>
-
-              {lightConfig.options.length > 0 ? (
-                <div className="flex flex-col gap-1.5">
-                  {lightConfig.options.map((opt, idx) => (
-                    <div
-                      key={`${opt.label}-${idx}`}
-                      className="flex flex-wrap items-center gap-2 rounded-[10px] border border-line bg-surface/60 px-2.5 py-1.5 text-[12px]"
-                    >
-                      <input
-                        type="text"
-                        value={opt.label}
-                        maxLength={60}
-                        onChange={(e) => updateLightOption(idx, { label: e.target.value })}
-                        className={`${fieldClasses} min-w-[150px] flex-1 py-1 text-[12.5px] font-semibold`}
-                      />
-                      <label className="flex items-center gap-1 text-[11.5px] font-semibold text-plum-muted">
-                        <span>+ ₹</span>
-                        <input
-                          type="number"
-                          min={0}
-                          max={100000}
-                          value={opt.priceDeltaInr ?? 0}
-                          onChange={(e) =>
-                            updateLightOption(idx, { priceDeltaInr: clampDelta(e.target.value) })
-                          }
-                          className={`${fieldClasses} w-20 py-1 text-[12px]`}
-                        />
-                      </label>
-                      <label className="flex cursor-pointer items-center gap-1 text-[11px] text-plum-muted">
-                        <input
-                          type="checkbox"
-                          checked={opt.inStock !== false}
-                          onChange={(e) => updateLightOption(idx, { inStock: e.target.checked })}
-                        />
-                        In stock
-                      </label>
-                      <button
-                        type="button"
-                        aria-label={`Remove ${opt.label}`}
-                        onClick={() => removeLightOption(idx)}
-                        className="text-[14px] font-bold text-plum-muted hover:text-red-600"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </>
-          ) : null}
-        </div>
       </div>
 
       {/* Gift Wrap & Gift Message Toggles */}

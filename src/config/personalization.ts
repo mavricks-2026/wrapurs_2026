@@ -54,6 +54,61 @@ export type ProductLightConfig = {
   options: ProductLightOption[];
 };
 
+export type OptionGroupDisplayStyle = "pills" | "swatch";
+
+export type ProductOptionChoice = {
+  id: string;
+  label: string;
+  colorHex?: string;
+  imageUrl?: string;
+  priceDeltaInr?: number;
+  inStock?: boolean;
+};
+
+export type ProductOptionGroup = {
+  id: string;
+  name: string;
+  style: OptionGroupDisplayStyle;
+  required?: boolean;
+  options: ProductOptionChoice[];
+};
+
+export type SelectedOptionEntry = {
+  group: string;
+  label: string;
+  imageUrl?: string;
+};
+
+/** Parse JSON-encoded `personalization.selectedOptions` safely. */
+export function parseSelectedOptions(raw: unknown): SelectedOptionEntry[] {
+  if (typeof raw !== "string" || !raw.trim()) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (e): e is { group: string; label: string; imageUrl?: string } =>
+          Boolean(
+            e &&
+              typeof e === "object" &&
+              typeof (e as { group?: unknown }).group === "string" &&
+              typeof (e as { label?: unknown }).label === "string",
+          ),
+      )
+      .map((e) => ({
+        group: e.group.trim(),
+        label: e.label.trim(),
+        ...(typeof e.imageUrl === "string" && /^(\/|https:\/\/)/i.test(e.imageUrl)
+          ? { imageUrl: e.imageUrl }
+          : {}),
+      }))
+      .filter((e) => e.group && e.label)
+      .slice(0, 15);
+  } catch {
+    return [];
+  }
+}
+
 export const PREDEFINED_FRAME_SIZES: ProductSizeOption[] = [
   { label: "10 x 8 Inch", priceDeltaInr: 0, inStock: true },
   { label: "15 x 11 Inch (2 Partitions)", priceDeltaInr: 0, inStock: true },
@@ -125,6 +180,7 @@ export type ProductCustomizationConfig = {
   };
   requirements?: string[];
   fields?: CustomizationField[];
+  optionGroups?: ProductOptionGroup[];
   colors?: ProductColorOption[];
   sizes?: ProductSizeOption[];
   light?: ProductLightConfig;
@@ -550,6 +606,138 @@ export function normalizeProductLight(
   return { enabled, label, options };
 }
 
+function cleanSafeId(raw: unknown, fallback: string, seen: Set<string>): string {
+  let id =
+    typeof raw === "string" && raw.trim()
+      ? raw.trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48)
+      : fallback;
+  if (!id || seen.has(id)) {
+    id = fallback;
+    let suffix = 1;
+    while (seen.has(id)) {
+      suffix += 1;
+      id = `${fallback}-${suffix}`;
+    }
+  }
+  seen.add(id);
+  return id;
+}
+
+export function normalizeProductOptionGroups(raw: unknown): ProductOptionGroup[] {
+  if (!Array.isArray(raw)) return [];
+  const seenGroupIds = new Set<string>();
+  const groups: ProductOptionGroup[] = [];
+
+  for (let i = 0; i < raw.length && groups.length < 15; i += 1) {
+    const entry = raw[i];
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const g = entry as Record<string, unknown>;
+    const name = typeof g.name === "string" ? g.name.trim().slice(0, 60) : "";
+    if (!name) continue;
+
+    const id = cleanSafeId(g.id, `group-${i + 1}`, seenGroupIds);
+    const style: OptionGroupDisplayStyle = g.style === "swatch" ? "swatch" : "pills";
+    const required = typeof g.required === "boolean" ? g.required : true;
+
+    const rawOptions = Array.isArray(g.options) ? g.options : [];
+    const seenOptionIds = new Set<string>();
+    const seenLabels = new Set<string>();
+    const options: ProductOptionChoice[] = [];
+
+    for (let j = 0; j < rawOptions.length && options.length < 30; j += 1) {
+      const optEntry = rawOptions[j];
+      if (!optEntry || typeof optEntry !== "object" || Array.isArray(optEntry)) continue;
+      const o = optEntry as Record<string, unknown>;
+      const label = typeof o.label === "string" ? o.label.trim().slice(0, 60) : "";
+      if (!label) continue;
+      const labelKey = label.toLowerCase();
+      if (seenLabels.has(labelKey)) continue;
+      seenLabels.add(labelKey);
+
+      const optId = cleanSafeId(o.id, `opt-${j + 1}`, seenOptionIds);
+      const rawHex = typeof o.colorHex === "string" ? o.colorHex.trim() : "";
+      const colorHex = /^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$/.test(rawHex)
+        ? rawHex
+        : undefined;
+      const rawImg = typeof o.imageUrl === "string" ? o.imageUrl.trim().slice(0, 500) : "";
+      const imageUrl = /^(\/|https:\/\/)/i.test(rawImg) ? rawImg : undefined;
+      const priceDeltaInr = clampInt(o.priceDeltaInr, 0, 100_000, 0);
+      const inStock = typeof o.inStock === "boolean" ? o.inStock : true;
+
+      options.push({
+        id: optId,
+        label,
+        ...(colorHex ? { colorHex } : {}),
+        ...(imageUrl ? { imageUrl } : {}),
+        priceDeltaInr,
+        inStock,
+      });
+    }
+
+    groups.push({ id, name, style, required, options });
+  }
+
+  return groups;
+}
+
+/**
+ * Resolves unified `optionGroups` for storefront & pricing, falling back cleanly
+ * to legacy `colors`, `sizes`, and `light` fields on pre-existing products.
+ */
+export function resolveEffectiveOptionGroups(
+  config: ProductCustomizationConfig,
+): ProductOptionGroup[] {
+  if (config.optionGroups !== undefined) {
+    return config.optionGroups;
+  }
+
+  const groups: ProductOptionGroup[] = [];
+  if (config.colors && config.colors.length > 0) {
+    groups.push({
+      id: "legacy-colors",
+      name: "Color",
+      style: "swatch",
+      required: true,
+      options: config.colors.map((c, idx) => ({
+        id: `color-${idx + 1}`,
+        label: c.name,
+        colorHex: c.hex,
+        priceDeltaInr: 0,
+        inStock: c.inStock !== false,
+      })),
+    });
+  }
+  if (config.sizes && config.sizes.length > 0) {
+    groups.push({
+      id: "legacy-sizes",
+      name: "Size",
+      style: "pills",
+      required: true,
+      options: config.sizes.map((s, idx) => ({
+        id: `size-${idx + 1}`,
+        label: s.label,
+        priceDeltaInr: s.priceDeltaInr ?? 0,
+        inStock: s.inStock !== false,
+      })),
+    });
+  }
+  if (config.light?.enabled && config.light.options.length > 0) {
+    groups.push({
+      id: "legacy-light",
+      name: config.light.label || "Add LED light",
+      style: "pills",
+      required: true,
+      options: config.light.options.map((o, idx) => ({
+        id: `light-${idx + 1}`,
+        label: o.label,
+        priceDeltaInr: o.priceDeltaInr ?? 0,
+        inStock: o.inStock !== false,
+      })),
+    });
+  }
+  return groups;
+}
+
 export function normalizeCustomFields(raw: unknown): CustomizationField[] {
   if (!Array.isArray(raw)) return [];
   const seenIds = new Set<string>();
@@ -707,6 +895,11 @@ export function normalizeCustomizationConfig(
       obj.fields !== undefined
         ? normalizeCustomFields(obj.fields)
         : normalizeCustomFields(fallback.fields),
+    ...(obj.optionGroups !== undefined
+      ? { optionGroups: normalizeProductOptionGroups(obj.optionGroups) }
+      : fallback.optionGroups !== undefined
+        ? { optionGroups: normalizeProductOptionGroups(fallback.optionGroups) }
+        : {}),
     colors:
       obj.colors !== undefined
         ? normalizeProductColors(obj.colors)
@@ -775,14 +968,11 @@ export function hasAnyCustomizationInput(config: ProductCustomizationConfig): bo
 /** Concise badge label list for Admin Tables & Product Forms. */
 export function summarizeCustomizationConfig(config: ProductCustomizationConfig): string[] {
   const parts: string[] = [];
-  if (config.colors && config.colors.length > 0) {
-    parts.push(`${config.colors.length} color${config.colors.length === 1 ? "" : "s"}`);
-  }
-  if (config.sizes && config.sizes.length > 0) {
-    parts.push(`${config.sizes.length} size${config.sizes.length === 1 ? "" : "s"}`);
-  }
-  if (config.light?.enabled && config.light.options.length > 0) {
-    parts.push(`${config.light.label || "LED Light"} (${config.light.options.length})`);
+  const effectiveGroups = resolveEffectiveOptionGroups(config);
+  for (const g of effectiveGroups) {
+    if (g.options.length > 0) {
+      parts.push(`${g.name} (${g.options.length})`);
+    }
   }
   if (config.fields && config.fields.length > 0) {
     const photosCount = config.fields.filter((f) => f.type === "photo").length;
