@@ -11,6 +11,7 @@ const IMAGE_MIME_TYPES = new Set([
   "image/webp",
   "image/heic",
   "image/heif",
+  "image/svg+xml",
 ]);
 
 const AUDIO_MIME_TYPES = new Set([
@@ -26,14 +27,31 @@ const AUDIO_MIME_TYPES = new Set([
   "audio/webm",
 ]);
 
+const VIDEO_MIME_TYPES = new Set([
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+  "video/x-m4v",
+]);
+
+const DOC_MIME_TYPES = new Set([
+  "application/pdf",
+  "text/plain",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/zip",
+  "application/x-zip-compressed",
+]);
+
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
 const MAX_AUDIO_SIZE = 12 * 1024 * 1024; // 12 MB
+const MAX_VIDEO_SIZE = 20 * 1024 * 1024; // 20 MB (subject to host request cap)
+const MAX_FILE_SIZE = 12 * 1024 * 1024; // 12 MB
 
 /**
- * POST /api/upload — public customer upload endpoint for product personalization
- * photos (JPG/PNG/WEBP/HEIC) and optional audio clips (MP3/M4A/WAV/OGG).
- * Persists files to PostgreSQL `UploadedFile` (serving via /uploads/[filename])
- * so orders preserve customer uploads across serverless deployments.
+ * POST /api/upload — public customer upload endpoint for personalization
+ * images, signatures/crops, artwork/PDF files, audio clips, and video clips.
+ * Persists files to PostgreSQL `UploadedFile` (serving via /uploads/[filename]).
  */
 export async function POST(request: Request) {
   let formData: FormData;
@@ -53,28 +71,46 @@ export async function POST(request: Request) {
   const originalName = blob.name || "keepsake-upload";
   const rawExt = path.extname(originalName).toLowerCase();
 
-  const isAudioByExt = [".mp3", ".m4a", ".wav", ".ogg", ".aac"].includes(rawExt);
-  const isImageByExt = [".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"].includes(rawExt);
+  const isVideo =
+    VIDEO_MIME_TYPES.has(rawType) ||
+    [".mp4", ".webm", ".mov", ".m4v"].includes(rawExt);
+  const isAudio =
+    !isVideo &&
+    (AUDIO_MIME_TYPES.has(rawType) || [".mp3", ".m4a", ".wav", ".ogg", ".aac"].includes(rawExt));
+  const isImage =
+    !isVideo &&
+    !isAudio &&
+    (IMAGE_MIME_TYPES.has(rawType) ||
+      [".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".svg"].includes(rawExt));
+  const isDoc =
+    !isVideo &&
+    !isAudio &&
+    !isImage &&
+    (DOC_MIME_TYPES.has(rawType) || [".pdf", ".txt", ".doc", ".docx", ".zip"].includes(rawExt));
 
-  const isAudio = AUDIO_MIME_TYPES.has(rawType) || (!rawType && isAudioByExt);
-  const isImage = IMAGE_MIME_TYPES.has(rawType) || (!rawType && isImageByExt);
-
-  if (!isImage && !isAudio) {
+  if (!isImage && !isAudio && !isVideo && !isDoc) {
     return NextResponse.json(
       {
         error: "invalid_type",
-        message: "Only JPG, PNG, WEBP, HEIC photos or MP3, M4A, WAV audio files are allowed.",
+        message:
+          "Supported formats: JPG/PNG/WEBP/SVG images, PDF/DOCX/ZIP artwork, MP3/M4A/WAV audio, or MP4/WEBM video.",
       },
       { status: 400 },
     );
   }
 
-  const limit = isAudio ? MAX_AUDIO_SIZE : MAX_IMAGE_SIZE;
+  const limit = isVideo
+    ? MAX_VIDEO_SIZE
+    : isAudio
+      ? MAX_AUDIO_SIZE
+      : isDoc
+        ? MAX_FILE_SIZE
+        : MAX_IMAGE_SIZE;
   if (blob.size > limit) {
     return NextResponse.json(
       {
         error: "file_too_large",
-        message: isAudio ? "Audio file exceeds 12 MB limit." : "Photo exceeds 10 MB limit.",
+        message: `File exceeds the ${Math.round(limit / (1024 * 1024))} MB limit.`,
       },
       { status: 400 },
     );
@@ -82,21 +118,43 @@ export async function POST(request: Request) {
 
   const mimeType =
     rawType ||
-    (isAudio
-      ? rawExt === ".wav"
-        ? "audio/wav"
-        : rawExt === ".ogg"
-          ? "audio/ogg"
-          : rawExt === ".m4a"
-            ? "audio/mp4"
-            : "audio/mpeg"
-      : rawExt === ".png"
-        ? "image/png"
-        : rawExt === ".webp"
-          ? "image/webp"
-          : "image/jpeg");
+    (isVideo
+      ? rawExt === ".webm"
+        ? "video/webm"
+        : rawExt === ".mov"
+          ? "video/quicktime"
+          : "video/mp4"
+      : isAudio
+        ? rawExt === ".wav"
+          ? "audio/wav"
+          : rawExt === ".ogg"
+            ? "audio/ogg"
+            : rawExt === ".m4a"
+              ? "audio/mp4"
+              : "audio/mpeg"
+        : isDoc
+          ? rawExt === ".pdf"
+            ? "application/pdf"
+            : rawExt === ".zip"
+              ? "application/zip"
+              : "application/octet-stream"
+          : rawExt === ".png"
+            ? "image/png"
+            : rawExt === ".webp"
+              ? "image/webp"
+              : "image/jpeg");
 
-  const fallbackExt = isAudio ? ".mp3" : mimeType === "image/png" ? ".png" : mimeType === "image/webp" ? ".webp" : ".jpg";
+  const fallbackExt = isVideo
+    ? ".mp4"
+    : isAudio
+      ? ".mp3"
+      : isDoc
+        ? ".pdf"
+        : mimeType === "image/png"
+          ? ".png"
+          : mimeType === "image/webp"
+            ? ".webp"
+            : ".jpg";
   const extension = rawExt && /^[a-z0-9.]+$/i.test(rawExt) ? rawExt : fallbackExt;
 
   const safeBase = path
@@ -138,12 +196,14 @@ export async function POST(request: Request) {
     );
   }
 
+  const kind = isVideo ? "video" : isAudio ? "audio" : isDoc ? "file" : "image";
   return NextResponse.json({
     ok: true,
     url: `/uploads/${filename}`,
     filename,
     originalName,
-    kind: isAudio ? "audio" : "image",
+    kind,
+    mimeType,
     size: blob.size,
   });
 }

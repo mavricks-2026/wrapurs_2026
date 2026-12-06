@@ -1,5 +1,10 @@
 import { cartContent } from "@/config/cart";
-import { parseSelectedOptions, resolveEffectiveOptionGroups } from "@/config/personalization";
+import {
+  computeFieldPriceDelta,
+  evaluateFieldCondition,
+  parseSelectedOptions,
+  resolveEffectiveOptionGroups,
+} from "@/config/personalization";
 import { getPaymentMethod, type PaymentMethodId } from "@/config/payments";
 import { resolveProductForPricing } from "@/services/product.service";
 import { getSiteSettings } from "@/services/settings.service";
@@ -68,9 +73,9 @@ function normalizeStringMap(value: unknown): Record<string, string> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const entries = Object.entries(value as Record<string, unknown>)
     .filter(([, v]) => typeof v === "string")
-    .map(([k, v]) => [k.slice(0, 40), (v as string).trim().slice(0, 2500)] as const)
+    .map(([k, v]) => [k.slice(0, 40), (v as string).trim().slice(0, 12000)] as const)
     .filter(([, v]) => v.length > 0)
-    .slice(0, 20);
+    .slice(0, 25);
   return entries.length > 0 ? Object.fromEntries(entries) : null;
 }
 
@@ -168,7 +173,38 @@ export async function priceRawLines(
       }
     }
 
-    const totalAddon = giftWrapAddon + optionsAddon;
+    let customFieldsAddon = 0;
+    const configuredFields = product.customization?.fields ?? [];
+    if (configuredFields.length > 0 && normalizedPersonalization?.customFields) {
+      try {
+        const parsedFields = JSON.parse(normalizedPersonalization.customFields) as unknown;
+        if (Array.isArray(parsedFields)) {
+          const submittedMap: Record<string, string> = {};
+          for (const entry of parsedFields) {
+            if (!entry || typeof entry !== "object") continue;
+            const e = entry as { id?: unknown; key?: unknown; label?: unknown; value?: unknown };
+            const val = typeof e.value === "string" ? e.value : "";
+            const matchedField = configuredFields.find(
+              (f) =>
+                (typeof e.id === "string" && f.id === e.id) ||
+                (typeof e.key === "string" && f.key === e.key) ||
+                (typeof e.label === "string" && f.label === e.label),
+            );
+            if (matchedField) {
+              submittedMap[matchedField.id] = val;
+            }
+          }
+          for (const field of configuredFields) {
+            if (!evaluateFieldCondition(field, submittedMap, configuredFields)) continue;
+            customFieldsAddon += computeFieldPriceDelta(field, submittedMap[field.id]);
+          }
+        }
+      } catch {
+        // ignore malformed customFields JSON safely
+      }
+    }
+
+    const totalAddon = giftWrapAddon + optionsAddon + customFieldsAddon;
 
     lines.push({
       slug: product.slug,

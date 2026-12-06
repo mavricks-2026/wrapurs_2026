@@ -24,9 +24,15 @@ const MIME_MAP: Record<string, string> = {
   ".webm": "video/webm",
   ".mov": "video/quicktime",
   ".m4v": "video/x-m4v",
+  ".pdf": "application/pdf",
+  ".txt": "text/plain; charset=utf-8",
+  ".doc": "application/msword",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".zip": "application/zip",
 };
 
 function respondWithMedia(bytes: Uint8Array, contentType: string, rangeHeader: string | null) {
+  const isSvg = contentType.includes("svg");
   const total = bytes.byteLength;
   if (rangeHeader && rangeHeader.startsWith("bytes=")) {
     const [startRaw, endRaw] = rangeHeader.replace("bytes=", "").split("-");
@@ -41,6 +47,8 @@ function respondWithMedia(bytes: Uint8Array, contentType: string, rangeHeader: s
           "Content-Range": `bytes ${start}-${end}/${total}`,
           "Accept-Ranges": "bytes",
           "Content-Length": String(slice.byteLength),
+          "X-Content-Type-Options": "nosniff",
+          ...(isSvg ? { "Content-Disposition": "attachment" } : {}),
           "Cache-Control": "public, max-age=31536000, immutable",
         },
       });
@@ -53,6 +61,8 @@ function respondWithMedia(bytes: Uint8Array, contentType: string, rangeHeader: s
       "Content-Type": contentType,
       "Accept-Ranges": "bytes",
       "Content-Length": String(total),
+      "X-Content-Type-Options": "nosniff",
+      ...(isSvg ? { "Content-Disposition": "attachment" } : {}),
       "Cache-Control": "public, max-age=31536000, immutable",
     },
   });

@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import type { CartLine } from "./useCartStore";
 import { useCartStore } from "./useCartStore";
 import { cartContent } from "@/config/cart";
-import { parseSelectedOptions } from "@/config/personalization";
+import { parseSelectedOptions, parseSubmittedCustomFields } from "@/config/personalization";
 import { Icon } from "@/components/ui/Icon";
 import { animationConfig } from "@/config/motion";
 import { useDeliverySettings } from "@/components/providers/DeliverySettingsProvider";
@@ -27,6 +27,9 @@ export function CartLineItem({ line }: { line: CartLine }) {
   if (photoList.length > 1) details.push(`${photoList.length} photos uploaded ♥`);
   else if (photoList.length === 1)
     details.push(`${cartContent.line.photoPrefix}: uploaded ♥`);
+  const customEntries = parseSubmittedCustomFields(p.customFields).filter(
+    (entry) => entry.showInCart !== false,
+  );
   const selectedOptionEntries = parseSelectedOptions(p.selectedOptions);
   for (const entry of selectedOptionEntries) {
     details.push(`${entry.group}: ${entry.label}`);
@@ -36,13 +39,32 @@ export function CartLineItem({ line }: { line: CartLine }) {
     if (p.size) details.push(`Size: ${p.size}`);
     if (p.ledLight) details.push(`LED Light: ${p.ledLight}`);
   }
-  if (p.name)
+  for (const entry of customEntries) {
+    if (
+      entry.type === "photo" ||
+      entry.type === "image_single" ||
+      entry.type === "image_multi" ||
+      entry.type === "image_cropper"
+    ) {
+      details.push(`${entry.label}: uploaded ♥`);
+    } else if (entry.type === "signature") {
+      details.push(`${entry.label}: signed ✓`);
+    } else if (entry.type === "file_single" || entry.type === "file_multi") {
+      details.push(`${entry.label}: file attached`);
+    } else if (entry.type === "audio" || entry.type === "video") {
+      details.push(`${entry.label}: media uploaded`);
+    } else {
+      details.push(`${entry.label}: ${entry.displayValue || entry.value}`);
+    }
+  }
+  if (p.name && customEntries.length === 0)
     details.push(
       `${cartContent.line.engravingPrefix}: '${p.name}'${p.led ? ` · ${p.led}` : ""}`,
     );
   else if (
     line.variant &&
     selectedOptionEntries.length === 0 &&
+    customEntries.length === 0 &&
     !p.color &&
     !p.size &&
     !p.ledLight

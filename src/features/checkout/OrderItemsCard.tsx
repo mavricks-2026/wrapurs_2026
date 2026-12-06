@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { checkoutContent } from "@/config/checkout";
-import { parseSelectedOptions } from "@/config/personalization";
+import { parseSelectedOptions, parseSubmittedCustomFields } from "@/config/personalization";
 import type { CartLine } from "@/features/cart/useCartStore";
 import { Reveal } from "@/components/motion";
 import { useDeliverySettings } from "@/components/providers/DeliverySettingsProvider";
@@ -18,6 +18,9 @@ export function personalizationSummary(
   const photoList = p.photos ? p.photos.split("\n").filter(Boolean) : p.photo ? [p.photo] : [];
   if (photoList.length > 1) parts.push(`${photoList.length} photos uploaded`);
   else if (photoList.length === 1) parts.push("Photo uploaded");
+  const customEntries = parseSubmittedCustomFields(p.customFields).filter(
+    (entry) => entry.showInCart !== false,
+  );
   const selectedOptionEntries = parseSelectedOptions(p.selectedOptions);
   for (const entry of selectedOptionEntries) {
     parts.push(`${entry.group}: ${entry.label}`);
@@ -27,7 +30,22 @@ export function personalizationSummary(
     if (p.size) parts.push(`Size: ${p.size}`);
     if (p.ledLight) parts.push(`LED Light: ${p.ledLight}`);
   }
-  if (p.name) parts.push(`Name: ${p.name}`);
+  for (const entry of customEntries) {
+    const isMedia =
+      entry.type === "photo" ||
+      entry.type === "image_single" ||
+      entry.type === "image_multi" ||
+      entry.type === "image_cropper" ||
+      entry.type === "signature" ||
+      entry.type === "file_single" ||
+      entry.type === "file_multi" ||
+      entry.type === "audio" ||
+      entry.type === "video";
+    parts.push(
+      isMedia ? `${entry.label}: uploaded` : `${entry.label}: ${entry.displayValue || entry.value}`,
+    );
+  }
+  if (p.name && customEntries.length === 0) parts.push(`Name: ${p.name}`);
   if (p.music) parts.push(`Song: ${p.music}`);
   if (p.audio) parts.push("Audio clip attached");
   if (p.charm) parts.push(`Charm: '${p.charm}'`);

@@ -7,7 +7,11 @@ import {
   type OrderDetail,
 } from "@/services/order-admin.service";
 import { formatPrice } from "@/lib/utils";
-import { parseSelectedOptions } from "@/config/personalization";
+import {
+  parseSelectedOptions,
+  parseStringArray,
+  parseSubmittedCustomFields,
+} from "@/config/personalization";
 import { OrderStatusPanel } from "./OrderStatusPanel";
 import { PrintOrderButton } from "./PrintOrderButton";
 
@@ -129,20 +133,9 @@ export default async function AdminOrderDetailPage({
                   : p?.photo
                     ? [p.photo]
                     : [];
-                let customFieldEntries: { label: string; type: string; value: string }[] = [];
-                if (p?.customFields) {
-                  try {
-                    const parsed = JSON.parse(p.customFields);
-                    if (Array.isArray(parsed)) {
-                      customFieldEntries = parsed.filter(
-                        (e): e is { label: string; type: string; value: string } =>
-                          Boolean(e && typeof e.label === "string" && typeof e.value === "string"),
-                      );
-                    }
-                  } catch {
-                    // ignore malformed JSON
-                  }
-                }
+                const customFieldEntries = parseSubmittedCustomFields(p?.customFields).filter(
+                  (e) => e.showInOrderDetails !== false,
+                );
                 const selectedOptionEntries = parseSelectedOptions(p?.selectedOptions);
                 const hasPersonalization = Boolean(
                   photoList.length > 0 ||
@@ -182,25 +175,58 @@ export default async function AdminOrderDetailPage({
                         <div className="space-y-1 text-plum">
                           {customFieldEntries.length > 0 ? (
                             <div className="space-y-1.5 pb-1">
-                              {customFieldEntries.map((entry, idx) => (
-                                <p key={`${entry.label}-${idx}`}>
-                                  <span className="font-semibold text-plum-muted">
-                                    {entry.label}:{" "}
-                                  </span>
-                                  {entry.type === "photo" ? (
-                                    <a
-                                      href={entry.value}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="font-semibold text-brand underline"
-                                    >
-                                      View / Download photo
-                                    </a>
-                                  ) : (
-                                    entry.value
-                                  )}
-                                </p>
-                              ))}
+                              {customFieldEntries.map((entry, idx) => {
+                                const isSingleImage =
+                                  entry.type === "photo" ||
+                                  entry.type === "image_single" ||
+                                  entry.type === "image_cropper" ||
+                                  entry.type === "signature";
+                                const isMultiMedia =
+                                  entry.type === "image_multi" || entry.type === "file_multi";
+                                const urls = isMultiMedia ? parseStringArray(entry.value) : [];
+                                return (
+                                  <div key={`${entry.label}-${idx}`}>
+                                    <span className="font-semibold text-plum-muted">
+                                      {entry.label}:{" "}
+                                    </span>
+                                    {isSingleImage ? (
+                                      <a
+                                        href={entry.value}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="font-semibold text-brand underline"
+                                      >
+                                        View / Download image
+                                      </a>
+                                    ) : entry.type === "file_single" || entry.type === "video" || entry.type === "audio" ? (
+                                      <a
+                                        href={entry.value}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="font-semibold text-brand underline"
+                                      >
+                                        Open / Download {entry.type.replace("_single", "")}
+                                      </a>
+                                    ) : isMultiMedia && urls.length > 0 ? (
+                                      <span className="inline-flex flex-wrap gap-2">
+                                        {urls.map((u, uIdx) => (
+                                          <a
+                                            key={`${u}-${uIdx}`}
+                                            href={u}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="font-semibold text-brand underline"
+                                          >
+                                            File #{uIdx + 1}
+                                          </a>
+                                        ))}
+                                      </span>
+                                    ) : (
+                                      <span>{entry.displayValue || entry.value}</span>
+                                    )}
+                                  </div>
+                                );
+                              })}
                             </div>
                           ) : null}
                           {selectedOptionEntries.length > 0 ? (

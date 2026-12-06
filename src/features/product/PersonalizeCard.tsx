@@ -1,178 +1,23 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { LedColor } from "@/config/product-details";
 import { animationConfig } from "@/config/motion";
 import {
+  evaluateFieldCondition,
   GIFT_WRAP_PRICE_INR,
-  type CustomizationField,
   type ProductCustomizationConfig,
 } from "@/config/personalization";
 import type { GiftWrapOption } from "@/lib/gift-wrap";
 import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/utils";
+import { DynamicFieldRenderer } from "./fields/DynamicFieldRenderer";
 
 export type UploadedCustomerPhoto = {
   url: string;
   name: string;
 };
-
-const DEFAULT_PHOTO_INFO =
-  "Max file size: 10 MB · Permitted file types: jpg, jpeg, png, webp, heic";
-
-function FieldInfoTooltip({ text }: { text: string }) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <span
-      className="relative inline-flex items-center"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-    >
-      <button
-        type="button"
-        aria-label={text}
-        onClick={() => setOpen((v) => !v)}
-        onBlur={() => setOpen(false)}
-        className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-plum-muted/80 text-[11px] font-bold text-white transition-colors hover:bg-brand"
-      >
-        i
-      </button>
-      <AnimatePresence>
-        {open ? (
-          <motion.span
-            role="tooltip"
-            initial={{ opacity: 0, y: 4, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 4, scale: 0.95 }}
-            transition={{ duration: 0.16, ease: animationConfig.ease.out }}
-            className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 w-56 -translate-x-1/2 rounded-[10px] bg-plum px-3 py-2 text-center font-body text-[11.5px] font-medium leading-snug text-white shadow-card"
-          >
-            {text}
-            <span className="absolute left-1/2 top-full -translate-x-1/2 border-4 border-transparent border-t-plum" />
-          </motion.span>
-        ) : null}
-      </AnimatePresence>
-    </span>
-  );
-}
-
-function CustomPhotoDropzone({
-  field,
-  uploaded,
-  uploading,
-  onUpload,
-  onRemove,
-}: {
-  field: CustomizationField;
-  uploaded?: UploadedCustomerPhoto;
-  uploading: boolean;
-  onUpload: (file: File) => void;
-  onRemove: () => void;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [dragging, setDragging] = useState(false);
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-center gap-1.5 font-body text-[13.5px] font-bold uppercase tracking-[0.04em] text-plum">
-        <span>{field.label}</span>
-        {field.required ? <span className="text-red-500">*</span> : null}
-        <FieldInfoTooltip text={field.info || DEFAULT_PHOTO_INFO} />
-      </div>
-
-      {uploaded ? (
-        <div className="flex items-center justify-between gap-3 rounded-[14px] border border-brand/35 bg-section/50 p-3">
-          <div className="flex min-w-0 items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={uploaded.url}
-              alt={uploaded.name || field.label}
-              className="h-14 w-14 shrink-0 rounded-[10px] border border-line bg-white object-cover"
-            />
-            <div className="min-w-0">
-              <p className="truncate font-body text-[13px] font-semibold text-plum">
-                {uploaded.name || "Uploaded photo"}
-              </p>
-              <p className="font-body text-[11.5px] font-semibold text-emerald-700">
-                ✓ Uploaded successfully
-              </p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              disabled={uploading}
-              onClick={() => inputRef.current?.click()}
-              className="rounded-full border border-line bg-white px-3 py-1 font-body text-[12px] font-semibold text-plum hover:border-brand hover:text-brand"
-            >
-              Change
-            </button>
-            <button
-              type="button"
-              disabled={uploading}
-              onClick={onRemove}
-              aria-label={`Remove ${field.label}`}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-line bg-white text-plum-muted hover:border-red-300 hover:bg-red-50 hover:text-red-600"
-            >
-              <Icon name="close" className="text-[15px]" />
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => !uploading && inputRef.current?.click()}
-          onKeyDown={(e) => {
-            if ((e.key === "Enter" || e.key === " ") && !uploading) {
-              e.preventDefault();
-              inputRef.current?.click();
-            }
-          }}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragging(false);
-            const file = e.dataTransfer.files?.[0];
-            if (file && !uploading) onUpload(file);
-          }}
-          className={cn(
-            "flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[14px] border-2 border-dashed px-4 py-5 text-center transition-colors",
-            dragging
-              ? "border-brand bg-section"
-              : "border-line bg-surface/60 hover:border-brand hover:bg-section/60",
-            uploading && "cursor-wait opacity-70",
-          )}
-        >
-          <span className="rounded-[8px] border border-brand/25 bg-brand/10 px-3.5 py-1.5 font-body text-[13px] font-semibold text-brand-dark">
-            {uploading ? "Uploading…" : "Choose file"}
-          </span>
-          <span className="font-body text-[12.5px] text-plum-muted">
-            or drop file to upload
-          </span>
-        </div>
-      )}
-
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) onUpload(file);
-          e.target.value = "";
-        }}
-      />
-    </div>
-  );
-}
 
 /**
  * PersonalizeCard — dynamically renders only the customer personalization
@@ -199,12 +44,8 @@ export function PersonalizeCard({
   onLedColorChange,
   notes,
   onNotesChange,
-  customPhotos = {},
-  customTexts = {},
-  uploadingFieldId = null,
-  onUploadFieldPhoto,
-  onRemoveFieldPhoto,
-  onCustomTextChange,
+  fieldValues = {},
+  onFieldValueChange,
   giftWrap = false,
   giftWrapPrice: giftWrapPriceProp,
   giftWrapOptions = [],
@@ -239,12 +80,8 @@ export function PersonalizeCard({
   onLedColorChange: (name: string) => void;
   notes: string;
   onNotesChange: (value: string) => void;
-  customPhotos?: Record<string, UploadedCustomerPhoto>;
-  customTexts?: Record<string, string>;
-  uploadingFieldId?: string | null;
-  onUploadFieldPhoto?: (fieldId: string, file: File) => void;
-  onRemoveFieldPhoto?: (fieldId: string) => void;
-  onCustomTextChange?: (fieldId: string, value: string) => void;
+  fieldValues?: Record<string, string>;
+  onFieldValueChange?: (fieldId: string, value: string) => void;
   giftWrap?: boolean;
   giftWrapPrice?: number;
   giftWrapOptions?: GiftWrapOption[];
@@ -273,14 +110,17 @@ export function PersonalizeCard({
   const ledStep = ledColors?.length ? nextStep() : 0;
   const notesStep = config.notes.enabled ? nextStep() : 0;
 
-  const customFields = config.fields ?? [];
+  const customFields = (config.fields ?? []).filter((f) => f.enabled !== false);
+  const visibleCustomFields = customFields.filter((f) =>
+    evaluateFieldCondition(f, fieldValues, customFields),
+  );
   const showGiftWrap = config.giftWrap?.enabled ?? true;
   const giftWrapPrice =
     giftWrapPriceProp ?? config.giftWrap?.priceInr ?? GIFT_WRAP_PRICE_INR;
   const showGiftMessage = config.giftMessage?.enabled ?? true;
 
   const hasAnyInputField =
-    customFields.length > 0 ||
+    visibleCustomFields.length > 0 ||
     config.photo.enabled ||
     config.text.enabled ||
     config.music.enabled ||
@@ -330,46 +170,17 @@ export function PersonalizeCard({
         </div>
       ) : null}
 
-      {/* Separate Custom Requirement Fields (e.g. Photo 1, Photo 2, Name 1, Name 2) */}
-      {customFields.length > 0 ? (
+      {/* Dynamic 32-Type Custom Input Fields */}
+      {visibleCustomFields.length > 0 ? (
         <div className="flex flex-col gap-3.5">
-          {customFields.map((field) =>
-            field.type === "photo" ? (
-              <CustomPhotoDropzone
-                key={field.id}
-                field={field}
-                uploaded={customPhotos[field.id]}
-                uploading={uploadingFieldId === field.id}
-                onUpload={(file) => onUploadFieldPhoto?.(field.id, file)}
-                onRemove={() => onRemoveFieldPhoto?.(field.id)}
-              />
-            ) : (
-              <div key={field.id} className="flex flex-col gap-1.5">
-                <label
-                  htmlFor={`custom-field-${field.id}`}
-                  className="flex flex-wrap items-center gap-1.5 font-body text-[13.5px] font-bold uppercase tracking-[0.04em] text-plum"
-                >
-                  <span>{field.label}</span>
-                  {field.required ? <span className="text-red-500">*</span> : null}
-                  <FieldInfoTooltip
-                    text={
-                      field.info ||
-                      `Enter up to ${field.maxLength ?? 40} characters for this engraving/print`
-                    }
-                  />
-                </label>
-                <input
-                  id={`custom-field-${field.id}`}
-                  type="text"
-                  maxLength={field.maxLength ?? 40}
-                  value={customTexts[field.id] ?? ""}
-                  onChange={(e) => onCustomTextChange?.(field.id, e.target.value)}
-                  placeholder={field.placeholder || `Enter ${field.label.toLowerCase()}`}
-                  className="w-full rounded-[12px] border border-line bg-white px-4 py-3 font-body text-[15px] text-plum shadow-soft outline-none transition-all placeholder:text-plum-muted/60 focus:border-brand focus:ring-2 focus:ring-brand/20"
-                />
-              </div>
-            ),
-          )}
+          {visibleCustomFields.map((field) => (
+            <DynamicFieldRenderer
+              key={field.id}
+              field={field}
+              value={fieldValues[field.id] ?? ""}
+              onChange={(val) => onFieldValueChange?.(field.id, val)}
+            />
+          ))}
         </div>
       ) : null}
 

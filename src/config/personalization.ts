@@ -8,6 +8,14 @@
  */
 
 import { normalizeGiftWrapOptions, type GiftWrapOption } from "@/lib/gift-wrap";
+import {
+  FIELD_TYPE_CATALOG,
+  normalizeCustomFields,
+  type CustomizationField,
+  type FieldInputType,
+} from "@/config/custom-fields";
+
+export * from "@/config/custom-fields";
 
 export const GIFT_WRAP_PRICE_INR = 30;
 
@@ -20,17 +28,7 @@ export type PersonalizationPresetId =
   | "photo-music"
   | "none";
 
-export type CustomizationFieldType = "photo" | "text";
-
-export type CustomizationField = {
-  id: string;
-  type: CustomizationFieldType;
-  label: string;
-  required: boolean;
-  info?: string;
-  placeholder?: string;
-  maxLength?: number;
-};
+export type CustomizationFieldType = FieldInputType;
 
 export type ProductColorOption = {
   name: string;
@@ -366,32 +364,40 @@ export function createConfigFromPreset(
         fields: [
           {
             id: "photo-1",
-            type: "photo",
+            key: "upload_eye_photo_1",
+            type: "image_single",
             label: "UPLOAD EYE PHOTO 1",
             required: true,
             info: "Max file size: 10 MB · Permitted file types: jpg, jpeg, png, webp, heic",
+            helpText: "Max file size: 10 MB · Permitted file types: jpg, jpeg, png, webp, heic",
           },
           {
             id: "photo-2",
-            type: "photo",
+            key: "upload_eye_photo_2",
+            type: "image_single",
             label: "UPLOAD EYE PHOTO 2",
             required: true,
             info: "Max file size: 10 MB · Permitted file types: jpg, jpeg, png, webp, heic",
+            helpText: "Max file size: 10 MB · Permitted file types: jpg, jpeg, png, webp, heic",
           },
           {
             id: "name-1",
+            key: "enter_name_1",
             type: "text",
             label: "ENTER NAME 1",
             required: true,
             maxLength: 40,
+            maxLimit: 40,
             placeholder: "Enter first name",
           },
           {
             id: "name-2",
+            key: "enter_name_2",
             type: "text",
             label: "ENTER NAME 2",
             required: true,
             maxLength: 40,
+            maxLimit: 40,
             placeholder: "Enter second name",
           },
         ],
@@ -741,58 +747,6 @@ export function resolveEffectiveOptionGroups(
   return groups;
 }
 
-export function normalizeCustomFields(raw: unknown): CustomizationField[] {
-  if (!Array.isArray(raw)) return [];
-  const seenIds = new Set<string>();
-  const fields: CustomizationField[] = [];
-  for (let i = 0; i < raw.length && fields.length < 15; i += 1) {
-    const entry = raw[i];
-    if (!entry || typeof entry !== "object") continue;
-    const f = entry as Record<string, unknown>;
-    const type: CustomizationFieldType = f.type === "photo" ? "photo" : "text";
-    const label =
-      typeof f.label === "string" && f.label.trim()
-        ? f.label.trim().slice(0, 80)
-        : type === "photo"
-          ? `UPLOAD PHOTO ${fields.length + 1}`
-          : `ENTER NAME ${fields.length + 1}`;
-
-    let id =
-      typeof f.id === "string" && f.id.trim()
-        ? f.id.trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40)
-        : `field-${i + 1}`;
-    if (!id || seenIds.has(id)) {
-      id = `field-${i + 1}`;
-      let suffix = 1;
-      while (seenIds.has(id)) {
-        suffix += 1;
-        id = `field-${i + 1}-${suffix}`;
-      }
-    }
-    seenIds.add(id);
-
-    const info =
-      typeof f.info === "string" && f.info.trim() ? f.info.trim().slice(0, 200) : undefined;
-    const placeholder =
-      type === "text" && typeof f.placeholder === "string" && f.placeholder.trim()
-        ? f.placeholder.trim().slice(0, 100)
-        : undefined;
-    const maxLength =
-      type === "text" ? clampInt(f.maxLength, 5, 200, 40) : undefined;
-
-    fields.push({
-      id,
-      type,
-      label,
-      required: typeof f.required === "boolean" ? f.required : true,
-      ...(info ? { info } : {}),
-      ...(placeholder ? { placeholder } : {}),
-      ...(maxLength ? { maxLength } : {}),
-    });
-  }
-  return fields;
-}
-
 export function normalizeCustomizationConfig(
   raw: unknown,
   fallback: ProductCustomizationConfig = DEFAULT_CUSTOMIZATION_CONFIG,
@@ -992,11 +946,15 @@ export function summarizeCustomizationConfig(config: ProductCustomizationConfig)
       parts.push(`${g.name} (${g.options.length})`);
     }
   }
-  if (config.fields && config.fields.length > 0) {
-    const photosCount = config.fields.filter((f) => f.type === "photo").length;
-    const textsCount = config.fields.filter((f) => f.type === "text").length;
-    if (photosCount > 0) parts.push(`${photosCount} Photo slot${photosCount === 1 ? "" : "s"}`);
-    if (textsCount > 0) parts.push(`${textsCount} Text slot${textsCount === 1 ? "" : "s"}`);
+  const enabledFields = (config.fields ?? []).filter((f) => f.enabled !== false);
+  if (enabledFields.length > 0) {
+    const labelMap = new Map(FIELD_TYPE_CATALOG.map((m) => [m.type, m.label]));
+    parts.push(`${enabledFields.length} Custom Input${enabledFields.length === 1 ? "" : "s"}`);
+    if (enabledFields.length <= 3) {
+      for (const f of enabledFields) {
+        parts.push(`${f.label} (${labelMap.get(f.type) ?? f.type})`);
+      }
+    }
   }
   if (config.requirements && config.requirements.length > 0) {
     parts.push(

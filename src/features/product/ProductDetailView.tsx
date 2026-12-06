@@ -5,9 +5,17 @@ import { useRouter } from "next/navigation";
 import type { Product } from "@/config/catalog";
 import type { ProductDetail } from "@/config/product-details";
 import {
+  computeFieldPriceDelta,
   DEFAULT_CUSTOMIZATION_CONFIG,
+  evaluateFieldCondition,
+  formatDynamicFieldDisplay,
+  getDefaultValueForField,
   hasAnyCustomizationInput,
+  isFieldValueFilled,
+  parseRepeatableRows,
+  parseStringArray,
   resolveEffectiveOptionGroups,
+  validateDynamicField,
 } from "@/config/personalization";
 import { productTrustBadges } from "@/config/product-details";
 import { motion } from "framer-motion";
@@ -80,9 +88,14 @@ export function ProductDetailView({
   const [uploadingAudio, setUploadingAudio] = useState(false);
   const [ledColor, setLedColor] = useState(detail.ledColors?.[0]?.name ?? "");
   const [notes, setNotes] = useState("");
-  const [customPhotos, setCustomPhotos] = useState<Record<string, UploadedCustomerPhoto>>({});
-  const [customTexts, setCustomTexts] = useState<Record<string, string>>({});
-  const [uploadingFieldId, setUploadingFieldId] = useState<string | null>(null);
+  const [fieldValues, setFieldValues] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    for (const field of customFields) {
+      const def = getDefaultValueForField(field);
+      if (def !== "") initial[field.id] = def;
+    }
+    return initial;
+  });
   const delivery = useDeliverySettings();
   const giftWrapSettings = useGiftWrapSettings();
   const effectiveGiftWrapPrice = config.giftWrap?.priceInr ?? giftWrapSettings.priceInr;
@@ -111,8 +124,12 @@ export function ProductDetailView({
     if (!chosen || chosen.inStock === false) return sum;
     return sum + (chosen.priceDeltaInr ?? 0);
   }, 0);
-  const livePrice = product.price + optionsAddon;
-  const liveCompareAt = product.compareAt + optionsAddon;
+  const customFieldsAddon = customFields.reduce((sum, field) => {
+    if (!evaluateFieldCondition(field, fieldValues, customFields)) return sum;
+    return sum + computeFieldPriceDelta(field, fieldValues[field.id]);
+  }, 0);
+  const livePrice = product.price + optionsAddon + customFieldsAddon;
+  const liveCompareAt = product.compareAt + optionsAddon + customFieldsAddon;
 
   const { rating, total } = detail.reviewSummary;
   const discount = discountPercent(livePrice, liveCompareAt);
@@ -170,47 +187,17 @@ export function ProductDetailView({
     }
   }
 
-  async function uploadFieldPhoto(fieldId: string, file: File) {
-    setUploadingFieldId(fieldId);
-    setValidationError(null);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: formData });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok || !payload.url) {
-        throw new Error(
-          payload.message || "Could not upload photo. Please try a JPG/PNG/WEBP under 10 MB.",
-        );
-      }
-      setCustomPhotos((prev) => ({
-        ...prev,
-        [fieldId]: { url: payload.url as string, name: file.name },
-      }));
-    } catch (err) {
-      setValidationError(
-        err instanceof Error ? err.message : "Could not upload photo. Please try again.",
-      );
-    } finally {
-      setUploadingFieldId(null);
-    }
-  }
-
   function validatePersonalization(): boolean {
-    if (uploadingPhoto || uploadingAudio || uploadingFieldId) {
+    if (uploadingPhoto || uploadingAudio) {
       setValidationError("Please wait a moment for your file upload to finish.");
       scrollToPersonalize();
       return false;
     }
     for (const field of customFields) {
-      if (!field.required) continue;
-      if (field.type === "photo" && !customPhotos[field.id]?.url) {
-        setValidationError(`Please upload "${field.label}" before adding to cart.`);
-        scrollToPersonalize();
-        return false;
-      }
-      if (field.type === "text" && !(customTexts[field.id] ?? "").trim()) {
-        setValidationError(`Please fill in "${field.label}" before adding to cart.`);
+      if (!evaluateFieldCondition(field, fieldValues, customFields)) continue;
+      const err = validateDynamicField(field, fieldValues[field.id]);
+      if (err) {
+        setValidationError(err);
         scrollToPersonalize();
         return false;
       }
@@ -238,23 +225,43 @@ export function ProductDetailView({
     if (!validatePersonalization()) return false;
 
     const customFieldEntries = customFields
+      .filter((field) => evaluateFieldCondition(field, fieldValues, customFields))
       .map((field) => {
-        const value =
-          field.type === "photo"
-            ? customPhotos[field.id]?.url ?? ""
-            : (customTexts[field.id] ?? "").trim();
-        return value ? { label: field.label, type: field.type, value } : null;
+        const val = fieldValues[field.id] ?? "";
+        if (!isFieldValueFilled(field, val)) return null;
+        return {
+          id: field.id,
+          key: field.key,
+          label: field.label,
+          type: field.type,
+          value: val,
+          displayValue: formatDynamicFieldDisplay(field, val),
+          showInPreview: field.showInPreview !== false,
+          showInCart: field.showInCart !== false,
+          showInOrderDetails: field.showInOrderDetails !== false,
+        };
       })
-      .filter((entry): entry is { label: string; type: "photo" | "text"; value: string } =>
-        Boolean(entry),
-      );
+      .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
 
-    const customPhotoUrls = customFieldEntries
-      .filter((e) => e.type === "photo")
-      .map((e) => e.value);
+    const customPhotoUrls: string[] = [];
+    for (const entry of customFieldEntries) {
+      if (entry.type === "image_single" || entry.type === "image_cropper" || entry.type === "signature") {
+        customPhotoUrls.push(entry.value);
+      } else if (entry.type === "image_multi") {
+        customPhotoUrls.push(...parseStringArray(entry.value));
+      } else if (entry.type === "repeatable_group") {
+        for (const row of parseRepeatableRows(entry.value)) {
+          for (const v of Object.values(row)) {
+            if (typeof v === "string" && (v.startsWith("/uploads/") || /^https?:\/\//i.test(v))) {
+              customPhotoUrls.push(v);
+            }
+          }
+        }
+      }
+    }
     const customTextSummary = customFieldEntries
-      .filter((e) => e.type === "text")
-      .map((e) => e.value)
+      .filter((e) => e.type === "text" || e.type === "textarea")
+      .map((e) => e.displayValue)
       .join(" · ");
 
     const photoUrls = [...customPhotoUrls, ...photos.map((p) => p.url)];
@@ -546,19 +553,9 @@ export function ProductDetailView({
                   onLedColorChange={setLedColor}
                   notes={notes}
                   onNotesChange={setNotes}
-                  customPhotos={customPhotos}
-                  customTexts={customTexts}
-                  uploadingFieldId={uploadingFieldId}
-                  onUploadFieldPhoto={(fieldId, file) => void uploadFieldPhoto(fieldId, file)}
-                  onRemoveFieldPhoto={(fieldId) =>
-                    setCustomPhotos((prev) => {
-                      const next = { ...prev };
-                      delete next[fieldId];
-                      return next;
-                    })
-                  }
-                  onCustomTextChange={(fieldId, val) => {
-                    setCustomTexts((prev) => ({ ...prev, [fieldId]: val }));
+                  fieldValues={fieldValues}
+                  onFieldValueChange={(fieldId, val) => {
+                    setFieldValues((prev) => ({ ...prev, [fieldId]: val }));
                     if (validationError) setValidationError(null);
                   }}
                   giftWrap={giftWrap}
@@ -915,8 +912,26 @@ export function ProductDetailView({
         productTitle={product.title}
         image={detail.previewImage}
         config={config}
-        photos={photos}
-        name={name}
+        photos={
+          photos.length > 0
+            ? photos
+            : customFields
+                .filter(
+                  (f) =>
+                    f.showInPreview !== false &&
+                    (f.type === "image_single" || f.type === "image_cropper") &&
+                    Boolean(fieldValues[f.id]),
+                )
+                .map((f) => ({ url: fieldValues[f.id], name: f.label }))
+        }
+        name={
+          name ||
+          customFields
+            .filter((f) => f.showInPreview !== false && (f.type === "text" || f.type === "textarea"))
+            .map((f) => fieldValues[f.id])
+            .filter(Boolean)
+            .join(" · ")
+        }
         musicText={musicText}
         audioUrl={audioUrl}
         ledColor={ledColor}
