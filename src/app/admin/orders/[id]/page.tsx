@@ -13,6 +13,7 @@ import {
   parseSubmittedCustomFields,
 } from "@/config/personalization";
 import { OrderStatusPanel } from "./OrderStatusPanel";
+import { OrderTrackingPanel } from "./OrderTrackingPanel";
 import { PrintOrderButton } from "./PrintOrderButton";
 
 export const metadata: Metadata = { title: "Admin · Order" };
@@ -461,6 +462,15 @@ export default async function AdminOrderDetailPage({
             orderId={order.id}
             currentStatus={order.status}
             allowedTransitions={allowedTransitions}
+          />
+
+          <OrderTrackingPanel
+            orderId={order.id}
+            initialCourierName={order.courierName}
+            initialTrackingNumber={order.trackingNumber}
+            initialTrackingUrl={order.trackingUrl}
+            initialRefundStatus={order.refundStatus}
+            initialRefundNotes={order.refundNotes}
           />
         </div>
       </div>

@@ -23,6 +23,8 @@ type CartState = {
   lines: CartLine[];
   /** saved-for-later bucket */
   saved: CartLine[];
+  couponCode: string | null;
+  couponDiscount: number;
   isOpen: boolean;
   open: () => void;
   close: () => void;
@@ -32,6 +34,8 @@ type CartState = {
   saveForLater: (id: string) => void;
   moveToCart: (id: string) => void;
   removeSaved: (id: string) => void;
+  setCoupon: (code: string, discount: number) => void;
+  clearCoupon: () => void;
   clear: () => void;
 };
 
@@ -40,6 +44,8 @@ export const useCartStore = create<CartState>()(
     (set, get) => ({
       lines: [],
       saved: [],
+      couponCode: "WRAP10",
+      couponDiscount: 100,
       isOpen: false,
       open: () => set({ isOpen: true }),
       close: () => set({ isOpen: false }),
@@ -80,9 +86,19 @@ export const useCartStore = create<CartState>()(
           };
         }),
       removeSaved: (id) => set((state) => ({ saved: state.saved.filter((l) => l.id !== id) })),
-      clear: () => set({ lines: [] }),
+      setCoupon: (code, discount) => set({ couponCode: code, couponDiscount: discount }),
+      clearCoupon: () => set({ couponCode: null, couponDiscount: 0 }),
+      clear: () => set({ lines: [], couponCode: null, couponDiscount: 0 }),
     }),
-    { name: "wrapurs-cart", partialize: (state) => ({ lines: state.lines, saved: state.saved }) },
+    {
+      name: "wrapurs-cart",
+      partialize: (state) => ({
+        lines: state.lines,
+        saved: state.saved,
+        couponCode: state.couponCode,
+        couponDiscount: state.couponDiscount,
+      }),
+    },
   ),
 );
 

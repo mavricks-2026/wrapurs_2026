@@ -12,6 +12,7 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { StoreAdminBar } from "@/components/layout/StoreAdminBar";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
+import { MarketingPopup } from "@/components/layout/MarketingPopup";
 import { CartDrawer } from "@/features/cart";
 
 // Editorial type system — see src/config/theme.ts for how the utilities map to these.
@@ -36,36 +37,51 @@ const mono = IBM_Plex_Mono({
   weight: ["400", "500", "600"],
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(site.url),
-  title: {
-    default: `${site.name} — ${site.tagline}`,
-    template: `%s | ${site.name}`,
-  },
-  description: site.description,
-  keywords: [
-    "personalized gifts",
-    "custom photo lamp",
-    "engraved gifts India",
-    "handcrafted keepsakes",
-    "photo frame gift",
-    "WrapUrs",
-  ],
-  openGraph: {
-    type: "website",
-    locale: site.locale,
-    siteName: site.name,
-    title: `${site.name} — ${site.tagline}`,
-    description: site.description,
-    url: site.url,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: `${site.name} — ${site.tagline}`,
-    description: site.description,
-  },
-  robots: { index: true, follow: true },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSiteSettings().catch(() => null);
+  const storeName = settings?.branding?.storeName || site.name;
+  const titleDefault = settings?.seo?.titleSuffix || `${site.name} — ${site.tagline}`;
+  const description = settings?.seo?.defaultDescription || site.description;
+  const keywords = settings?.seo?.keywords
+    ? settings.seo.keywords.split(",").map((k) => k.trim()).filter(Boolean)
+    : [
+        "personalized gifts",
+        "custom photo lamp",
+        "engraved gifts India",
+        "handcrafted keepsakes",
+        "photo frame gift",
+        "WrapUrs",
+      ];
+  const ogImage = settings?.seo?.ogImageUrl;
+  const favicon = settings?.branding?.faviconUrl;
+
+  return {
+    metadataBase: new URL(site.url),
+    title: {
+      default: titleDefault,
+      template: `%s | ${storeName}`,
+    },
+    description,
+    keywords,
+    ...(favicon ? { icons: { icon: favicon, apple: favicon } } : {}),
+    openGraph: {
+      type: "website",
+      locale: site.locale,
+      siteName: storeName,
+      title: titleDefault,
+      description,
+      url: site.url,
+      ...(ogImage ? { images: [{ url: ogImage }] } : {}),
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: titleDefault,
+      description,
+      ...(ogImage ? { images: [ogImage] } : {}),
+    },
+    robots: { index: true, follow: true },
+  };
+}
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -122,6 +138,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               <main id="main" className="overflow-x-clip">{children}</main>
               <SiteFooter />
               <WhatsAppButton />
+              <MarketingPopup marketing={settings.marketing} />
               {isAdmin ? <StoreAdminBar /> : null}
               <CartDrawer />
             </MotionProvider>

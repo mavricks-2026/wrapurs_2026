@@ -28,10 +28,12 @@ export type CartSummaryData = {
  */
 export function CartSummary({
   data,
+  couponError,
   onApplyCoupon,
   onRemoveCoupon,
 }: {
   data: CartSummaryData;
+  couponError?: string | null;
   onApplyCoupon: (code: string) => void;
   onRemoveCoupon: () => void;
 }) {
@@ -71,6 +73,9 @@ export function CartSummary({
         </div>
 
         <AnimatePresence initial={false}>
+          {couponError ? (
+            <p className="font-body text-[12px] font-medium text-rose-600">{couponError}</p>
+          ) : null}
           {data.couponCode ? (
             <motion.div
               initial={{ opacity: 0, y: -6 }}

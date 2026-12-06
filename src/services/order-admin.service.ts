@@ -1,5 +1,6 @@
 import { Prisma, type OrderStatus, type PaymentMethod, type PaymentProvider } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { logActivity } from "@/services/activity.service";
 
 /**
  * order-admin.service.ts — validated, admin-side access to orders.
@@ -56,6 +57,14 @@ export type OrderDetail = OrderListRow & {
   razorpayOrderId: string | null;
   razorpayPaymentId: string | null;
   paymentReference: string | null;
+  courierName: string | null;
+  trackingNumber: string | null;
+  trackingUrl: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  refundStatus: string | null;
+  refundNotes: string | null;
+  refundedAt: string | null;
   updatedAt: string;
   items: {
     id: string;
@@ -185,6 +194,14 @@ function toDetail(row: Prisma.OrderGetPayload<{ include: { items: true } }>): Or
     razorpayOrderId: row.razorpayOrderId,
     razorpayPaymentId: row.razorpayPaymentId,
     paymentReference: row.paymentReference,
+    courierName: row.courierName,
+    trackingNumber: row.trackingNumber,
+    trackingUrl: row.trackingUrl,
+    shippedAt: row.shippedAt ? row.shippedAt.toISOString() : null,
+    deliveredAt: row.deliveredAt ? row.deliveredAt.toISOString() : null,
+    refundStatus: row.refundStatus,
+    refundNotes: row.refundNotes,
+    refundedAt: row.refundedAt ? row.refundedAt.toISOString() : null,
     items: row.items.map((item) => ({
       id: item.id,
       slug: item.slug,
@@ -250,12 +267,111 @@ export async function updateOrderStatus(
 
     const updated = await prisma.order.update({
       where: { id },
-      data: { status: next },
-      select: { id: true, status: true },
+      data: {
+        status: next,
+        ...(next === "SHIPPED" ? { shippedAt: new Date() } : {}),
+        ...(next === "DELIVERED" ? { deliveredAt: new Date() } : {}),
+      },
+      select: { id: true, status: true, orderNumber: true },
     });
-    return { ok: true, data: updated };
+    await logActivity({
+      action: "ORDER_STATUS",
+      entityType: "ORDER",
+      entityId: updated.id,
+      summary: `Order ${updated.orderNumber} moved from ${current.status} to ${next}`,
+    });
+    return { ok: true, data: { id: updated.id, status: updated.status } };
   } catch (e) {
     return mapError(e) as Result<{ id: string; status: OrderStatus }>;
+  }
+}
+
+export async function updateOrderTrackingAndRefund(
+  id: string,
+  input: {
+    courierName?: string | null;
+    trackingNumber?: string | null;
+    trackingUrl?: string | null;
+    refundStatus?: string | null;
+    refundNotes?: string | null;
+  },
+): Promise<Result<{ id: string }>> {
+  if (!id.trim()) return { ok: false, status: 400, error: "invalid_body" };
+  try {
+    const updated = await prisma.order.update({
+      where: { id },
+      data: {
+        ...(input.courierName !== undefined ? { courierName: input.courierName?.trim() || null } : {}),
+        ...(input.trackingNumber !== undefined ? { trackingNumber: input.trackingNumber?.trim() || null } : {}),
+        ...(input.trackingUrl !== undefined ? { trackingUrl: input.trackingUrl?.trim() || null } : {}),
+        ...(input.refundStatus !== undefined
+          ? {
+              refundStatus: input.refundStatus?.trim() || null,
+              refundedAt: input.refundStatus === "REFUNDED" ? new Date() : undefined,
+            }
+          : {}),
+        ...(input.refundNotes !== undefined ? { refundNotes: input.refundNotes?.trim() || null } : {}),
+      },
+      select: { id: true, orderNumber: true },
+    });
+    await logActivity({
+      action: "ORDER_UPDATE",
+      entityType: "ORDER",
+      entityId: updated.id,
+      summary: `Updated tracking/refund info for order ${updated.orderNumber}`,
+    });
+    return { ok: true, data: { id: updated.id } };
+  } catch (e) {
+    return mapError(e) as Result<{ id: string }>;
+  }
+}
+
+export async function getDashboardRevenueAndTasks() {
+  try {
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const [orders, draftProductCount, lowStockCount] = await Promise.all([
+      prisma.order.findMany({
+        select: { paid: true, status: true, amounts: true, createdAt: true },
+      }),
+      prisma.product.count({ where: { status: "DRAFT" } }),
+      prisma.inventory.count({
+        where: { trackQuantity: true, quantity: { lte: 5 } },
+      }),
+    ]);
+
+    let paidRevenueInr = 0;
+    let revenue30dInr = 0;
+    let pendingPaymentCount = 0;
+
+    for (const o of orders) {
+      const total = totalFromAmounts(o.amounts);
+      if (o.paid && o.status !== "CANCELLED") {
+        paidRevenueInr += total;
+        if (o.createdAt >= thirtyDaysAgo) {
+          revenue30dInr += total;
+        }
+      } else if (!o.paid && o.status !== "CANCELLED") {
+        pendingPaymentCount += 1;
+      }
+    }
+
+    return {
+      paidRevenueInr,
+      revenue30dInr,
+      pendingPaymentCount,
+      draftProductCount,
+      lowStockCount,
+      totalOrdersCount: orders.length,
+    };
+  } catch {
+    return {
+      paidRevenueInr: 0,
+      revenue30dInr: 0,
+      pendingPaymentCount: 0,
+      draftProductCount: 0,
+      lowStockCount: 0,
+      totalOrdersCount: 0,
+    };
   }
 }
 

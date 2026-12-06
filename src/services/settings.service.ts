@@ -34,12 +34,90 @@ export type HomepageVideoItem = {
   badge?: string;
 };
 
+export type HomeSectionKey =
+  | "hero"
+  | "categories"
+  | "trending"
+  | "videos"
+  | "howItWorks"
+  | "testimonials"
+  | "trustBadges";
+
+export type HomeSectionItem = {
+  key: HomeSectionKey;
+  label: string;
+  enabled: boolean;
+};
+
+export type FaqItem = {
+  question: string;
+  answer: string;
+};
+
 export type SiteSettings = {
   theme: {
     brandColor: string;
     brandDarkColor: string;
     surfaceBg: string;
     sectionBg: string;
+    fontPreset?: "playfair-inter" | "cormorant-dm" | "poppins-clean";
+    buttonRadius?: "pill" | "rounded" | "square";
+  };
+  branding: {
+    storeName: string;
+    tagline: string;
+    logoUrl: string;
+    faviconUrl: string;
+  };
+  footer: {
+    bio: string;
+    address: string;
+    instagramUrl: string;
+    facebookUrl: string;
+    youtubeUrl: string;
+    showNewsletter: boolean;
+  };
+  homeLayout: {
+    sections: HomeSectionItem[];
+    trendingTitle: string;
+    trendingHighlight: string;
+  };
+  seo: {
+    titleSuffix: string;
+    defaultDescription: string;
+    keywords: string;
+    ogImageUrl: string;
+  };
+  marketing: {
+    popupEnabled: boolean;
+    popupTitle: string;
+    popupBody: string;
+    popupCouponCode: string;
+    popupCtaLabel: string;
+    popupCtaHref: string;
+    popupImageUrl: string;
+  };
+  maintenance: {
+    enabled: boolean;
+    headline: string;
+    message: string;
+    returnNote: string;
+  };
+  policies: {
+    privacyBody: string;
+    shippingBody: string;
+    termsBody: string;
+    refundBody: string;
+  };
+  faq: {
+    title: string;
+    items: FaqItem[];
+  };
+  notifications: {
+    emailOrderPlaced: boolean;
+    emailOrderShipped: boolean;
+    emailOrderDelivered: boolean;
+    whatsappTemplate: string;
   };
   hero: {
     title: string;
@@ -106,6 +184,94 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     brandDarkColor: colors.brandDark,
     surfaceBg: colors.surfaceBg,
     sectionBg: colors.sectionBg,
+    fontPreset: "playfair-inter",
+    buttonRadius: "pill",
+  },
+  branding: {
+    storeName: site.name,
+    tagline: site.tagline,
+    logoUrl: "",
+    faviconUrl: "",
+  },
+  footer: {
+    bio: "Handcrafted personalized photo frames, glowing memory lamps, and bespoke hampers crafted uniquely for your loved ones.",
+    address: "Studio WrapUrs, India",
+    instagramUrl: "",
+    facebookUrl: "",
+    youtubeUrl: "",
+    showNewsletter: true,
+  },
+  homeLayout: {
+    sections: [
+      { key: "hero", label: "Hero Banner Carousel", enabled: true },
+      { key: "categories", label: "Bespoke Categories", enabled: true },
+      { key: "trending", label: "Trending Keepsakes", enabled: true },
+      { key: "videos", label: "Shoppable Video Reels", enabled: true },
+      { key: "howItWorks", label: "How It Works", enabled: true },
+      { key: "testimonials", label: "Customer Testimonials", enabled: true },
+      { key: "trustBadges", label: "Trust & Guarantee Badges", enabled: true },
+    ],
+    trendingTitle: "Trending Keepsakes",
+    trendingHighlight: "Keepsakes",
+  },
+  seo: {
+    titleSuffix: "WrapUrs — Personalized Gifts & Keepsakes",
+    defaultDescription:
+      "Handcrafted personalized photo lamps, engraved jewelry, memory frames, and bespoke gift hampers delivered across India.",
+    keywords: "personalized gifts, photo lamp, custom gift hamper, wrapurs",
+    ogImageUrl: "",
+  },
+  marketing: {
+    popupEnabled: false,
+    popupTitle: "Welcome to WrapUrs ✨",
+    popupBody: "Enjoy flat ₹100 off your first personalized keepsake order.",
+    popupCouponCode: "WRAP10",
+    popupCtaLabel: "Shop Personalized Gifts",
+    popupCtaHref: "/shop",
+    popupImageUrl: "",
+  },
+  maintenance: {
+    enabled: false,
+    headline: "We're Crafting Something Special",
+    message: "Our storefront is briefly undergoing scheduled updates. We'll be right back!",
+    returnNote: "Need urgent order help? Reach us on WhatsApp.",
+  },
+  policies: {
+    privacyBody:
+      "We respect your privacy. Customer photos, messages, and contact details are used solely to craft and deliver your personalized keepsake.",
+    shippingBody:
+      "All personalized gifts are handcrafted to order and dispatched within 2–4 business days. Standard delivery across India takes 3–7 business days.",
+    termsBody:
+      "By placing an order on WrapUrs, you confirm that uploaded photos and custom text do not infringe third-party rights.",
+    refundBody:
+      "Because each item is custom-crafted to order, cancellations are accepted within 12 hours of ordering. Damaged or defective items are replaced free of charge.",
+  },
+  faq: {
+    title: "Frequently Asked Questions",
+    items: [
+      {
+        question: "How long does personalization & delivery take?",
+        answer:
+          "Most keepsakes are handcrafted within 2–3 business days and delivered across India in 3–6 business days.",
+      },
+      {
+        question: "Can I preview or change my photo after ordering?",
+        answer:
+          "Yes! Contact us on WhatsApp with your Order Number within 6 hours of placing the order and our design team will assist.",
+      },
+      {
+        question: "Do you include a gift message and hide the invoice price?",
+        answer:
+          "Yes, you can enable Gift Wrap and add a handwritten gift message right on the product page or cart.",
+      },
+    ],
+  },
+  notifications: {
+    emailOrderPlaced: true,
+    emailOrderShipped: true,
+    emailOrderDelivered: true,
+    whatsappTemplate:
+      "Hi {{name}}, your WrapUrs order #{{orderNumber}} has been {{status}}! Track here: {{trackingUrl}}",
   },
   hero: {
     title: hero.title,
@@ -289,6 +455,15 @@ export async function getSiteSettings(): Promise<SiteSettings> {
     const map = new Map(rows.map((r) => [r.key, r.value as unknown]));
 
     const theme = (map.get("theme") as Partial<SiteSettings["theme"]>) ?? {};
+    const branding = (map.get("branding") as Partial<SiteSettings["branding"]>) ?? {};
+    const footer = (map.get("footer") as Partial<SiteSettings["footer"]>) ?? {};
+    const homeLayout = (map.get("homeLayout") as Partial<SiteSettings["homeLayout"]>) ?? {};
+    const seo = (map.get("seo") as Partial<SiteSettings["seo"]>) ?? {};
+    const marketing = (map.get("marketing") as Partial<SiteSettings["marketing"]>) ?? {};
+    const maintenance = (map.get("maintenance") as Partial<SiteSettings["maintenance"]>) ?? {};
+    const policies = (map.get("policies") as Partial<SiteSettings["policies"]>) ?? {};
+    const faq = (map.get("faq") as Partial<SiteSettings["faq"]>) ?? {};
+    const notifications = (map.get("notifications") as Partial<SiteSettings["notifications"]>) ?? {};
     const heroContent = (map.get("hero") as Partial<SiteSettings["hero"]>) ?? {};
     const announcement = (map.get("announcement") as Partial<SiteSettings["announcement"]>) ?? {};
     const contact = (map.get("contact") as Partial<SiteSettings["contact"]>) ?? {};
@@ -300,6 +475,31 @@ export async function getSiteSettings(): Promise<SiteSettings> {
 
     memorySettings = {
       theme: { ...DEFAULT_SETTINGS.theme, ...memorySettings.theme, ...theme },
+      branding: { ...DEFAULT_SETTINGS.branding, ...memorySettings.branding, ...branding },
+      footer: { ...DEFAULT_SETTINGS.footer, ...memorySettings.footer, ...footer },
+      homeLayout: {
+        ...DEFAULT_SETTINGS.homeLayout,
+        ...memorySettings.homeLayout,
+        ...homeLayout,
+        sections: Array.isArray(homeLayout.sections)
+          ? homeLayout.sections
+          : memorySettings.homeLayout.sections,
+      },
+      seo: { ...DEFAULT_SETTINGS.seo, ...memorySettings.seo, ...seo },
+      marketing: { ...DEFAULT_SETTINGS.marketing, ...memorySettings.marketing, ...marketing },
+      maintenance: { ...DEFAULT_SETTINGS.maintenance, ...memorySettings.maintenance, ...maintenance },
+      policies: { ...DEFAULT_SETTINGS.policies, ...memorySettings.policies, ...policies },
+      faq: {
+        ...DEFAULT_SETTINGS.faq,
+        ...memorySettings.faq,
+        ...faq,
+        items: Array.isArray(faq.items) ? faq.items : memorySettings.faq.items,
+      },
+      notifications: {
+        ...DEFAULT_SETTINGS.notifications,
+        ...memorySettings.notifications,
+        ...notifications,
+      },
       hero: normalizeHero({
         ...DEFAULT_SETTINGS.hero,
         ...heroContent,
@@ -359,6 +559,34 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
 
   // Update memory cache immediately
   if (input.theme) memorySettings.theme = { ...memorySettings.theme, ...input.theme };
+  if (input.branding) memorySettings.branding = { ...memorySettings.branding, ...input.branding };
+  if (input.footer) memorySettings.footer = { ...memorySettings.footer, ...input.footer };
+  if (input.homeLayout) {
+    memorySettings.homeLayout = {
+      ...memorySettings.homeLayout,
+      ...input.homeLayout,
+      sections: Array.isArray(input.homeLayout.sections)
+        ? input.homeLayout.sections
+        : memorySettings.homeLayout.sections,
+    };
+  }
+  if (input.seo) memorySettings.seo = { ...memorySettings.seo, ...input.seo };
+  if (input.marketing) memorySettings.marketing = { ...memorySettings.marketing, ...input.marketing };
+  if (input.maintenance) memorySettings.maintenance = { ...memorySettings.maintenance, ...input.maintenance };
+  if (input.policies) memorySettings.policies = { ...memorySettings.policies, ...input.policies };
+  if (input.faq) {
+    memorySettings.faq = {
+      ...memorySettings.faq,
+      ...input.faq,
+      items: Array.isArray(input.faq.items) ? input.faq.items : memorySettings.faq.items,
+    };
+  }
+  if (input.notifications) {
+    memorySettings.notifications = {
+      ...memorySettings.notifications,
+      ...input.notifications,
+    };
+  }
   if (normalizedHero) memorySettings.hero = normalizedHero;
   if (input.announcement) memorySettings.announcement = { ...memorySettings.announcement, ...input.announcement };
   if (input.contact) memorySettings.contact = { ...memorySettings.contact, ...input.contact };
@@ -495,6 +723,30 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
           create: { key: "giftWrap", value: val },
         })
       );
+    }
+
+    const extraKeys = [
+      "branding",
+      "footer",
+      "homeLayout",
+      "seo",
+      "marketing",
+      "maintenance",
+      "policies",
+      "faq",
+      "notifications",
+    ] as const;
+    for (const key of extraKeys) {
+      if (input[key]) {
+        const val = memorySettings[key] as unknown as Prisma.InputJsonValue;
+        promises.push(
+          prisma.setting.upsert({
+            where: { key },
+            update: { value: val },
+            create: { key, value: val },
+          }),
+        );
+      }
     }
 
     if (promises.length > 0) {

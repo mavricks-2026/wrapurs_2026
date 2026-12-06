@@ -1,3 +1,5 @@
+import { auth } from "@/auth";
+import { MaintenanceScreen } from "@/components/layout/MaintenanceScreen";
 import { WaveDivider } from "@/components/ui/WaveDivider";
 import { getAllCategories } from "@/services/category.service";
 import { getMergedProducts, getTrendingProducts } from "@/services/product.service";
@@ -19,12 +21,23 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function HomePage() {
-  const [dbCategories, trending, allProducts, siteSettings] = await Promise.all([
+  const [session, dbCategories, trending, allProducts, siteSettings] = await Promise.all([
+    auth().catch(() => null),
     getAllCategories(),
     getTrendingProducts(),
     getMergedProducts(),
     getSiteSettings(),
   ]);
+
+  const isAdmin = session?.user?.role === "ADMIN";
+  if (siteSettings.maintenance?.enabled && !isAdmin) {
+    return (
+      <MaintenanceScreen
+        maintenance={siteSettings.maintenance}
+        storeName={siteSettings.branding?.storeName || "WrapUrs"}
+      />
+    );
+  }
 
   const categoryTiles = dbCategories.map((category) => ({
     name: category.title,
@@ -35,31 +48,60 @@ export default async function HomePage() {
   const showVideos =
     siteSettings.videoSection.enabled && siteSettings.videoSection.items.length > 0;
 
-  return (
-    <>
-      <Hero settings={siteSettings.hero} />
-      <WaveDivider />
-      {/* Falls back to the demo tiles inside CategoryGrid when the DB list is empty. */}
-      <CategoryGrid
-        categories={categoryTiles.length > 0 ? [...categoryTiles, allGiftsTile] : undefined}
-      />
-      <WaveDivider flip />
-      <TrendingProducts products={trending} />
-      {showVideos ? (
-        <>
-          <WaveDivider />
-          <VideoShowcase settings={siteSettings.videoSection} products={allProducts} />
-        </>
-      ) : null}
-      {!siteSettings.videoSection.hideHowItWorks ? (
-        <>
-          <WaveDivider />
-          <HowItWorks />
-        </>
-      ) : null}
-      <WaveDivider flip />
-      <Testimonials />
-      <Newsletter />
-    </>
-  );
+  const sections = siteSettings.homeLayout?.sections ?? [];
+  const enabledSet = new Set(sections.filter((s) => s.enabled).map((s) => s.key));
+  const orderedKeys = sections.length > 0
+    ? sections.map((s) => s.key)
+    : (["hero", "categories", "trending", "videos", "howItWorks", "testimonials", "trustBadges"] as const);
+
+  const renderSection = (key: string, idx: number) => {
+    if (sections.length > 0 && !enabledSet.has(key as never)) return null;
+    switch (key) {
+      case "hero":
+        return <Hero key={key} settings={siteSettings.hero} />;
+      case "categories":
+        return (
+          <div key={key}>
+            <WaveDivider />
+            <CategoryGrid
+              categories={categoryTiles.length > 0 ? [...categoryTiles, allGiftsTile] : undefined}
+            />
+          </div>
+        );
+      case "trending":
+        return (
+          <div key={key}>
+            <WaveDivider flip={idx % 2 === 1} />
+            <TrendingProducts products={trending} />
+          </div>
+        );
+      case "videos":
+        return showVideos ? (
+          <div key={key}>
+            <WaveDivider />
+            <VideoShowcase settings={siteSettings.videoSection} products={allProducts} />
+          </div>
+        ) : null;
+      case "howItWorks":
+        return !siteSettings.videoSection.hideHowItWorks ? (
+          <div key={key}>
+            <WaveDivider />
+            <HowItWorks />
+          </div>
+        ) : null;
+      case "testimonials":
+        return (
+          <div key={key}>
+            <WaveDivider flip />
+            <Testimonials />
+          </div>
+        );
+      case "trustBadges":
+        return <Newsletter key={key} />;
+      default:
+        return null;
+    }
+  };
+
+  return <>{orderedKeys.map((key, idx) => renderSection(key, idx))}</>;
 }

@@ -40,6 +40,11 @@ enum OptionType {
   UPLOAD
 }
 
+enum CouponDiscountType {
+  FLAT
+  PERCENT
+}
+
 enum PaymentProvider {
   RAZORPAY
   COD
@@ -234,6 +239,14 @@ model Order {
   paymentReference  String?
   amounts           Json
   currency          String          @default("INR")
+  courierName       String?
+  trackingNumber    String?
+  trackingUrl       String?
+  shippedAt         DateTime?
+  deliveredAt       DateTime?
+  refundStatus      String?
+  refundNotes       String?
+  refundedAt        DateTime?
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
 
@@ -302,4 +315,47 @@ model UploadedFile {
   data      Bytes
   size      Int
   createdAt DateTime @default(now())
+}
+
+model Coupon {
+  id             String             @id @default(uuid())
+  code           String             @unique
+  description    String?
+  discountType   CouponDiscountType @default(FLAT)
+  amount         Int
+  minOrderInr    Int                @default(0)
+  maxDiscountInr Int?
+  startsAt       DateTime?
+  expiresAt      DateTime?
+  usageLimit     Int?
+  usedCount      Int                @default(0)
+  isActive       Boolean            @default(true)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([code])
+}
+
+model CustomizationTemplate {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  config      Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ActivityLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actorEmail String?
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType])
+  @@index([createdAt])
 }

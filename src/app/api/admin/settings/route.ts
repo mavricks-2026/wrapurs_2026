@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/services/admin/guard";
+import { logActivity } from "@/services/activity.service";
 import { getSiteSettings, updateSiteSettings, type SiteSettings } from "@/services/settings.service";
 
 export const runtime = "nodejs";
@@ -31,6 +32,11 @@ export async function POST(request: Request) {
 
     const input = (body ?? {}) as Partial<SiteSettings>;
     const updated = await updateSiteSettings(input);
+    await logActivity({
+      action: "UPDATE",
+      entityType: "SETTINGS",
+      summary: `Updated store settings (${Object.keys(input).join(", ") || "general"})`,
+    });
 
     // Safely attempt cache revalidation
     try {

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { auth } from "@/auth";
-import { getAdminOverviewStats } from "@/services/order-admin.service";
+import {
+  getAdminOverviewStats,
+  getDashboardRevenueAndTasks,
+} from "@/services/order-admin.service";
 import { formatPrice } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Admin Dashboard" };
@@ -15,7 +18,11 @@ const STATUS_BADGE: Record<string, { label: string; style: string }> = {
 };
 
 export default async function AdminDashboardPage() {
-  const [session, stats] = await Promise.all([auth(), getAdminOverviewStats()]);
+  const [session, stats, rev] = await Promise.all([
+    auth(),
+    getAdminOverviewStats(),
+    getDashboardRevenueAndTasks(),
+  ]);
   const name = session?.user?.name ?? "Admin";
 
   return (
@@ -103,6 +110,63 @@ export default async function AdminDashboardPage() {
             {stats.categoryCount}
           </p>
           <p className="mt-2 text-[12px] text-plum-muted">Manage collections →</p>
+        </Link>
+      </section>
+
+      {/* Revenue & Action Queue */}
+      <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+        <Link
+          href="/admin/reports"
+          className="rounded-[20px] border border-line bg-white p-4 shadow-soft transition-colors hover:border-brand"
+        >
+          <p className="text-[12px] font-bold uppercase tracking-wide text-plum-muted">
+            Total Paid Revenue
+          </p>
+          <p className="mt-1 font-display text-[28px] leading-none text-emerald-700">
+            {formatPrice(rev.paidRevenueInr)}
+          </p>
+          <p className="mt-2 text-[12px] text-plum-muted">View sales reports →</p>
+        </Link>
+
+        <Link
+          href="/admin/reports"
+          className="rounded-[20px] border border-line bg-white p-4 shadow-soft transition-colors hover:border-brand"
+        >
+          <p className="text-[12px] font-bold uppercase tracking-wide text-plum-muted">
+            30-Day Sales
+          </p>
+          <p className="mt-1 font-display text-[28px] leading-none text-plum">
+            {formatPrice(rev.revenue30dInr)}
+          </p>
+          <p className="mt-2 text-[12px] text-plum-muted">{rev.totalOrdersCount} total orders</p>
+        </Link>
+
+        <Link
+          href="/admin/payments"
+          className="rounded-[20px] border border-line bg-white p-4 shadow-soft transition-colors hover:border-brand"
+        >
+          <p className="text-[12px] font-bold uppercase tracking-wide text-plum-muted">
+            Pending Payments
+          </p>
+          <p className="mt-1 font-display text-[28px] leading-none text-amber-700">
+            {rev.pendingPaymentCount}
+          </p>
+          <p className="mt-2 text-[12px] text-plum-muted">COD &amp; unpaid orders →</p>
+        </Link>
+
+        <Link
+          href="/admin/products?status=DRAFT"
+          className="rounded-[20px] border border-line bg-white p-4 shadow-soft transition-colors hover:border-brand"
+        >
+          <p className="text-[12px] font-bold uppercase tracking-wide text-plum-muted">
+            Pending Tasks
+          </p>
+          <p className="mt-1 font-display text-[28px] leading-none text-plum">
+            {rev.draftProductCount + rev.lowStockCount}
+          </p>
+          <p className="mt-2 text-[12px] text-plum-muted">
+            {rev.draftProductCount} drafts · {rev.lowStockCount} low stock
+          </p>
         </Link>
       </section>
 
@@ -208,6 +272,38 @@ export default async function AdminDashboardPage() {
               Fine-tune brand colors, WhatsApp number, email, and announcement bar.
             </p>
           </Link>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <Link
+              href="/admin/coupons"
+              className="rounded-xl border border-line bg-surface/60 px-3 py-2 text-[12.5px] font-semibold text-plum hover:border-brand hover:text-brand"
+            >
+              🎟 Coupons
+            </Link>
+            <Link
+              href="/admin/customers"
+              className="rounded-xl border border-line bg-surface/60 px-3 py-2 text-[12.5px] font-semibold text-plum hover:border-brand hover:text-brand"
+            >
+              👥 Customers
+            </Link>
+            <Link
+              href="/admin/payments"
+              className="rounded-xl border border-line bg-surface/60 px-3 py-2 text-[12.5px] font-semibold text-plum hover:border-brand hover:text-brand"
+            >
+              💳 Payments
+            </Link>
+            <Link
+              href="/admin/reports"
+              className="rounded-xl border border-line bg-surface/60 px-3 py-2 text-[12.5px] font-semibold text-plum hover:border-brand hover:text-brand"
+            >
+              📊 Reports &amp; CSV
+            </Link>
+            <Link
+              href="/admin/activity"
+              className="col-span-2 rounded-xl border border-line bg-surface/60 px-3 py-2 text-[12.5px] font-semibold text-plum hover:border-brand hover:text-brand"
+            >
+              📜 Activity &amp; Audit Logs
+            </Link>
+          </div>
         </section>
       </div>
     </div>

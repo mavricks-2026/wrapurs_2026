@@ -1,20 +1,25 @@
 import type { Metadata } from "next";
-import { PagePlaceholder } from "@/components/layout/PagePlaceholder";
+import { Container } from "@/components/ui/Container";
+import { getSiteSettings } from "@/services/settings.service";
 
 export const metadata: Metadata = { title: "Privacy Policy" };
+export const dynamic = "force-dynamic";
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const settings = await getSiteSettings();
   return (
-    <PagePlaceholder
-      eyebrow="Policies"
-      title="Privacy Policy"
-      highlight="Privacy"
-      icon="shield"
-      description="How we handle your data — especially the photos and names you upload for personalization — is documented in Milestone 8."
-      milestone="Milestone 8"
-      breadcrumbs={[{ label: "Privacy Policy" }]}
-      ctaHref="/"
-      ctaLabel="Back to Home"
-    />
+    <div className="w-full bg-surface py-14">
+      <Container className="max-w-3xl">
+        <div className="rounded-3xl border border-line bg-white p-8 shadow-card">
+          <span className="inline-block rounded-full bg-section px-3.5 py-1 text-[12px] font-bold uppercase tracking-wider text-brand-dark">
+            Policies
+          </span>
+          <h1 className="mt-3 font-display text-[36px] text-plum">Privacy Policy</h1>
+          <div className="mt-5 whitespace-pre-line font-body text-[15px] leading-relaxed text-plum-muted">
+            {settings.policies.privacyBody}
+          </div>
+        </div>
+      </Container>
+    </div>
   );
 }

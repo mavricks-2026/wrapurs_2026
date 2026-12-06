@@ -1,6 +1,7 @@
 import { Prisma, type ProductStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { logActivity } from "@/services/activity.service";
 import { catalog } from "@/config/catalog";
 import {
   DEFAULT_CUSTOMIZATION_CONFIG,
@@ -42,6 +43,10 @@ export type ProductInput = {
   badge: string | null;
   /** Optional product showcase video URL (/uploads/..., .mp4, or YouTube URL). */
   videoUrl: string | null;
+  longDescription: string[];
+  features: string[];
+  care: string[];
+  offers: string[];
   /** Customer personalization requirements (photo, name/text, music, notes). */
   customizationConfig: ProductCustomizationConfig;
 };
@@ -59,6 +64,10 @@ export type ProductAdminRow = {
   homeOrder: number | null;
   badge: string | null;
   videoUrl: string | null;
+  longDescription: string[];
+  features: string[];
+  care: string[];
+  offers: string[];
   customizationConfig: ProductCustomizationConfig;
   updatedAt: string;
   categories: { id: string; name: string; slug: string; parentId: string | null }[];
@@ -97,6 +106,10 @@ const SELECT = {
   homeOrder: true,
   badge: true,
   videoUrl: true,
+  longDescription: true,
+  features: true,
+  care: true,
+  offers: true,
   customizationConfig: true,
   updatedAt: true,
   categories: {
@@ -124,6 +137,10 @@ function toAdminRow(row: ProductWithRelations): ProductAdminRow {
     homeOrder: row.homeOrder,
     badge: row.badge,
     videoUrl: row.videoUrl,
+    longDescription: row.longDescription,
+    features: row.features,
+    care: row.care,
+    offers: row.offers,
     customizationConfig: normalizeCustomizationConfig(
       row.customizationConfig,
       DEFAULT_CUSTOMIZATION_CONFIG,
@@ -273,6 +290,15 @@ export async function parseProductInput(raw: unknown): Promise<Result<ProductInp
     videoUrl = trimmed || null;
   }
 
+  const parseStringArray = (val: unknown) =>
+    Array.isArray(val)
+      ? val
+          .filter((x): x is string => typeof x === "string")
+          .map((x) => x.trim())
+          .filter(Boolean)
+          .slice(0, 30)
+      : [];
+
   const customizationConfig = normalizeCustomizationConfig(
     body.customizationConfig,
     DEFAULT_CUSTOMIZATION_CONFIG,
@@ -294,6 +320,10 @@ export async function parseProductInput(raw: unknown): Promise<Result<ProductInp
       homeOrder,
       badge,
       videoUrl,
+      longDescription: parseStringArray(body.longDescription),
+      features: parseStringArray(body.features),
+      care: parseStringArray(body.care),
+      offers: parseStringArray(body.offers),
       customizationConfig,
     },
   };
@@ -401,6 +431,10 @@ export async function createProduct(
         homeOrder: input.homeOrder,
         badge: input.badge,
         videoUrl: input.videoUrl,
+        longDescription: input.longDescription,
+        features: input.features,
+        care: input.care,
+        offers: input.offers,
         customizationConfig: input.customizationConfig as unknown as Prisma.InputJsonValue,
         categories: {
           create: input.categoryIds.map((categoryId) => ({ categoryId })),
@@ -417,6 +451,12 @@ export async function createProduct(
       select: SELECT,
     });
     revalidateProductPages();
+    await logActivity({
+      action: "CREATE",
+      entityType: "PRODUCT",
+      entityId: created.id,
+      summary: `Created product "${created.title}" (${created.status})`,
+    });
     return { ok: true, data: toAdminRow(created) };
   } catch (e) {
     return mapError(e) as Result<ProductAdminRow>;
@@ -451,6 +491,10 @@ export async function updateProduct(
           homeOrder: input.homeOrder,
           badge: input.badge,
           videoUrl: input.videoUrl,
+          longDescription: input.longDescription,
+          features: input.features,
+          care: input.care,
+          offers: input.offers,
           customizationConfig: input.customizationConfig as unknown as Prisma.InputJsonValue,
         },
       });
@@ -477,6 +521,12 @@ export async function updateProduct(
 
     if (!updated) return { ok: false, status: 404, error: "not_found" };
     revalidateProductPages();
+    await logActivity({
+      action: "UPDATE",
+      entityType: "PRODUCT",
+      entityId: updated.id,
+      summary: `Updated product "${updated.title}" (${updated.status})`,
+    });
     return { ok: true, data: toAdminRow(updated) };
   } catch (e) {
     return mapError(e) as Result<ProductAdminRow>;
@@ -485,12 +535,100 @@ export async function updateProduct(
 
 export async function deleteProduct(id: string): Promise<Result<{ id: string }>> {
   try {
-    const current = await prisma.product.findUnique({ where: { id }, select: { id: true } });
+    const current = await prisma.product.findUnique({ where: { id }, select: { id: true, title: true } });
     if (!current) return { ok: false, status: 404, error: "not_found" };
     await prisma.product.delete({ where: { id } });
     revalidateProductPages();
+    await logActivity({
+      action: "DELETE",
+      entityType: "PRODUCT",
+      entityId: id,
+      summary: `Deleted product "${current.title}"`,
+    });
     return { ok: true, data: { id } };
   } catch (e) {
     return mapError(e) as Result<{ id: string }>;
+  }
+}
+
+export async function duplicateProduct(id: string): Promise<Result<ProductAdminRow>> {
+  try {
+    const source = await prisma.product.findUnique({ where: { id }, select: SELECT });
+    if (!source) return { ok: false, status: 404, error: "not_found" };
+
+    const baseSlug = `${source.slug}-copy`;
+    let candidateSlug = baseSlug;
+    let suffix = 2;
+    while (await prisma.product.findUnique({ where: { slug: candidateSlug }, select: { id: true } })) {
+      candidateSlug = `${baseSlug}-${suffix}`;
+      suffix += 1;
+    }
+
+    const created = await prisma.product.create({
+      data: {
+        title: `${source.title} (Copy)`,
+        slug: candidateSlug,
+        description: source.description,
+        priceInr: source.priceInr,
+        compareAtInr: source.compareAtInr,
+        status: "DRAFT",
+        tags: source.tags,
+        isFeatured: false,
+        homeOrder: null,
+        badge: source.badge,
+        videoUrl: source.videoUrl,
+        longDescription: source.longDescription,
+        features: source.features,
+        care: source.care,
+        offers: source.offers,
+        customizationConfig: source.customizationConfig as Prisma.InputJsonValue,
+        categories: {
+          create: source.categories.map((c) => ({ categoryId: c.category.id })),
+        },
+        images: {
+          create: source.images.map((img, index) => ({
+            url: img.url,
+            alt: img.alt,
+            isPrimary: img.isPrimary,
+            sortOrder: index,
+          })),
+        },
+      },
+      select: SELECT,
+    });
+
+    revalidateProductPages();
+    await logActivity({
+      action: "DUPLICATE",
+      entityType: "PRODUCT",
+      entityId: created.id,
+      summary: `Duplicated "${source.title}" into "${created.title}"`,
+    });
+    return { ok: true, data: toAdminRow(created) };
+  } catch (e) {
+    return mapError(e) as Result<ProductAdminRow>;
+  }
+}
+
+export async function toggleProductStatus(
+  id: string,
+  status: ProductStatus,
+): Promise<Result<ProductAdminRow>> {
+  try {
+    const updated = await prisma.product.update({
+      where: { id },
+      data: { status },
+      select: SELECT,
+    });
+    revalidateProductPages();
+    await logActivity({
+      action: "STATUS",
+      entityType: "PRODUCT",
+      entityId: updated.id,
+      summary: `Set "${updated.title}" status to ${status}`,
+    });
+    return { ok: true, data: toAdminRow(updated) };
+  } catch (e) {
+    return mapError(e) as Result<ProductAdminRow>;
   }
 }

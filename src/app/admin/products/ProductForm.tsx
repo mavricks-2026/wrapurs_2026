@@ -48,6 +48,10 @@ export type ProductFormState = {
   homeOrder: string;
   badge: string;
   videoUrl: string;
+  longDescriptionText: string;
+  featuresText: string;
+  careText: string;
+  offersText: string;
   customizationConfig: ProductCustomizationConfig;
 };
 
@@ -65,6 +69,10 @@ export const EMPTY_PRODUCT_FORM: ProductFormState = {
   homeOrder: "",
   badge: "",
   videoUrl: "",
+  longDescriptionText: "",
+  featuresText: "",
+  careText: "",
+  offersText: "",
   customizationConfig: DEFAULT_CUSTOMIZATION_CONFIG,
 };
 
@@ -98,6 +106,10 @@ export function toProductForm(row: ProductAdminRow): ProductFormState {
     homeOrder: row.homeOrder === null ? "" : String(row.homeOrder),
     badge: row.badge ?? "",
     videoUrl: row.videoUrl ?? "",
+    longDescriptionText: (row.longDescription ?? []).join("\n"),
+    featuresText: (row.features ?? []).join("\n"),
+    careText: (row.care ?? []).join("\n"),
+    offersText: (row.offers ?? []).join("\n"),
     customizationConfig: row.customizationConfig ?? DEFAULT_CUSTOMIZATION_CONFIG,
   };
 }
@@ -133,6 +145,22 @@ export function toProductPayload(form: ProductFormState) {
     homeOrder,
     badge: form.badge.trim(),
     videoUrl: form.videoUrl.trim(),
+    longDescription: form.longDescriptionText
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    features: form.featuresText
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    care: form.careText
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    offers: form.offersText
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean),
     customizationConfig: form.customizationConfig,
   };
 }
@@ -996,6 +1024,54 @@ export function ProductForm({
             />
           )
         ) : null}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-3 rounded-[14px] border border-line bg-white/70 p-3">
+        <legend className="px-1 text-[12.5px] font-bold text-plum-muted">
+          Product Details, Highlights &amp; Care (One item per line)
+        </legend>
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+            Detailed Story / Paragraphs
+            <textarea
+              rows={3}
+              value={form.longDescriptionText}
+              onChange={(e) => setForm((prev) => ({ ...prev, longDescriptionText: e.target.value }))}
+              placeholder="Each line becomes a paragraph on the product page…"
+              className="rounded-[10px] border border-line bg-white px-3 py-2 text-[13px] text-plum outline-none focus:border-brand"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+            Key Features / Highlights
+            <textarea
+              rows={3}
+              value={form.featuresText}
+              onChange={(e) => setForm((prev) => ({ ...prev, featuresText: e.target.value }))}
+              placeholder="Handcrafted archival acrylic&#10;Includes warm LED base"
+              className="rounded-[10px] border border-line bg-white px-3 py-2 text-[13px] text-plum outline-none focus:border-brand"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+            Care Instructions
+            <textarea
+              rows={2}
+              value={form.careText}
+              onChange={(e) => setForm((prev) => ({ ...prev, careText: e.target.value }))}
+              placeholder="Wipe gently with microfiber cloth"
+              className="rounded-[10px] border border-line bg-white px-3 py-2 text-[13px] text-plum outline-none focus:border-brand"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+            Product Offers / Perks
+            <textarea
+              rows={2}
+              value={form.offersText}
+              onChange={(e) => setForm((prev) => ({ ...prev, offersText: e.target.value }))}
+              placeholder="Free gift message included"
+              className="rounded-[10px] border border-line bg-white px-3 py-2 text-[13px] text-plum outline-none focus:border-brand"
+            />
+          </label>
+        </div>
       </fieldset>
 
       <fieldset className="flex flex-col gap-3 rounded-[14px] border border-line bg-white/70 p-3">

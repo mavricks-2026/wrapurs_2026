@@ -58,6 +58,8 @@ export function CheckoutView({
   const router = useRouter();
 
   const lines = useCartStore((s) => s.lines);
+  const couponCode = useCartStore((s) => s.couponCode);
+  const couponDiscount = useCartStore((s) => s.couponDiscount);
   const clearCart = useCartStore((s) => s.clear);
   const placeOrder = useOrderStore((s) => s.placeOrder);
   // Guards against double-submits (double click / re-entrancy while a request
@@ -102,7 +104,7 @@ export function CheckoutView({
   const selectedPayment = getPaymentMethod(method);
   const codFee = selectedPayment?.fee ?? 0;
   const freeDelivery = subtotal >= cartContent.freeDeliveryThreshold;
-  const couponAmount = cartContent.coupon.amount;
+  const couponAmount = couponCode ? Math.min(couponDiscount, subtotal) : 0;
 
   const totals = useMemo<PriceAsideData>(() => {
     const delivery = freeDelivery ? 0 : cartContent.deliveryFee;
@@ -111,7 +113,7 @@ export function CheckoutView({
       lineCount,
       mrpTotal,
       discountTotal,
-      couponCode: cartContent.coupon.code,
+      couponCode,
       couponAmount,
       deliveryFee: cartContent.deliveryFee,
       freeDelivery,
@@ -119,7 +121,7 @@ export function CheckoutView({
       total,
       savings: discountTotal + couponAmount,
     };
-  }, [couponAmount, codFee, discountTotal, freeDelivery, lineCount, mrpTotal, subtotal]);
+  }, [couponAmount, couponCode, codFee, discountTotal, freeDelivery, lineCount, mrpTotal, subtotal]);
 
   if (!mounted || (!accountEmail && sessionStatus === "loading")) return <CheckoutSkeleton />;
   if (!accountEmail) return <CheckoutSkeleton />;
@@ -168,6 +170,7 @@ export function CheckoutView({
       body: JSON.stringify({
         email: accountEmail,
         method,
+        couponCode,
         address: {
           name: address?.name ?? accountName,
           mobile: address?.mobile ?? "",
@@ -244,7 +247,7 @@ export function CheckoutView({
         mrp: mrpTotal,
         discount: discountTotal,
         coupon: couponAmount,
-        couponCode: cartContent.coupon.code,
+        couponCode: couponCode ?? undefined,
         delivery: freeDelivery ? 0 : cartContent.deliveryFee,
         codFee,
         total: totals.total,

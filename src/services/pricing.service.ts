@@ -9,6 +9,7 @@ import { getPaymentMethod, type PaymentMethodId } from "@/config/payments";
 import { resolveProductForPricing } from "@/services/product.service";
 import { getSiteSettings } from "@/services/settings.service";
 import { site } from "@/config/site";
+import { validateAndCalculateCoupon } from "@/services/coupon.service";
 
 /**
  * pricing.service.ts — the ONE trusted, server-side price calculator.
@@ -88,6 +89,7 @@ function normalizeStringMap(value: unknown): Record<string, string> | null {
 export async function priceRawLines(
   rawLines: RawLine[],
   methodId: PaymentMethodId,
+  couponCode?: string | null,
 ): Promise<PriceResult> {
   if (!Array.isArray(rawLines) || rawLines.length === 0)
     return { ok: false, kind: "invalid", detail: "Your cart is empty." };
@@ -229,7 +231,9 @@ export async function priceRawLines(
     (n, l) => n + l.qty * Math.max(0, (l.compareAtInr ?? l.unitPriceInr) - l.unitPriceInr),
     0,
   );
-  const coupon = cartContent.coupon.amount;
+  const couponResult = await validateAndCalculateCoupon(couponCode, subtotal);
+  const coupon = couponResult.valid ? couponResult.discountInr : 0;
+  const resolvedCouponCode = couponResult.valid ? couponResult.code : null;
   const delivery = subtotal >= cartContent.freeDeliveryThreshold ? 0 : cartContent.deliveryFee;
   const total = Math.max(0, subtotal - coupon) + delivery + codFee;
 
@@ -241,7 +245,7 @@ export async function priceRawLines(
         mrp,
         discount,
         coupon,
-        couponCode: cartContent.coupon.code,
+        couponCode: resolvedCouponCode,
         delivery,
         codFee,
         total,

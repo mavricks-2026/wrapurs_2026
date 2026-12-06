@@ -16,7 +16,12 @@ export function AdminNav({ placedOrderCount = 0 }: { placedOrderCount?: number }
     },
     { href: "/admin/products", label: "Products", badge: null },
     { href: "/admin/categories", label: "Categories", badge: null },
-    { href: "/admin/settings", label: "Theme & Banner", badge: null },
+    { href: "/admin/coupons", label: "Coupons", badge: null },
+    { href: "/admin/customers", label: "Customers", badge: null },
+    { href: "/admin/payments", label: "Payments", badge: null },
+    { href: "/admin/reports", label: "Reports", badge: null },
+    { href: "/admin/activity", label: "Activity", badge: null },
+    { href: "/admin/settings", label: "Settings", badge: null },
   ];
 
   return (

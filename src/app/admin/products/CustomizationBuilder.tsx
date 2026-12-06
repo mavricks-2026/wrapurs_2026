@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   createConfigFromPreset,
   GIFT_WRAP_PRICE_INR,
@@ -55,6 +55,43 @@ export function CustomizationBuilder({
   const [newWrapName, setNewWrapName] = useState("");
   const [newWrapColorHex, setNewWrapColorHex] = useState("#B96CB4");
   const [newWrapImageUrl, setNewWrapImageUrl] = useState("");
+  const [savedTemplates, setSavedTemplates] = useState<
+    { id: string; name: string; config: ProductCustomizationConfig }[]
+  >([]);
+  const [templateName, setTemplateName] = useState("");
+  const [templateBusy, setTemplateBusy] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/admin/templates")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.templates) setSavedTemplates(data.templates);
+      })
+      .catch(() => {});
+  }, []);
+
+  async function saveAsTemplate() {
+    const name = templateName.trim();
+    if (!name) return;
+    setTemplateBusy(true);
+    try {
+      const res = await fetch("/api/admin/templates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, config: value }),
+      });
+      const data = await res.json();
+      if (res.ok && data.template) {
+        setSavedTemplates((prev) => [
+          data.template,
+          ...prev.filter((t) => t.id !== data.template.id),
+        ]);
+        setTemplateName("");
+      }
+    } finally {
+      setTemplateBusy(false);
+    }
+  }
 
   const customWrapOptions = value.giftWrap?.options ?? [];
 
@@ -266,6 +303,54 @@ export function CustomizationBuilder({
             </button>
           );
         })}
+      </div>
+
+      {/* Saved Reusable Templates */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line/80 bg-section/40 px-3 py-2">
+        <span className="text-[11.5px] font-bold uppercase tracking-wide text-plum-muted">
+          Saved Templates:
+        </span>
+        {savedTemplates.length > 0 ? (
+          <select
+            defaultValue=""
+            onChange={(e) => {
+              const tpl = savedTemplates.find((t) => t.id === e.target.value);
+              if (tpl?.config) {
+                onChange(tpl.config);
+              }
+              e.target.value = "";
+            }}
+            className={fieldClasses}
+          >
+            <option value="" disabled>
+              Apply saved template…
+            </option>
+            {savedTemplates.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="text-[11.5px] text-plum-muted">None saved yet</span>
+        )}
+        <div className="ml-auto flex items-center gap-1.5">
+          <input
+            type="text"
+            value={templateName}
+            onChange={(e) => setTemplateName(e.target.value)}
+            placeholder="Template name…"
+            className={fieldClasses}
+          />
+          <button
+            type="button"
+            disabled={templateBusy || !templateName.trim()}
+            onClick={saveAsTemplate}
+            className="rounded-full border border-brand px-3 py-1 text-[11.5px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
+          >
+            {templateBusy ? "Saving…" : "Save as Template"}
+          </button>
+        </div>
       </div>
 
       {/* Summary strip */}

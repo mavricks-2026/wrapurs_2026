@@ -37,7 +37,11 @@ export function CartView({ suggested, trending }: { suggested: Product[]; trendi
   const discountTotal = useCartStore(selectDiscountTotal);
   const subtotal = useCartStore(selectSubtotal);
 
-  const [couponCode, setCouponCode] = useState<string | null>(cartContent.coupon.code);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const couponCode = useCartStore((s) => s.couponCode);
+  const couponDiscount = useCartStore((s) => s.couponDiscount);
+  const setCoupon = useCartStore((s) => s.setCoupon);
+  const clearCoupon = useCartStore((s) => s.clearCoupon);
   const [isGift, setIsGift] = useState(false);
   const [giftMessage, setGiftMessage] = useState("");
 
@@ -47,7 +51,7 @@ export function CartView({ suggested, trending }: { suggested: Product[]; trendi
   if (!lines.length) return <EmptyCart trending={trending} />;
 
   const freeDelivery = subtotal >= cartContent.freeDeliveryThreshold;
-  const couponAmount = couponCode ? cartContent.coupon.amount : 0;
+  const couponAmount = couponCode ? Math.min(couponDiscount, subtotal) : 0;
   const total = Math.max(0, subtotal - couponAmount) + (freeDelivery ? 0 : cartContent.deliveryFee);
   const savings = discountTotal + couponAmount;
 
@@ -63,9 +67,27 @@ export function CartView({ suggested, trending }: { suggested: Product[]; trendi
     savings,
   };
 
-  function applyCoupon(code: string) {
-    if (code.trim().toUpperCase() === cartContent.coupon.code) {
-      setCouponCode(cartContent.coupon.code);
+  async function applyCoupon(code: string) {
+    setCouponError(null);
+    const trimmed = code.trim().toUpperCase();
+    if (!trimmed) {
+      setCouponError("Enter a coupon code.");
+      return;
+    }
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: trimmed, subtotal }),
+      });
+      const data = await res.json();
+      if (data.valid) {
+        setCoupon(data.code, data.discountInr);
+      } else {
+        setCouponError(data.message ?? "Invalid coupon code.");
+      }
+    } catch {
+      setCouponError("Unable to validate coupon right now.");
     }
   }
 
@@ -110,8 +132,12 @@ export function CartView({ suggested, trending }: { suggested: Product[]; trendi
             <Reveal from="left">
               <CartSummary
                 data={summary}
+                couponError={couponError}
                 onApplyCoupon={applyCoupon}
-                onRemoveCoupon={() => setCouponCode(null)}
+                onRemoveCoupon={() => {
+                  setCouponError(null);
+                  clearCoupon();
+                }}
               />
             </Reveal>
           </aside>

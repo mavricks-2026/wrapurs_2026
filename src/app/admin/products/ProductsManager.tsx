@@ -74,6 +74,49 @@ export function ProductsManager({
     void send(`/api/admin/products/${row.id}`, "DELETE");
   }
 
+  async function handleDuplicate(row: ProductAdminRow) {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/admin/products/${row.id}/duplicate`, {
+        method: "POST",
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        setError(payload.detail ?? payload.error ?? "Could not duplicate product.");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError("Could not reach the server. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleToggleStatus(row: ProductAdminRow) {
+    const nextStatus = row.status === "ACTIVE" ? "DRAFT" : "ACTIVE";
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/admin/products/${row.id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        setError(payload.detail ?? payload.error ?? "Could not update status.");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError("Could not reach the server. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function renderEditForm(row: ProductAdminRow) {
     return (
       <ProductForm
@@ -204,7 +247,23 @@ export function ProductsManager({
                   </span>
                 )}
 
-                <div className="flex justify-end gap-2 border-t border-line/60 pt-2">
+                <div className="flex flex-wrap justify-end gap-2 border-t border-line/60 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleStatus(row)}
+                    disabled={busy}
+                    className="rounded-full border border-line px-3 py-1.5 text-[12px] font-semibold text-plum-muted transition-colors hover:border-brand hover:text-brand disabled:opacity-50"
+                  >
+                    {row.status === "ACTIVE" ? "Unpublish" : "Publish"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDuplicate(row)}
+                    disabled={busy}
+                    className="rounded-full border border-line px-3 py-1.5 text-[12px] font-semibold text-plum transition-colors hover:border-brand hover:text-brand disabled:opacity-50"
+                  >
+                    Duplicate
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -288,13 +347,17 @@ export function ProductsManager({
                       ) : null}
                     </td>
                     <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStatus(row)}
+                        disabled={busy}
+                        title="Click to toggle ACTIVE / DRAFT"
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide transition-opacity hover:opacity-80 ${
                           PRODUCT_STATUS_STYLES[row.status] ?? "bg-gray-100 text-gray-600"
                         }`}
                       >
                         {row.status}
-                      </span>
+                      </button>
                     </td>
                     <td className="max-w-[240px] px-4 py-3">
                       {row.categories.length > 0 ? (
@@ -318,6 +381,14 @@ export function ProductsManager({
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleDuplicate(row)}
+                          disabled={busy}
+                          className="rounded-full border border-line px-3 py-1.5 text-[12px] font-semibold text-plum transition-colors hover:border-brand hover:text-brand disabled:opacity-50"
+                        >
+                          Duplicate
+                        </button>
                         <button
                           type="button"
                           onClick={() => {

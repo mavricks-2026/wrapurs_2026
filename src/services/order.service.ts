@@ -66,6 +66,7 @@ export type CreateOrderInput = {
   address: OrderAddressInput;
   method: PaymentMethodId;
   lines: CreateOrderLine[];
+  couponCode?: string | null;
 };
 
 export type CreatedOrder = {
@@ -176,6 +177,7 @@ export function parseCreateOrderInput(raw: unknown): Result<CreateOrderInput> {
       },
       method: method.id,
       lines,
+      couponCode: clean(body.couponCode, 40),
     },
   };
 }
@@ -197,7 +199,7 @@ function mapError(e: unknown): Result<never> {
  * Order and its OrderItems are written in a single atomic nested create.
  */
 export async function createOrder(input: CreateOrderInput): Promise<Result<CreatedOrder>> {
-  const priced = await priceRawLines(input.lines, input.method);
+  const priced = await priceRawLines(input.lines, input.method, input.couponCode);
   if (!priced.ok) {
     // A required database read failed → retryable server error; never fall back
     // to a different product or an incorrect price.
@@ -270,6 +272,35 @@ export async function createOrder(input: CreateOrderInput): Promise<Result<Creat
           _count: { select: { items: true } },
         },
       });
+
+      // Atomic stock decrement for tracked inventory products
+      for (const line of priced.data.lines) {
+        const pid = productIdBySlug.get(line.slug);
+        if (!pid) continue;
+        const inv = await prisma.inventory.findUnique({
+          where: { productId: pid },
+          select: { trackQuantity: true, quantity: true },
+        });
+        if (inv?.trackQuantity) {
+          const updated = await prisma.inventory.updateMany({
+            where: { productId: pid, trackQuantity: true, quantity: { gte: line.qty } },
+            data: { quantity: { decrement: line.qty } },
+          });
+          if (updated.count === 0) {
+            await prisma.order.delete({ where: { id: order.id } }).catch(() => {});
+            return validation(`"${line.title}" does not have enough stock available.`);
+          }
+        }
+      }
+
+      if (priced.data.amounts.couponCode) {
+        await prisma.coupon
+          .updateMany({
+            where: { code: priced.data.amounts.couponCode },
+            data: { usedCount: { increment: 1 } },
+          })
+          .catch(() => {});
+      }
 
       return {
         ok: true,

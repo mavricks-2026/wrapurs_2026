@@ -3,6 +3,7 @@ import { getSiteSettings } from "@/services/settings.service";
 import { getAllCategoryRows } from "@/services/category.service";
 import { getMergedProducts } from "@/services/product.service";
 import { SettingsManager, type HeroLinkOption } from "./SettingsManager";
+import { StorefrontControlsManager } from "./StorefrontControlsManager";
 
 export const metadata: Metadata = { title: "Admin · Main Screen & Theme" };
 
@@ -37,6 +38,7 @@ export default async function AdminSettingsPage() {
 
       <div className="mt-8">
         <SettingsManager initialSettings={settings} linkOptions={linkOptions} />
+        <StorefrontControlsManager initialSettings={settings} />
       </div>
     </div>
   );
