@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { motion } from "framer-motion";
 import { cartContent } from "@/config/cart";
-import { checkoutContent, demoAccount, savedAddresses as defaultAddresses, type SavedAddress } from "@/config/checkout";
+import { checkoutContent, savedAddresses as defaultAddresses, type SavedAddress } from "@/config/checkout";
 import {
   paymentsContent,
   getEnabledPaymentMethods,
@@ -47,7 +47,13 @@ const enabledMethods = getEnabledPaymentMethods({ cod: features.cod, razorpay: f
  * and verifies the payment server-side, before routing to the confirmation
  * page with the persisted order id. Cash on Delivery is persisted unpaid.
  */
-export function CheckoutView({ demoPayments }: { demoPayments: boolean }) {
+export function CheckoutView({
+  demoPayments,
+  user,
+}: {
+  demoPayments: boolean;
+  user?: { name: string; email: string };
+}) {
   const mounted = useMounted();
   const router = useRouter();
 
@@ -63,12 +69,12 @@ export function CheckoutView({ demoPayments }: { demoPayments: boolean }) {
   const discountTotal = useCartStore(selectDiscountTotal);
   const subtotal = useCartStore(selectSubtotal);
 
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
   const accountStore = useAccountStore();
-  const accountEmail = session?.user?.email;
-  const accountName = session?.user?.name;
+  const accountEmail = session?.user?.email ?? user?.email ?? "";
+  const accountName = session?.user?.name ?? user?.name ?? "";
   const accountAddresses = useMemo(
-    () => resolveAddresses(accountStore, accountEmail),
+    () => resolveAddresses(accountStore, accountEmail || undefined),
     [accountStore, accountEmail],
   );
   const addAddressToStore = useAccountStore((s) => s.addAddress);
@@ -80,6 +86,12 @@ export function CheckoutView({ demoPayments }: { demoPayments: boolean }) {
   const [redirecting, setRedirecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [address, setAddress] = useState<SavedAddress | null>(defaultAddresses[0] ?? null);
+
+  useEffect(() => {
+    if (sessionStatus === "unauthenticated" && !user?.email) {
+      router.replace("/login?callbackUrl=/checkout");
+    }
+  }, [router, sessionStatus, user?.email]);
 
   // Prefer the account's default address once the session hydrates.
   useEffect(() => {
@@ -109,7 +121,8 @@ export function CheckoutView({ demoPayments }: { demoPayments: boolean }) {
     };
   }, [couponAmount, codFee, discountTotal, freeDelivery, lineCount, mrpTotal, subtotal]);
 
-  if (!mounted) return <CheckoutSkeleton />;
+  if (!mounted || (!accountEmail && sessionStatus === "loading")) return <CheckoutSkeleton />;
+  if (!accountEmail) return <CheckoutSkeleton />;
 
   if (!lines.length && !redirecting) {
     return (
@@ -153,11 +166,11 @@ export function CheckoutView({ demoPayments }: { demoPayments: boolean }) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: accountEmail ?? demoAccount.email,
+        email: accountEmail,
         method,
         address: {
-          name: address?.name ?? accountName ?? demoAccount.name,
-          mobile: address?.mobile ?? demoAccount.mobile,
+          name: address?.name ?? accountName,
+          mobile: address?.mobile ?? "",
           line1: address?.line1 ?? "",
           line2: address?.line2 ?? null,
           city: address?.city ?? "",
@@ -198,7 +211,7 @@ export function CheckoutView({ demoPayments }: { demoPayments: boolean }) {
     setRedirecting(true);
     placeOrder({
       id: orderId,
-      email: accountEmail ?? demoAccount.email,
+      email: accountEmail,
       items: lines.map((l) => ({
         id: l.id,
         title: l.title,
@@ -210,8 +223,8 @@ export function CheckoutView({ demoPayments }: { demoPayments: boolean }) {
         personalization: l.personalization,
       })),
       address: {
-        name: address?.name ?? accountName ?? demoAccount.name,
-        mobile: address?.mobile ?? demoAccount.mobile,
+        name: address?.name ?? accountName,
+        mobile: address?.mobile ?? "",
         line1: address?.line1 ?? "",
         line2: address?.line2,
         city: address?.city ?? "",
@@ -319,7 +332,7 @@ export function CheckoutView({ demoPayments }: { demoPayments: boolean }) {
         order_id: created.orderId,
         prefill: {
           name: address.name,
-          email: accountEmail ?? demoAccount.email,
+          email: accountEmail,
           contact: address.mobile,
         },
         notes: { method },
@@ -364,7 +377,7 @@ export function CheckoutView({ demoPayments }: { demoPayments: boolean }) {
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           {/* Form column */}
           <div className="flex flex-col gap-5 lg:col-span-8">
-            <AccountCard signedIn={Boolean(accountEmail)} name={accountName ?? demoAccount.name} email={accountEmail ?? demoAccount.email} mobile={demoAccount.mobile} />
+            <AccountCard signedIn name={accountName || "Customer"} email={accountEmail} mobile={address?.mobile ?? ""} />
             <AddressSection
               selected={address}
               onSelect={setAddress}
@@ -390,6 +403,7 @@ export function CheckoutView({ demoPayments }: { demoPayments: boolean }) {
               placing={placing}
               error={error}
               demoPayments={demoPayments}
+              customerName={address?.name || accountName || "Customer"}
               onPay={handlePay}
             />
           </div>

@@ -212,10 +212,16 @@ export async function createOrder(input: CreateOrderInput): Promise<Result<Creat
   // Best-effort link to a catalogue product row (nullable until the storefront
   // itself is DB-backed). Matched on slug, never on a client-supplied id.
   const slugs = priced.data.lines.map((line) => line.slug);
-  const dbProducts = await prisma.product.findMany({
-    where: { slug: { in: slugs } },
-    select: { id: true, slug: true },
-  });
+  const [dbProducts, dbUser] = await Promise.all([
+    prisma.product.findMany({
+      where: { slug: { in: slugs } },
+      select: { id: true, slug: true },
+    }),
+    prisma.user.findUnique({
+      where: { email: input.email.trim().toLowerCase() },
+      select: { id: true },
+    }),
+  ]);
   const productIdBySlug = new Map(dbProducts.map((p) => [p.slug, p.id]));
 
   const addressJson = input.address as unknown as Prisma.InputJsonValue;
@@ -226,6 +232,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Result<Creat
       const order = await prisma.order.create({
         data: {
           orderNumber: newOrderNumber(),
+          userId: dbUser?.id ?? null,
           email: input.email,
           status: "PLACED",
           address: addressJson,

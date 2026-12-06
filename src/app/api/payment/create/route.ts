@@ -10,6 +10,7 @@
  */
 
 import { NextResponse } from "next/server";
+import { auth } from "@/auth";
 import {
   attachGatewayOrderId,
   getOrderPaymentContext,
@@ -23,6 +24,14 @@ type Body = {
 };
 
 export async function POST(request: Request) {
+  const session = await auth();
+  if (!session?.user?.email) {
+    return NextResponse.json(
+      { ok: false, error: "Please sign in to start payment." },
+      { status: 401 },
+    );
+  }
+
   let body: Body;
   try {
     body = (await request.json()) as Body;
@@ -43,6 +52,13 @@ export async function POST(request: Request) {
     );
   }
   const order = context.data;
+
+  if (
+    session.user.role !== "ADMIN" &&
+    order.email.toLowerCase() !== session.user.email.toLowerCase()
+  ) {
+    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
+  }
 
   if (order.paid) {
     return NextResponse.json({ ok: false, error: "This order is already paid." }, { status: 409 });

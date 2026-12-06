@@ -21,8 +21,9 @@ export const authContent = {
     forgot: "Forgot password?",
     noAccount: "New to WrapUrs?",
     registerLink: "Create an account",
-    guest: "Continue as guest",
-    guestHint: "You can still check out as a guest — sign in only to track orders later.",
+    guest: "Continue shopping",
+    guestHint: "Browse freely without signing in — sign in only when you are ready to buy.",
+    checkoutNotice: "Sign in or create an account to complete your purchase — your cart stays saved.",
   },
   signUp: {
     eyebrow: "Join the boutique",

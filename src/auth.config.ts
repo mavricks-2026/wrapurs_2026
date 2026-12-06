@@ -35,6 +35,7 @@ export const authConfig = {
         return isLoggedIn && auth?.user?.role === "ADMIN";
       }
       if (nextUrl.pathname.startsWith("/account")) return isLoggedIn;
+      if (nextUrl.pathname.startsWith("/checkout")) return isLoggedIn;
       return true;
     },
     /** Persist our extra fields onto the JWT. */

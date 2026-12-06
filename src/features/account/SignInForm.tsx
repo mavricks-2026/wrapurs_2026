@@ -52,6 +52,11 @@ export function SignInForm({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const isCheckoutRedirect = callbackUrl.startsWith("/checkout");
+  const registerHref =
+    callbackUrl && callbackUrl !== "/account"
+      ? `/register?callbackUrl=${encodeURIComponent(callbackUrl)}`
+      : "/register";
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -79,6 +84,12 @@ export function SignInForm({
 
   return (
     <div className="rounded-[24px] border border-line bg-white p-6 shadow-card sm:p-8">
+      {isCheckoutRedirect ? (
+        <div className="mb-5 flex items-center gap-2.5 rounded-[14px] border border-brand/25 bg-section px-3.5 py-2.5 font-body text-[13px] font-semibold text-brand-dark">
+          <Icon name="shopping_bag" className="shrink-0 text-[18px] text-brand" />
+          <span>{authContent.signIn.checkoutNotice}</span>
+        </div>
+      ) : null}
       {googleEnabled ? (
         <div className="flex flex-col gap-5">
           <GoogleButton callbackUrl={callbackUrl} />
@@ -158,7 +169,7 @@ export function SignInForm({
       <div className="mt-5 flex flex-col gap-2 text-center">
         <p className="font-body text-[13.5px] text-plum-muted">
           {authContent.signIn.noAccount}{" "}
-          <Link href="/register" className="font-bold text-brand hover:text-brand-dark">
+          <Link href={registerHref} className="font-bold text-brand hover:text-brand-dark">
             {authContent.signIn.registerLink}
           </Link>
         </p>

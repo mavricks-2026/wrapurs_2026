@@ -1,19 +1,27 @@
 import { NextResponse } from "next/server";
+import { auth } from "@/auth";
 import { createOrder, parseCreateOrderInput } from "@/services/order.service";
 
 /**
  * POST /api/orders
  *
- * Creates an UNPAID order from the customer's cart. The client may only send
- * product slugs, quantities, an address, an email and a payment method — every
- * price and total is recomputed on the server (services/pricing.service.ts) and
- * the paid flag is always false here. Payment verification is a separate step;
- * this route never marks an order paid.
+ * Creates an UNPAID order from the signed-in customer's cart. The client may only
+ * send product slugs, quantities, an address and a payment method — every price
+ * and total is recomputed on the server (services/pricing.service.ts), the email
+ * comes from the authenticated session, and the paid flag is always false here.
  */
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  const session = await auth();
+  if (!session?.user?.email) {
+    return NextResponse.json(
+      { error: "unauthorized", detail: "Please sign in to place an order." },
+      { status: 401 },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -29,7 +37,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const result = await createOrder(parsed.data);
+  const result = await createOrder({
+    ...parsed.data,
+    email: session.user.email.trim().toLowerCase(),
+  });
   if (!result.ok) {
     return NextResponse.json(
       { error: result.error, detail: result.detail },

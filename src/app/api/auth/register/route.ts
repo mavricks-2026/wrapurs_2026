@@ -33,10 +33,17 @@ export async function POST(request: Request) {
   if (passwordStr.length < 8) {
     return NextResponse.json({ error: "weak_password" }, { status: 400 });
   }
-  if (findUserByEmail(emailStr)) {
+  if (await findUserByEmail(emailStr)) {
     return NextResponse.json({ error: "exists" }, { status: 409 });
   }
 
-  const user = createUser({ name: nameStr, email: emailStr, password: passwordStr, phone: phoneStr });
-  return NextResponse.json({ ok: true, user }, { status: 201 });
+  try {
+    const user = await createUser({ name: nameStr, email: emailStr, password: passwordStr, phone: phoneStr });
+    return NextResponse.json({ ok: true, user }, { status: 201 });
+  } catch (err) {
+    if (err instanceof Error && err.message === "user_exists") {
+      return NextResponse.json({ error: "exists" }, { status: 409 });
+    }
+    return NextResponse.json({ error: "network" }, { status: 500 });
+  }
 }

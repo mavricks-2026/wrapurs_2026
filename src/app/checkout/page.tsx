@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
 import { CheckoutView } from "@/features/checkout";
 
 export const metadata: Metadata = {
@@ -8,11 +10,24 @@ export const metadata: Metadata = {
 };
 
 /**
- * Checkout page. The interactive view lives in `CheckoutView` (a client
- * component). This server component only resolves whether real Razorpay keys
- * are configured so the UI can surface a demo-mode notice when they are not.
+ * Checkout page. Requires a signed-in user (middleware redirects to /login,
+ * with a server-side check here as defence in depth) while keeping storefront
+ * browsing open without login.
  */
-export default function CheckoutPage() {
+export default async function CheckoutPage() {
+  const session = await auth();
+  if (!session?.user?.email) {
+    redirect("/login?callbackUrl=/checkout");
+  }
+
   const demoPayments = !(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
-  return <CheckoutView demoPayments={demoPayments} />;
+  return (
+    <CheckoutView
+      demoPayments={demoPayments}
+      user={{
+        name: session.user.name ?? "WrapUrs Member",
+        email: session.user.email,
+      }}
+    />
+  );
 }

@@ -3,7 +3,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import type { PaymentMethod, PaymentMethodId } from "@/config/payments";
 import { paymentsContent } from "@/config/payments";
-import { demoAccount } from "@/config/checkout";
 import { site } from "@/config/site";
 import { Icon } from "@/components/ui/Icon";
 import { Reveal } from "@/components/motion";
@@ -27,6 +26,7 @@ export function PaymentSection({
   placing,
   error,
   demoPayments,
+  customerName,
   onPay,
 }: {
   methods: PaymentMethod[];
@@ -40,6 +40,7 @@ export function PaymentSection({
   placing: boolean;
   error: string | null;
   demoPayments: boolean;
+  customerName?: string;
   onPay: () => void;
 }) {
   const selectedMethod = methods.find((m) => m.id === selected);
@@ -135,7 +136,7 @@ export function PaymentSection({
                             {upiVerified ? (
                               <p className="flex items-center gap-1.5 font-body text-[12px] font-semibold text-brand-dark">
                                 <Icon name="check_circle" filled className="text-[16px]" />
-                                {method.upi.verifiedTemplate.replace("{name}", demoAccount.name)}
+                                {method.upi.verifiedTemplate.replace("{name}", customerName || "Customer")}
                               </p>
                             ) : null}
                           </>

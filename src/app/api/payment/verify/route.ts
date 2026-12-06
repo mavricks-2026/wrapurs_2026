@@ -16,6 +16,7 @@
  */
 
 import { NextResponse } from "next/server";
+import { auth } from "@/auth";
 import { getOrderPaymentContext, markOrderPaid } from "@/services/order.service";
 import { getPaymentGateway } from "@/services/payment";
 
@@ -29,6 +30,14 @@ type Body = {
 };
 
 export async function POST(request: Request) {
+  const session = await auth();
+  if (!session?.user?.email) {
+    return NextResponse.json(
+      { ok: false, verified: false, error: "Please sign in to verify payment." },
+      { status: 401 },
+    );
+  }
+
   let body: Body;
   try {
     body = (await request.json()) as Body;
@@ -60,6 +69,16 @@ export async function POST(request: Request) {
     );
   }
   const order = context.data;
+
+  if (
+    session.user.role !== "ADMIN" &&
+    order.email.toLowerCase() !== session.user.email.toLowerCase()
+  ) {
+    return NextResponse.json(
+      { ok: false, verified: false, error: "Forbidden." },
+      { status: 403 },
+    );
+  }
 
   if (order.providerId !== "razorpay") {
     return NextResponse.json(

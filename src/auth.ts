@@ -51,7 +51,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       authorize: async (credentials) => {
         const email = typeof credentials?.email === "string" ? credentials.email : "";
         const password = typeof credentials?.password === "string" ? credentials.password : "";
-        const user = verifyCredentials(email, password);
+        const user = await verifyCredentials(email, password);
         if (!user) return null;
         return {
           id: user.id,
