@@ -1,7 +1,8 @@
 "use client";
 
+import { useRef, useState } from "react";
 import Image from "next/image";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import { Icon } from "@/components/ui/Icon";
 import { animationConfig } from "@/config/motion";
 import { cn } from "@/lib/utils";
@@ -28,9 +29,28 @@ function toYouTubeEmbedUrl(raw: string): string | null {
   return null;
 }
 
+const SLIDE_VARIANTS = {
+  enter: (dir: number) => ({
+    x: dir === 0 ? 0 : dir > 0 ? 48 : -48,
+    opacity: 0,
+    scale: 0.99,
+  }),
+  center: {
+    x: 0,
+    opacity: 1,
+    scale: 1,
+  },
+  exit: (dir: number) => ({
+    x: dir === 0 ? 0 : dir > 0 ? -48 : 48,
+    opacity: 0,
+    scale: 0.99,
+  }),
+};
+
 /**
- * ProductGallery — thumbnail rail + main image (or product showcase video)
- * with hover zoom, wishlist and share controls. State is owned by `ProductDetailView`.
+ * ProductGallery — thumbnail rail + swipeable main image carousel (and optional
+ * video slide) with drag/touch swipe, arrow controls, dot indicators, hover zoom,
+ * and wishlist toggle. State is owned by `ProductDetailView`.
  */
 export function ProductGallery({
   images,
@@ -53,9 +73,36 @@ export function ProductGallery({
 }) {
   const hasVideo = Boolean(videoUrl?.trim());
   const videoIndex = images.length;
+  const totalSlides = images.length + (hasVideo ? 1 : 0);
+  const canSwipe = totalSlides > 1;
   const isVideoActive = hasVideo && active === videoIndex;
   const activeImageSrc = images[active] ?? images[0];
   const youtubeEmbed = hasVideo && videoUrl ? toYouTubeEmbedUrl(videoUrl) : null;
+
+  const [direction, setDirection] = useState(0);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  function goToSlide(nextIndex: number) {
+    if (totalSlides <= 1) return;
+    const wrapped = (nextIndex + totalSlides) % totalSlides;
+    if (wrapped === active) return;
+    const isForwardWrap = active === totalSlides - 1 && wrapped === 0;
+    const isBackwardWrap = active === 0 && wrapped === totalSlides - 1;
+    const dir = isForwardWrap ? 1 : isBackwardWrap ? -1 : wrapped > active ? 1 : -1;
+    setDirection(dir);
+    onSelect(wrapped);
+  }
+
+  function handleDragEnd(_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) {
+    if (!canSwipe) return;
+    const swipeThreshold = 45;
+    const velocityThreshold = 280;
+    if (info.offset.x < -swipeThreshold || info.velocity.x < -velocityThreshold) {
+      goToSlide(active + 1);
+    } else if (info.offset.x > swipeThreshold || info.velocity.x > velocityThreshold) {
+      goToSlide(active - 1);
+    }
+  }
 
   return (
     <motion.div
@@ -70,7 +117,7 @@ export function ProductGallery({
           <button
             key={src + i}
             type="button"
-            onClick={() => onSelect(i)}
+            onClick={() => goToSlide(i)}
             aria-label={`View image ${i + 1} of ${images.length}`}
             aria-current={i === active}
             className={cn(
@@ -92,7 +139,7 @@ export function ProductGallery({
         {hasVideo ? (
           <button
             type="button"
-            onClick={() => onSelect(videoIndex)}
+            onClick={() => goToSlide(videoIndex)}
             aria-label="Play product video"
             aria-current={isVideoActive}
             className={cn(
@@ -110,16 +157,46 @@ export function ProductGallery({
         ) : null}
       </div>
 
-      {/* Main image or Video */}
-      <div className="group relative order-1 flex-1 overflow-hidden rounded-[24px] border border-line bg-white p-3 shadow-soft sm:order-2">
+      {/* Main image or Video (swipeable) */}
+      <div
+        tabIndex={canSwipe ? 0 : undefined}
+        onKeyDown={(e) => {
+          if (!canSwipe) return;
+          if (e.key === "ArrowRight") {
+            e.preventDefault();
+            goToSlide(active + 1);
+          } else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            goToSlide(active - 1);
+          }
+        }}
+        onTouchStart={(e) => {
+          const touch = e.touches[0];
+          if (touch) touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+        }}
+        onTouchEnd={(e) => {
+          if (!isVideoActive || !canSwipe || !touchStartRef.current) return;
+          const touch = e.changedTouches[0];
+          if (!touch) return;
+          const dx = touch.clientX - touchStartRef.current.x;
+          const dy = touch.clientY - touchStartRef.current.y;
+          touchStartRef.current = null;
+          if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+            goToSlide(dx < 0 ? active + 1 : active - 1);
+          }
+        }}
+        className="group relative order-1 flex-1 overflow-hidden rounded-[24px] border border-line bg-white p-3 shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-brand sm:order-2"
+      >
         <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[16px] bg-surface">
-          <AnimatePresence mode="wait" initial={false}>
+          <AnimatePresence mode="wait" initial={false} custom={direction}>
             {isVideoActive && videoUrl ? (
               <motion.div
                 key={`video-${videoUrl}`}
-                initial={{ opacity: 0, scale: 0.985 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0 }}
+                custom={direction}
+                variants={SLIDE_VARIANTS}
+                initial="enter"
+                animate="center"
+                exit="exit"
                 transition={{ duration: animationConfig.duration.fast, ease: animationConfig.ease.out }}
                 className="h-full w-full"
               >
@@ -145,25 +222,58 @@ export function ProductGallery({
               </motion.div>
             ) : (
               <motion.div
-                key={`img-${activeImageSrc}`}
-                initial={{ opacity: 0, scale: 1.02 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.28, ease: animationConfig.ease.out }}
-                className="relative h-full w-full"
+                key={`img-${active}-${activeImageSrc}`}
+                custom={direction}
+                variants={SLIDE_VARIANTS}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={{ duration: 0.24, ease: animationConfig.ease.out }}
+                drag={canSwipe ? "x" : false}
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={0.22}
+                dragDirectionLock
+                onDragEnd={handleDragEnd}
+                style={{ touchAction: "pan-y" }}
+                className={cn(
+                  "relative h-full w-full select-none",
+                  canSwipe && "cursor-grab active:cursor-grabbing",
+                )}
               >
                 <Image
                   src={activeImageSrc}
                   alt={title}
                   fill
+                  draggable={false}
                   unoptimized={/^https?:\/\//i.test(activeImageSrc)}
                   sizes="(max-width: 1024px) 100vw, 45vw"
-                  className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                  className="pointer-events-none object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                   priority
                 />
               </motion.div>
             )}
           </AnimatePresence>
+
+          {canSwipe ? (
+            <>
+              <button
+                type="button"
+                onClick={() => goToSlide(active - 1)}
+                aria-label="Previous product photo"
+                className="absolute left-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-plum shadow-soft backdrop-blur transition-all hover:scale-105 hover:bg-white hover:text-brand sm:opacity-0 sm:group-hover:opacity-100"
+              >
+                <Icon name="chevron_left" className="text-[22px]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => goToSlide(active + 1)}
+                aria-label="Next product photo"
+                className="absolute right-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-plum shadow-soft backdrop-blur transition-all hover:scale-105 hover:bg-white hover:text-brand sm:opacity-0 sm:group-hover:opacity-100"
+              >
+                <Icon name="chevron_right" className="text-[22px]" />
+              </button>
+            </>
+          ) : null}
 
           {!isVideoActive ? (
             <div className="absolute right-3 top-3 z-10 flex flex-col gap-2">
@@ -201,8 +311,38 @@ export function ProductGallery({
             </span>
           ) : null}
 
+          {canSwipe ? (
+            <div
+              role="tablist"
+              aria-label="Product gallery slides"
+              className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1.5 shadow-soft backdrop-blur sm:left-3 sm:translate-x-0"
+            >
+              {Array.from({ length: totalSlides }).map((_, idx) => {
+                const isCurrent = idx === active;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    role="tab"
+                    aria-selected={isCurrent}
+                    aria-label={
+                      hasVideo && idx === videoIndex
+                        ? "Show product video"
+                        : `Show photo ${idx + 1}`
+                    }
+                    onClick={() => goToSlide(idx)}
+                    className={cn(
+                      "h-2 rounded-full transition-all duration-200",
+                      isCurrent ? "w-5 bg-brand" : "w-2 bg-plum-muted/40 hover:bg-brand/60",
+                    )}
+                  />
+                );
+              })}
+            </div>
+          ) : null}
+
           {!isVideoActive ? (
-            <span className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 font-body text-[12px] font-semibold text-plum-muted shadow-soft backdrop-blur">
+            <span className="pointer-events-none absolute bottom-3 right-3 hidden items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 font-body text-[12px] font-semibold text-plum-muted shadow-soft backdrop-blur sm:flex">
               <Icon name="zoom_in" className="text-[16px] text-brand" />
               Roll over to zoom
             </span>
