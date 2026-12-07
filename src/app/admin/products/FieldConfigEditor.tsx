@@ -27,11 +27,11 @@ const CATEGORY_LABELS: Record<
 };
 
 const QUICK_ADD_TYPES: { type: FieldInputType; label: string }[] = [
-  { type: "text", label: "+ Text" },
-  { type: "image_single", label: "+ Image" },
+  { type: "image_single", label: "+ Photo Upload" },
+  { type: "image_multi", label: "+ Multi-Photo" },
+  { type: "text", label: "+ Name / Text" },
+  { type: "textarea", label: "+ Long Note" },
   { type: "select", label: "+ Dropdown" },
-  { type: "image_cropper", label: "+ Image Cropper" },
-  { type: "signature", label: "+ Signature Pad" },
   { type: "date", label: "+ Date" },
 ];
 
@@ -185,20 +185,20 @@ export function FieldConfigEditor({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <span className="block text-[13.5px] font-bold text-plum">
-            Custom Customer Input Fields ({fields.length} / 30)
+            What Buyers Fill / Upload ({fields.length})
           </span>
           <span className="text-[11.5px] text-plum-muted">
-            Add any of 32 input types (text, uploads, cropper, signature pad, dependent dropdowns, dates, swatches, repeatables) with pricing, validation &amp; conditional visibility.
+            Click a quick button below to ask the customer for a photo, name, note, or choice.
           </span>
         </div>
 
-        {/* Categorized 32-type selector + Add button */}
+        {/* Categorized more-types selector + Add button */}
         <div className="flex flex-wrap items-center gap-1.5">
           <select
             value={selectedNewType}
             onChange={(e) => setSelectedNewType(e.target.value as FieldInputType)}
-            aria-label="Choose customer input field type"
-            className={`${fieldClasses} max-w-[230px] font-semibold`}
+            aria-label="Choose specialized input type"
+            className={`${fieldClasses} max-w-[210px] text-[12px] font-semibold`}
           >
             {categories.map((cat) => (
               <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
@@ -214,9 +214,9 @@ export function FieldConfigEditor({
             type="button"
             disabled={fields.length >= 30}
             onClick={() => addField(selectedNewType)}
-            className="rounded-full bg-brand px-3.5 py-1.5 text-[12px] font-bold text-white shadow-soft hover:bg-brand-dark disabled:opacity-50"
+            className="rounded-full border border-brand bg-white px-3 py-1 text-[12px] font-bold text-brand hover:bg-brand hover:text-white disabled:opacity-50"
           >
-            + Add Field
+            + Add Type
           </button>
         </div>
       </div>
@@ -366,156 +366,53 @@ export function FieldConfigEditor({
                 </div>
 
                 {/* Quick summary pills */}
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-plum-muted">
-                  <span className="rounded bg-white px-2 py-0.5 font-mono">
-                    key: {field.key}
-                  </span>
-                  {field.condition?.fieldKey ? (
-                    <span className="rounded bg-brand/10 px-2 py-0.5 font-semibold text-brand-dark">
-                      Conditional: {field.condition.fieldKey}
-                    </span>
-                  ) : null}
-                  {field.options?.length ? (
-                    <span className="rounded bg-white px-2 py-0.5 font-semibold">
-                      {field.options.length} options
-                    </span>
-                  ) : null}
-                  {field.referenceImageUrl ? (
-                    <span className="rounded bg-white px-2 py-0.5 font-semibold text-emerald-700">
-                      ✓ Guide image attached
-                    </span>
-                  ) : null}
-                </div>
+                {(field.condition?.fieldKey || field.options?.length || field.referenceImageUrl) ? (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-plum-muted">
+                    {field.options?.length ? (
+                      <span className="rounded bg-white px-2 py-0.5 font-semibold">
+                        {field.options.length} choices
+                      </span>
+                    ) : null}
+                    {field.condition?.fieldKey ? (
+                      <span className="rounded bg-brand/10 px-2 py-0.5 font-semibold text-brand-dark">
+                        Conditional
+                      </span>
+                    ) : null}
+                    {field.referenceImageUrl ? (
+                      <span className="rounded bg-white px-2 py-0.5 font-semibold text-emerald-700">
+                        ✓ Guide image attached
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
 
-                {/* Expanded 20-Config Drawer */}
+                {/* Expanded Simple + Collapsible Advanced Drawer */}
                 {isExpanded ? (
                   <div className="flex flex-col gap-3 rounded-[10px] border border-line bg-white p-3">
-                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid gap-2.5 sm:grid-cols-2">
                       <label className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted">
-                        Field Key
-                        <input
-                          type="text"
-                          value={field.key}
-                          maxLength={48}
-                          onChange={(e) =>
-                            updateField(idx, {
-                              key: slugifyFieldKey(e.target.value, `field_${idx + 1}`),
-                            })
-                          }
-                          className={fieldClasses}
-                        />
-                      </label>
-
-                      <label className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted">
-                        Placeholder
+                        Placeholder (Hint inside box)
                         <input
                           type="text"
                           value={field.placeholder ?? ""}
                           maxLength={120}
-                          placeholder={meta?.example || "Enter placeholder…"}
+                          placeholder={meta?.example || "e.g. Enter name to engrave…"}
                           onChange={(e) => updateField(idx, { placeholder: e.target.value })}
                           className={fieldClasses}
                         />
                       </label>
 
                       <label className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted">
-                        Default Value
-                        <input
-                          type="text"
-                          value={field.defaultValue ?? ""}
-                          maxLength={200}
-                          placeholder={
-                            field.type === "checkbox" || field.type === "toggle"
-                              ? "true or false"
-                              : "Optional pre-filled value"
-                          }
-                          onChange={(e) => updateField(idx, { defaultValue: e.target.value })}
-                          className={fieldClasses}
-                        />
-                      </label>
-
-                      <label className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted sm:col-span-2">
-                        Description / Help Text (Tooltip)
+                        Help Note for Buyer (Optional)
                         <input
                           type="text"
                           value={field.helpText ?? field.info ?? ""}
                           maxLength={240}
-                          placeholder="Shown as helper note or (i) tooltip on product page"
+                          placeholder="e.g. Upload a clear front-facing photo"
                           onChange={(e) =>
                             updateField(idx, {
                               helpText: e.target.value,
                               info: e.target.value,
-                            })
-                          }
-                          className={fieldClasses}
-                        />
-                      </label>
-
-                      <label className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted">
-                        Custom Error Message
-                        <input
-                          type="text"
-                          value={field.customErrorMessage ?? ""}
-                          maxLength={160}
-                          placeholder="Custom error when validation fails"
-                          onChange={(e) =>
-                            updateField(idx, { customErrorMessage: e.target.value })
-                          }
-                          className={fieldClasses}
-                        />
-                      </label>
-
-                      <label className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted">
-                        Min Limit (chars / num / items)
-                        <input
-                          type="number"
-                          min={0}
-                          max={1000000}
-                          value={field.minLimit ?? ""}
-                          placeholder="None"
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            updateField(idx, {
-                              minLimit:
-                                raw === ""
-                                  ? undefined
-                                  : Math.max(0, Math.round(Number(raw) || 0)),
-                            });
-                          }}
-                          className={fieldClasses}
-                        />
-                      </label>
-
-                      <label className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted">
-                        Max Limit (chars / num / items)
-                        <input
-                          type="number"
-                          min={1}
-                          max={1000000}
-                          value={field.maxLimit ?? field.maxLength ?? ""}
-                          placeholder="Auto"
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            const val =
-                              raw === ""
-                                ? undefined
-                                : Math.max(1, Math.round(Number(raw) || 1));
-                            updateField(idx, { maxLimit: val, maxLength: val });
-                          }}
-                          className={fieldClasses}
-                        />
-                      </label>
-
-                      <label className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted">
-                        Regex Pattern / Rule
-                        <input
-                          type="text"
-                          value={field.validation?.pattern ?? ""}
-                          maxLength={200}
-                          placeholder="Optional regex e.g. ^[A-Z0-9]+$"
-                          onChange={(e) =>
-                            updateField(idx, {
-                              validation: { ...field.validation, pattern: e.target.value },
                             })
                           }
                           className={fieldClasses}
@@ -933,8 +830,109 @@ export function FieldConfigEditor({
                       </div>
                     ) : null}
 
-                    {/* Reference image + Conditional Visibility */}
-                    <div className="grid gap-2.5 sm:grid-cols-2">
+                    {/* Reference image + Conditional Visibility + Technical Settings */}
+                    <details className="rounded-[10px] border border-line/80 bg-surface/40 p-2.5">
+                      <summary className="cursor-pointer select-none text-[12px] font-bold text-plum-muted hover:text-plum">
+                        Advanced Options (Field Key, Limits, Regex, Guide Photo, Conditions &amp; Visibility)
+                      </summary>
+                      <div className="mt-3 flex flex-col gap-3">
+                        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                          <label className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted">
+                            Field Key
+                            <input
+                              type="text"
+                              value={field.key}
+                              maxLength={48}
+                              onChange={(e) =>
+                                updateField(idx, {
+                                  key: slugifyFieldKey(e.target.value, `field_${idx + 1}`),
+                                })
+                              }
+                              className={fieldClasses}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted">
+                            Default Value
+                            <input
+                              type="text"
+                              value={field.defaultValue ?? ""}
+                              maxLength={200}
+                              placeholder="Optional pre-filled value"
+                              onChange={(e) => updateField(idx, { defaultValue: e.target.value })}
+                              className={fieldClasses}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted">
+                            Custom Error Message
+                            <input
+                              type="text"
+                              value={field.customErrorMessage ?? ""}
+                              maxLength={160}
+                              placeholder="Custom validation message"
+                              onChange={(e) =>
+                                updateField(idx, { customErrorMessage: e.target.value })
+                              }
+                              className={fieldClasses}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted">
+                            Min Limit
+                            <input
+                              type="number"
+                              min={0}
+                              max={1000000}
+                              value={field.minLimit ?? ""}
+                              placeholder="None"
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                updateField(idx, {
+                                  minLimit:
+                                    raw === ""
+                                      ? undefined
+                                      : Math.max(0, Math.round(Number(raw) || 0)),
+                                });
+                              }}
+                              className={fieldClasses}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted">
+                            Max Limit
+                            <input
+                              type="number"
+                              min={1}
+                              max={1000000}
+                              value={field.maxLimit ?? field.maxLength ?? ""}
+                              placeholder="Auto"
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const val =
+                                  raw === ""
+                                    ? undefined
+                                    : Math.max(1, Math.round(Number(raw) || 1));
+                                updateField(idx, { maxLimit: val, maxLength: val });
+                              }}
+                              className={fieldClasses}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted">
+                            Regex Pattern
+                            <input
+                              type="text"
+                              value={field.validation?.pattern ?? ""}
+                              maxLength={200}
+                              placeholder="e.g. ^[A-Z0-9]+$"
+                              onChange={(e) =>
+                                updateField(idx, {
+                                  validation: { ...field.validation, pattern: e.target.value },
+                                })
+                              }
+                              className={fieldClasses}
+                            />
+                          </label>
+                        </div>
+
+                        {/* Reference image + Conditional Visibility */}
+                        <div className="grid gap-2.5 sm:grid-cols-2">
                       <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-line bg-surface/40 p-2">
                         <span className="text-[11.5px] font-bold text-plum">Reference Image:</span>
                         {field.referenceImageUrl ? (
@@ -1067,6 +1065,8 @@ export function FieldConfigEditor({
                         Show in order details
                       </label>
                     </div>
+                      </div>
+                    </details>
                   </div>
                 ) : null}
               </div>

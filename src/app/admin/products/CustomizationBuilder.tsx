@@ -55,6 +55,7 @@ export function CustomizationBuilder({
   const [newWrapName, setNewWrapName] = useState("");
   const [newWrapColorHex, setNewWrapColorHex] = useState("#B96CB4");
   const [newWrapImageUrl, setNewWrapImageUrl] = useState("");
+  const [activeTab, setActiveTab] = useState<"inputs" | "options" | "gift" | "templates">("inputs");
   const [savedTemplates, setSavedTemplates] = useState<
     { id: string; name: string; config: ProductCustomizationConfig }[]
   >([]);
@@ -265,94 +266,14 @@ export function CustomizationBuilder({
     });
   }
 
+  const hasLegacyActive =
+    customFields.length === 0 &&
+    Boolean(
+      value.photo?.enabled || value.text?.enabled || value.music?.enabled || value.notes?.enabled,
+    );
+
   return (
     <div className="flex flex-col gap-3">
-      {/* Quick 1-click Presets */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-[11.5px] font-bold uppercase tracking-wide text-plum-muted">
-          Quick presets:
-        </span>
-        {PERSONALIZATION_PRESETS.map((preset) => {
-          const isActive = value.preset === preset.id;
-          return (
-            <button
-              key={preset.id}
-              type="button"
-              title={preset.summary}
-              onClick={() =>
-                onChange({
-                  ...createConfigFromPreset(preset.id),
-                  requirements: value.requirements ?? [],
-                  ...(value.optionGroups !== undefined
-                    ? { optionGroups: value.optionGroups }
-                    : {}),
-                  colors: value.colors ?? [],
-                  sizes: value.sizes ?? [],
-                  light: value.light,
-                  ...(value.giftWrap ? { giftWrap: value.giftWrap } : {}),
-                  ...(value.giftMessage ? { giftMessage: value.giftMessage } : {}),
-                })
-              }
-              className={`rounded-full border px-3 py-1 text-[12px] font-semibold transition-colors ${
-                isActive
-                  ? "border-brand bg-brand text-white"
-                  : "border-line bg-white text-plum hover:border-brand hover:text-brand"
-              }`}
-            >
-              {preset.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Saved Reusable Templates */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line/80 bg-section/40 px-3 py-2">
-        <span className="text-[11.5px] font-bold uppercase tracking-wide text-plum-muted">
-          Saved Templates:
-        </span>
-        {savedTemplates.length > 0 ? (
-          <select
-            defaultValue=""
-            onChange={(e) => {
-              const tpl = savedTemplates.find((t) => t.id === e.target.value);
-              if (tpl?.config) {
-                onChange(tpl.config);
-              }
-              e.target.value = "";
-            }}
-            className={fieldClasses}
-          >
-            <option value="" disabled>
-              Apply saved template…
-            </option>
-            {savedTemplates.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <span className="text-[11.5px] text-plum-muted">None saved yet</span>
-        )}
-        <div className="ml-auto flex items-center gap-1.5">
-          <input
-            type="text"
-            value={templateName}
-            onChange={(e) => setTemplateName(e.target.value)}
-            placeholder="Template name…"
-            className={fieldClasses}
-          />
-          <button
-            type="button"
-            disabled={templateBusy || !templateName.trim()}
-            onClick={saveAsTemplate}
-            className="rounded-full border border-brand px-3 py-1 text-[11.5px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
-          >
-            {templateBusy ? "Saving…" : "Save as Template"}
-          </button>
-        </div>
-      </div>
-
       {/* Summary strip */}
       <div className="flex flex-wrap items-center gap-1.5 rounded-[10px] bg-section/70 px-3 py-2 text-[12px]">
         <span className="font-bold text-plum">Customer will see:</span>
@@ -372,8 +293,124 @@ export function CustomizationBuilder({
         )}
       </div>
 
-      {/* Numbered Customer Requirements List */}
-      <div className="flex flex-col gap-2 rounded-[12px] border border-brand/25 bg-white p-3">
+      {/* 4 Clean Tabs */}
+      <div className="flex flex-wrap gap-1.5 border-b border-line pb-2.5">
+        {(
+          [
+            { id: "inputs", label: `1. Customer Inputs (${customFields.length})` },
+            { id: "options", label: `2. Colors & Options (${optionGroups.length})` },
+            { id: "gift", label: "3. Gift Wrap & Message" },
+            {
+              id: "templates",
+              label: `4. Checklist & Templates (${requirements.filter(Boolean).length})`,
+            },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
+              activeTab === tab.id
+                ? "bg-brand text-white shadow-soft"
+                : "border border-line bg-white text-plum-muted hover:border-brand hover:text-brand"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === "templates" ? (
+        <div className="flex flex-col gap-3">
+          {/* Quick 1-click Presets */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[11.5px] font-bold uppercase tracking-wide text-plum-muted">
+              Quick presets:
+            </span>
+            {PERSONALIZATION_PRESETS.map((preset) => {
+              const isActive = value.preset === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  title={preset.summary}
+                  onClick={() =>
+                    onChange({
+                      ...createConfigFromPreset(preset.id),
+                      requirements: value.requirements ?? [],
+                      ...(value.optionGroups !== undefined
+                        ? { optionGroups: value.optionGroups }
+                        : {}),
+                      colors: value.colors ?? [],
+                      sizes: value.sizes ?? [],
+                      light: value.light,
+                      ...(value.giftWrap ? { giftWrap: value.giftWrap } : {}),
+                      ...(value.giftMessage ? { giftMessage: value.giftMessage } : {}),
+                    })
+                  }
+                  className={`rounded-full border px-3 py-1 text-[12px] font-semibold transition-colors ${
+                    isActive
+                      ? "border-brand bg-brand text-white"
+                      : "border-line bg-white text-plum hover:border-brand hover:text-brand"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Saved Reusable Templates */}
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line/80 bg-section/40 px-3 py-2">
+            <span className="text-[11.5px] font-bold uppercase tracking-wide text-plum-muted">
+              Saved Templates:
+            </span>
+            {savedTemplates.length > 0 ? (
+              <select
+                defaultValue=""
+                onChange={(e) => {
+                  const tpl = savedTemplates.find((t) => t.id === e.target.value);
+                  if (tpl?.config) {
+                    onChange(tpl.config);
+                  }
+                  e.target.value = "";
+                }}
+                className={fieldClasses}
+              >
+                <option value="" disabled>
+                  Apply saved template…
+                </option>
+                {savedTemplates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="text-[11.5px] text-plum-muted">None saved yet</span>
+            )}
+            <div className="ml-auto flex items-center gap-1.5">
+              <input
+                type="text"
+                value={templateName}
+                onChange={(e) => setTemplateName(e.target.value)}
+                placeholder="Template name…"
+                className={fieldClasses}
+              />
+              <button
+                type="button"
+                disabled={templateBusy || !templateName.trim()}
+                onClick={saveAsTemplate}
+                className="rounded-full border border-brand px-3 py-1 text-[11.5px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
+              >
+                {templateBusy ? "Saving…" : "Save as Template"}
+              </button>
+            </div>
+          </div>
+
+          {/* Numbered Customer Requirements List */}
+          <div className="flex flex-col gap-2 rounded-[12px] border border-brand/25 bg-white p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="block text-[13.5px] font-bold text-plum">
@@ -454,31 +491,42 @@ export function CustomizationBuilder({
             </div>
           ))}
         </div>
-      </div>
+          </div>
+        </div>
+      ) : null}
 
-      {/* Dynamic 32-Type Customer Input Fields Builder */}
-      <FieldConfigEditor
-        fields={customFields}
-        onChange={(nextFields) => {
-          const autoDisableLegacy = customFields.length === 0 && nextFields.length > 0;
-          onChange({
-            ...value,
-            preset: "custom",
-            ...(autoDisableLegacy
-              ? {
-                  photo: { ...value.photo, enabled: false, required: false },
-                  text: { ...value.text, enabled: false, required: false },
-                }
-              : {}),
-            fields: nextFields,
-          });
-        }}
-        onUploadAsset={uploadSwatchImage}
-        uploadingKey={uploadingKey}
-      />
+      {activeTab === "inputs" ? (
+        <div className="flex flex-col gap-3">
+          {/* Dynamic Customer Input Fields Builder */}
+          <FieldConfigEditor
+            fields={customFields}
+            onChange={(nextFields) => {
+              const autoDisableLegacy = customFields.length === 0 && nextFields.length > 0;
+              onChange({
+                ...value,
+                preset: "custom",
+                ...(autoDisableLegacy
+                  ? {
+                      photo: { ...value.photo, enabled: false, required: false },
+                      text: { ...value.text, enabled: false, required: false },
+                    }
+                  : {}),
+                fields: nextFields,
+              });
+            }}
+            onUploadAsset={uploadSwatchImage}
+            uploadingKey={uploadingKey}
+          />
 
-      {/* Individual Input Toggles */}
-      <div className="grid gap-3 md:grid-cols-2">
+          {/* Legacy Individual Input Toggles (Collapsed unless active) */}
+          <details
+            open={hasLegacyActive}
+            className="rounded-[12px] border border-line bg-surface/40 px-3 py-2"
+          >
+            <summary className="cursor-pointer select-none text-[12px] font-bold text-plum-muted hover:text-plum">
+              Legacy Quick Toggles (Photo / Name / Song / Notes — for older products)
+            </summary>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
         {/* 1. Photo upload */}
         <div className="flex flex-col gap-2 rounded-[12px] border border-line bg-white p-3">
           <div className="flex items-center justify-between gap-2">
@@ -802,10 +850,14 @@ export function CustomizationBuilder({
               Disabled — keeps the form clean with no extra notes box.
             </p>
           )}
+            </div>
+          </div>
+          </details>
         </div>
-      </div>
+      ) : null}
 
       {/* Dynamic Product Option Groups (Colors, Uploaded Designs, Sizes, Lights, Any Custom Option) */}
+      {activeTab === "options" ? (
       <div className="flex flex-col gap-3 rounded-[12px] border border-brand/25 bg-white p-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -1224,8 +1276,10 @@ export function CustomizationBuilder({
           </div>
         ) : null}
       </div>
+      ) : null}
 
       {/* Gift Wrap & Gift Message Toggles */}
+      {activeTab === "gift" ? (
       <div className="flex flex-col gap-3 rounded-[12px] border border-brand/25 bg-white p-3">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -1479,6 +1533,7 @@ export function CustomizationBuilder({
           </div>
         ) : null}
       </div>
+      ) : null}
     </div>
   );
 }
