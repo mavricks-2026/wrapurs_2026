@@ -126,7 +126,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
         />
         <AuthProvider>
-          <DeliverySettingsProvider delivery={settings.delivery} giftWrap={settings.giftWrap}>
+          <DeliverySettingsProvider
+            delivery={settings.delivery}
+            giftWrap={settings.giftWrap}
+            whatsapp={settings.contact.whatsapp}
+          >
             <MotionProvider>
               <a
                 href="#main"

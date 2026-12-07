@@ -28,7 +28,9 @@ import { useMounted } from "@/hooks/useMounted";
 import {
   useDeliverySettings,
   useGiftWrapSettings,
+  useStoreWhatsApp,
 } from "@/components/providers/DeliverySettingsProvider";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { checkPincodeDelivery, type PincodeCheckResult } from "@/lib/delivery";
 import { cn, discountPercent, formatPrice } from "@/lib/utils";
 import { ProductGallery } from "./ProductGallery";
@@ -98,6 +100,7 @@ export function ProductDetailView({
   });
   const delivery = useDeliverySettings();
   const giftWrapSettings = useGiftWrapSettings();
+  const storeWhatsApp = useStoreWhatsApp();
   const effectiveGiftWrapPrice = config.giftWrap?.priceInr ?? giftWrapSettings.priceInr;
   const effectiveGiftWrapOptions =
     config.giftWrap?.options && config.giftWrap.options.length > 0
@@ -885,6 +888,32 @@ export function ProductDetailView({
                 Buy It Now
               </button>
             </div>
+            {(config.whatsappBooking?.enabled ?? true) ? (
+              <a
+                href={(() => {
+                  const digits = storeWhatsApp.replace(/\D/g, "") || "919043369943";
+                  const chosenOpts = optionGroups
+                    .map((g) => (selectedOptions[g.id] ? `${g.name}: ${selectedOptions[g.id]}` : null))
+                    .filter(Boolean)
+                    .join(", ");
+                  const lines = [
+                    `Hi! I want to book: *${product.title}* (${formatPrice(livePrice)})`,
+                    chosenOpts ? `Options: ${chosenOpts}` : null,
+                    giftWrap ? `Gift Wrap: Yes${giftWrapStyle ? ` (${giftWrapStyle})` : ""}` : null,
+                    typeof window !== "undefined" ? `Link: ${window.location.href}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join("\n");
+                  return `https://wa.me/${digits}?text=${encodeURIComponent(lines)}`;
+                })()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-emerald-600 bg-emerald-600 px-6 py-3 font-mono uppercase tracking-[0.12em] text-[13.5px] font-semibold text-white shadow-soft transition-colors hover:bg-emerald-700"
+              >
+                <WhatsAppIcon className="h-[19px] w-[19px]" />
+                {config.whatsappBooking?.label || "Book Now on WhatsApp"}
+              </a>
+            ) : null}
           </Reveal>
 
           {/* Trust badges */}

@@ -192,6 +192,10 @@ export type ProductCustomizationConfig = {
   giftMessage?: {
     enabled: boolean;
   };
+  whatsappBooking?: {
+    enabled: boolean;
+    label?: string;
+  };
 };
 
 export type PersonalizationPresetOption = {
@@ -915,6 +919,23 @@ export function normalizeCustomizationConfig(
         typeof (obj.giftMessage as Record<string, unknown>).enabled === "boolean"
           ? Boolean((obj.giftMessage as Record<string, unknown>).enabled)
           : (fallback.giftMessage?.enabled ?? true),
+    },
+    whatsappBooking: {
+      enabled:
+        obj.whatsappBooking &&
+        typeof obj.whatsappBooking === "object" &&
+        !Array.isArray(obj.whatsappBooking) &&
+        typeof (obj.whatsappBooking as Record<string, unknown>).enabled === "boolean"
+          ? Boolean((obj.whatsappBooking as Record<string, unknown>).enabled)
+          : (fallback.whatsappBooking?.enabled ?? true),
+      label:
+        obj.whatsappBooking &&
+        typeof obj.whatsappBooking === "object" &&
+        !Array.isArray(obj.whatsappBooking) &&
+        typeof (obj.whatsappBooking as Record<string, unknown>).label === "string" &&
+        (obj.whatsappBooking as Record<string, unknown>).label
+          ? String((obj.whatsappBooking as Record<string, unknown>).label).trim().slice(0, 60)
+          : (fallback.whatsappBooking?.label ?? "Book Now on WhatsApp"),
     },
   };
 }

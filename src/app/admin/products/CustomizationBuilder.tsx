@@ -1280,6 +1280,7 @@ export function CustomizationBuilder({
 
       {/* Gift Wrap & Gift Message Toggles */}
       {activeTab === "gift" ? (
+      <>
       <div className="flex flex-col gap-3 rounded-[12px] border border-brand/25 bg-white p-3">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -1533,6 +1534,45 @@ export function CustomizationBuilder({
           </div>
         ) : null}
       </div>
+
+      {/* WhatsApp "Book Now" Button Toggle */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-brand/25 bg-white p-3">
+        <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-plum">
+          <input
+            type="checkbox"
+            checked={value.whatsappBooking?.enabled ?? true}
+            onChange={(e) =>
+              onChange({
+                ...value,
+                whatsappBooking: {
+                  enabled: e.target.checked,
+                  label: value.whatsappBooking?.label || "Book Now on WhatsApp",
+                },
+              })
+            }
+          />
+          <span>Show &ldquo;Book Now&rdquo; WhatsApp Button</span>
+        </label>
+        {(value.whatsappBooking?.enabled ?? true) ? (
+          <input
+            type="text"
+            value={value.whatsappBooking?.label ?? "Book Now on WhatsApp"}
+            maxLength={60}
+            onChange={(e) =>
+              onChange({
+                ...value,
+                whatsappBooking: {
+                  enabled: true,
+                  label: e.target.value,
+                },
+              })
+            }
+            placeholder="Book Now on WhatsApp"
+            className={fieldClasses}
+          />
+        ) : null}
+      </div>
+      </>
       ) : null}
     </div>
   );
