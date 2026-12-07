@@ -689,6 +689,38 @@ export function SettingsManager({
                                 />
                               ) : null}
                             </div>
+
+                            <div className="grid gap-2 border-t border-line/60 pt-2 sm:grid-cols-2">
+                              <input
+                                type="text"
+                                value={slide.ctaLabel ?? ""}
+                                maxLength={40}
+                                placeholder="Optional overlay button (e.g. SHOP NOW) — leave blank if image already has one"
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  updateHeroSlides((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx ? { ...item, ctaLabel: val } : item,
+                                    ),
+                                  );
+                                }}
+                                className="rounded-[10px] border border-line bg-white px-3 py-1.5 text-[12.5px] text-plum outline-none focus:border-brand"
+                              />
+                              <input
+                                type="text"
+                                value={slide.mobileImageUrl ?? ""}
+                                placeholder="Optional Mobile Banner URL (if different from desktop)"
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  updateHeroSlides((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx ? { ...item, mobileImageUrl: val } : item,
+                                    ),
+                                  );
+                                }}
+                                className="rounded-[10px] border border-line bg-white px-3 py-1.5 text-[12.5px] text-plum outline-none focus:border-brand"
+                              />
+                            </div>
                           </div>
                         );
                       })

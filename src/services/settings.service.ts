@@ -17,7 +17,9 @@ import {
 
 export type HeroSlide = {
   imageUrl: string;
+  mobileImageUrl?: string;
   href: string;
+  ctaLabel?: string;
 };
 
 export type AboutPillar = {
@@ -407,7 +409,13 @@ function normalizeHero(raw: Partial<SiteSettings["hero"]>): SiteSettings["hero"]
     ? raw.slides
         .map((s) => ({
           imageUrl: typeof s?.imageUrl === "string" ? s.imageUrl.trim() : "",
+          ...(typeof s?.mobileImageUrl === "string" && s.mobileImageUrl.trim()
+            ? { mobileImageUrl: s.mobileImageUrl.trim() }
+            : {}),
           href: sanitizeSlideHref(s?.href, defaultHref),
+          ...(typeof s?.ctaLabel === "string" && s.ctaLabel.trim()
+            ? { ctaLabel: s.ctaLabel.trim().slice(0, 40) }
+            : {}),
         }))
         .filter((s) => Boolean(s.imageUrl))
     : [];
