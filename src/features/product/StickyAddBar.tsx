@@ -19,7 +19,6 @@ export function StickyAddBar({
   added,
   onEdit,
   onAdd,
-  onBuy,
 }: {
   title: string;
   image: string;
@@ -28,7 +27,6 @@ export function StickyAddBar({
   added: boolean;
   onEdit: () => void;
   onAdd: () => void;
-  onBuy: () => void;
 }) {
   const [show, setShow] = useState(false);
 
@@ -80,19 +78,10 @@ export function StickyAddBar({
             <button
               type="button"
               onClick={onAdd}
-              className="inline-flex items-center gap-1.5 rounded-full border border-brand px-5 py-2.5 font-mono uppercase tracking-[0.12em] text-[12px] font-medium text-brand transition-colors hover:bg-section"
+              className="inline-flex items-center gap-1.5 rounded-full bg-brand px-5 py-2.5 font-mono uppercase tracking-[0.12em] text-[12px] font-medium text-white transition-colors hover:bg-brand-dark"
             >
               <Icon name={added ? "check" : "shopping_bag"} className="text-[16px]" />
-              {added ? "Added" : "Add to Cart"}
-            </button>
-
-            <button
-              type="button"
-              onClick={onBuy}
-              className="hidden items-center gap-1.5 rounded-full bg-brand px-5 py-2.5 font-mono uppercase tracking-[0.12em] text-[12px] font-medium text-white transition-colors hover:bg-brand-dark sm:inline-flex"
-            >
-              <Icon name="bolt" className="text-[16px]" />
-              Buy Now
+              {added ? "Added ✓" : "Add to Cart"}
             </button>
           </div>
         </motion.div>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import type { Product } from "@/config/catalog";
 import type { ProductDetail } from "@/config/product-details";
 import {
@@ -52,7 +51,6 @@ export function ProductDetailView({
   product: Product;
   detail: ProductDetail;
 }) {
-  const router = useRouter();
   const add = useCartStore((s) => s.add);
   const mounted = useMounted();
   const inWishlist = useWishlistStore((s) => s.items.some((i) => i.id === product.id));
@@ -340,12 +338,6 @@ export function ProductDetailView({
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1600);
     return true;
-  }
-
-  function handleBuyNow() {
-    if (handleAdd()) {
-      router.push("/checkout");
-    }
   }
 
   function scrollToPersonalize() {
@@ -870,24 +862,14 @@ export function ProductDetailView({
 
           {/* CTAs */}
           <Reveal delay={0.32}>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={handleAdd}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-brand bg-white px-6 py-3.5 font-mono uppercase tracking-[0.12em] text-[13px] font-medium text-brand transition-colors hover:bg-section"
-              >
-                <Icon name={added ? "check" : "shopping_bag"} className="text-[19px]" />
-                {added ? "Added to Cart ✓" : "Add to Cart"}
-              </button>
-              <button
-                type="button"
-                onClick={handleBuyNow}
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-brand px-6 py-3.5 font-mono uppercase tracking-[0.12em] text-[15px] font-semibold text-white shadow-soft transition-colors hover:bg-brand-dark"
-              >
-                <Icon name="flash_on" className="text-[19px]" />
-                Buy It Now
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleAdd}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-brand px-6 py-3.5 font-mono uppercase tracking-[0.12em] text-[15px] font-semibold text-white shadow-soft transition-colors hover:bg-brand-dark"
+            >
+              <Icon name={added ? "check" : "shopping_bag"} className="text-[19px]" />
+              {added ? "Added to Cart ✓" : "Add to Cart"}
+            </button>
             {(config.whatsappBooking?.enabled ?? true) ? (
               <a
                 href={(() => {
@@ -976,7 +958,6 @@ export function ProductDetailView({
         added={added}
         onEdit={scrollToPersonalize}
         onAdd={handleAdd}
-        onBuy={handleBuyNow}
       />
     </>
   );
