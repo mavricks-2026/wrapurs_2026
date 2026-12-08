@@ -475,112 +475,99 @@ export function VisualStudioClient({
           </div>
         </div>
 
-        {/* 3. HOME PAGE SECTIONS: Hero Banner + Category Grid */}
+        {/* 3. HOME PAGE SECTIONS: Full-Width Hero Banner + Category Grid */}
         {activePage === "home" ? (
           <>
-            <section className="px-4 py-8 sm:px-8 sm:py-10" style={{ backgroundColor: previewTheme.surfaceBg }}>
-          <div
-            className={`mx-auto grid max-w-5xl items-center gap-8 ${
-              viewport === "mobile" ? "grid-cols-1" : "grid-cols-1 md:grid-cols-12"
-            }`}
-          >
-            {/* Left Clickable Hero Text */}
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => setDrawer({ kind: "hero-text" })}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") setDrawer({ kind: "hero-text" });
-              }}
-              className="group relative cursor-pointer rounded-[22px] border-2 border-dashed border-transparent p-3 transition-all hover:border-brand/50 hover:bg-white/60 md:col-span-6"
-            >
-              <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-section px-3 py-1 text-[11px] font-bold text-brand-dark">
-                ✎ Click to Edit Hero Headline &amp; Buttons
-              </span>
-              <h2 className="font-display text-[36px] leading-[1.08] text-plum sm:text-[44px]">
-                {settings.hero.highlight
-                  ? titleParts.map((part, idx) =>
-                      part.toLowerCase() === settings.hero.highlight.toLowerCase() ? (
-                        <span key={idx} style={{ color: previewTheme.brandColor }}>
-                          {part}
-                        </span>
-                      ) : (
-                        <span key={idx}>{part}</span>
-                      ),
-                    )
-                  : settings.hero.title}
-              </h2>
-              <p className="mt-3 text-[15px] leading-relaxed text-plum-muted">
-                {settings.hero.subtitle}
-              </p>
-              <div className="mt-5 flex flex-wrap gap-3">
-                <span
-                  className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[12.5px] font-bold uppercase tracking-wider text-white"
-                  style={{ backgroundColor: previewTheme.brandColor }}
-                >
-                  {settings.hero.primaryCtaLabel} →
-                </span>
-                <span className="inline-flex items-center rounded-full border border-line bg-white px-5 py-2.5 text-[12.5px] font-bold uppercase tracking-wider text-plum">
-                  {settings.hero.secondaryCtaLabel}
-                </span>
-              </div>
-            </div>
-
-            {/* Right Clickable Hero Arch Showcase */}
-            <div className="flex flex-col items-center gap-3 md:col-span-6">
-              <div className="relative w-full max-w-[320px]">
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setDrawer({ kind: "hero-slides" })}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") setDrawer({ kind: "hero-slides" });
-                  }}
-                  className="group relative aspect-[4/4.6] w-full cursor-pointer overflow-hidden rounded-t-full rounded-b-[28px] border-4 border-white bg-section shadow-card"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={activeHero.imageUrl}
-                    alt="Hero slide preview"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 via-black/25 to-transparent p-4 text-white">
-                    <p className="text-[11px] font-semibold opacity-90">
-                      Click opens: {activeHero.href}
-                    </p>
-                    <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11.5px] font-bold text-plum shadow">
-                      ✎ Edit Photos &amp; Click Links ({heroSlides.length})
-                    </span>
-                  </div>
-                </div>
-
-                {heroSlides.length > 1 ? (
-                  <div className="mt-2.5 flex items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setHeroIdx((i) => (i - 1 + heroSlides.length) % heroSlides.length)
+            <section className="w-full overflow-hidden bg-section">
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setDrawer({ kind: "hero-slides" })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") setDrawer({ kind: "hero-slides" });
+                }}
+                style={
+                  settings.hero.bannerSize === "custom"
+                    ? {
+                        height: `${
+                          viewport === "mobile"
+                            ? (settings.hero.mobileHeightPx ?? 240)
+                            : (settings.hero.desktopHeightPx ?? 480)
+                        }px`,
                       }
-                      className="rounded-full border border-line bg-white px-2.5 py-0.5 text-[12px] font-bold text-plum"
-                    >
-                      ‹ Prev
-                    </button>
-                    <span className="text-[12px] font-semibold text-plum-muted">
-                      Slide {(heroIdx % heroSlides.length) + 1} / {heroSlides.length}
+                    : undefined
+                }
+                className={`group relative w-full cursor-pointer overflow-hidden ${
+                  settings.hero.bannerSize === "custom"
+                    ? ""
+                    : settings.hero.bannerSize === "compact"
+                      ? viewport === "mobile"
+                        ? "h-[180px]"
+                        : "h-[280px] lg:h-[340px]"
+                      : settings.hero.bannerSize === "tall"
+                        ? viewport === "mobile"
+                          ? "h-[280px]"
+                          : "h-[420px] lg:h-[580px]"
+                        : viewport === "mobile"
+                          ? "h-[220px]"
+                          : "h-[340px] lg:h-[460px]"
+                }`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={
+                    viewport === "mobile" && activeHero.mobileImageUrl
+                      ? activeHero.mobileImageUrl
+                      : activeHero.imageUrl
+                  }
+                  alt="Hero banner preview"
+                  className={`h-full w-full transition-transform duration-300 group-hover:scale-[1.01] ${
+                    settings.hero.imageFit === "contain"
+                      ? "bg-black/90 object-contain"
+                      : "object-cover"
+                  }`}
+                />
+
+                <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 bg-gradient-to-t from-black/65 via-black/20 to-transparent p-4 text-white">
+                  <div>
+                    <p className="text-[11px] font-semibold opacity-90">
+                      Click opens: {activeHero.href} · Size: {settings.hero.bannerSize ?? "standard"} · Effect:{" "}
+                      {settings.hero.transitionEffect ?? "slide"}
+                    </p>
+                    <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-white px-3.5 py-1 text-[12px] font-bold text-plum shadow">
+                      ✎ Edit Hero Banners, Size &amp; Effects ({heroSlides.length})
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setHeroIdx((i) => (i + 1) % heroSlides.length)}
-                      className="rounded-full border border-line bg-white px-2.5 py-0.5 text-[12px] font-bold text-plum"
-                    >
-                      Next ›
-                    </button>
                   </div>
-                ) : null}
+
+                  {heroSlides.length > 1 ? (
+                    <div
+                      className="flex items-center gap-2"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setHeroIdx((i) => (i - 1 + heroSlides.length) % heroSlides.length)
+                        }
+                        className="rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-bold text-white hover:bg-black/80"
+                      >
+                        ‹ Prev
+                      </button>
+                      <span className="text-[12px] font-semibold text-white">
+                        {(heroIdx % heroSlides.length) + 1} / {heroSlides.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setHeroIdx((i) => (i + 1) % heroSlides.length)}
+                        className="rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-bold text-white hover:bg-black/80"
+                      >
+                        Next ›
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          </div>
-        </section>
+            </section>
 
         {/* 4. Clickable Category Grid */}
         <section

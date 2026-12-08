@@ -1,7 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { HeroSlide, SiteSettings } from "@/services/settings.service";
+import type {
+  HeroBannerSize,
+  HeroSlide,
+  HeroTransitionEffect,
+  SiteSettings,
+} from "@/services/settings.service";
 import type { HeroLinkOption } from "../settings/SettingsManager";
 
 const inputClasses =
@@ -249,6 +254,24 @@ export function HeroSlidesDrawerContent({
       : [{ imageUrl: settings.hero.imageUrl, href: settings.hero.primaryCtaHref || "/shop" }];
 
   const [slides, setSlides] = useState<HeroSlide[]>(initialSlides);
+  const [bannerSize, setBannerSize] = useState<HeroBannerSize>(
+    settings.hero.bannerSize ?? "standard",
+  );
+  const [desktopHeightPx, setDesktopHeightPx] = useState<number>(
+    settings.hero.desktopHeightPx ?? 480,
+  );
+  const [mobileHeightPx, setMobileHeightPx] = useState<number>(
+    settings.hero.mobileHeightPx ?? 240,
+  );
+  const [imageFit, setImageFit] = useState<"cover" | "contain">(
+    settings.hero.imageFit ?? "cover",
+  );
+  const [transitionEffect, setTransitionEffect] = useState<HeroTransitionEffect>(
+    settings.hero.transitionEffect ?? "slide",
+  );
+  const [autoPlaySeconds, setAutoPlaySeconds] = useState<number>(
+    settings.hero.autoPlaySeconds ?? 4.5,
+  );
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -303,7 +326,9 @@ export function HeroSlidesDrawerContent({
     const cleaned = slides
       .map((s) => ({
         imageUrl: s.imageUrl.trim(),
+        ...(s.mobileImageUrl?.trim() ? { mobileImageUrl: s.mobileImageUrl.trim() } : {}),
         href: s.href.trim() || "/shop",
+        ...(s.ctaLabel?.trim() ? { ctaLabel: s.ctaLabel.trim() } : {}),
       }))
       .filter((s) => s.imageUrl.length > 0);
     if (cleaned.length === 0) {
@@ -319,6 +344,12 @@ export function HeroSlidesDrawerContent({
           slides: cleaned,
           images: cleaned.map((s) => s.imageUrl),
           imageUrl: cleaned[0].imageUrl,
+          bannerSize,
+          desktopHeightPx,
+          mobileHeightPx,
+          imageFit,
+          transitionEffect,
+          autoPlaySeconds,
         },
       });
     } finally {
@@ -328,11 +359,98 @@ export function HeroSlidesDrawerContent({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
+      <div className="rounded-[14px] border border-line bg-surface p-3.5">
+        <p className="text-[13.5px] font-bold text-plum">Banner Size &amp; Transition Effects</p>
+        <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+            Banner Size
+            <select
+              value={bannerSize}
+              onChange={(e) => setBannerSize(e.target.value as HeroBannerSize)}
+              className={inputClasses}
+            >
+              <option value="compact">Compact (Short)</option>
+              <option value="standard">Standard (Recommended)</option>
+              <option value="tall">Tall (Large)</option>
+              <option value="custom">Custom Height (px)</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+            Image Fit
+            <select
+              value={imageFit}
+              onChange={(e) => setImageFit(e.target.value as "cover" | "contain")}
+              className={inputClasses}
+            >
+              <option value="cover">Fill Width (Cover)</option>
+              <option value="contain">Show Full Image (No Crop)</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+            Transition Effect
+            <select
+              value={transitionEffect}
+              onChange={(e) => setTransitionEffect(e.target.value as HeroTransitionEffect)}
+              className={inputClasses}
+            >
+              <option value="slide">Slide (Left / Right)</option>
+              <option value="fade">Smooth Fade</option>
+              <option value="zoom">Zoom In / Out</option>
+              <option value="flip">3D Flip</option>
+              <option value="ken-burns">Ken Burns (Slow Zoom)</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+            Auto-Slide Speed
+            <select
+              value={String(autoPlaySeconds)}
+              onChange={(e) => setAutoPlaySeconds(Number(e.target.value))}
+              className={inputClasses}
+            >
+              <option value="0">Off (Manual Only)</option>
+              <option value="3">Fast (3s)</option>
+              <option value="4.5">Normal (4.5s)</option>
+              <option value="6">Relaxed (6s)</option>
+              <option value="8">Slow (8s)</option>
+            </select>
+          </label>
+        </div>
+
+        {bannerSize === "custom" ? (
+          <div className="mt-3 grid gap-2.5 border-t border-line/60 pt-2.5 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+              Desktop Height ({desktopHeightPx} px)
+              <input
+                type="range"
+                min={240}
+                max={800}
+                step={10}
+                value={desktopHeightPx}
+                onChange={(e) => setDesktopHeightPx(Number(e.target.value))}
+                className="accent-brand"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+              Mobile Height ({mobileHeightPx} px)
+              <input
+                type="range"
+                min={160}
+                max={520}
+                step={10}
+                value={mobileHeightPx}
+                onChange={(e) => setMobileHeightPx(Number(e.target.value))}
+                className="accent-brand"
+              />
+            </label>
+          </div>
+        ) : null}
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-dashed border-brand/40 bg-section/60 p-3.5">
         <div>
-          <p className="text-[13.5px] font-bold text-plum">Upload Arch Carousel Photos</p>
+          <p className="text-[13.5px] font-bold text-plum">Upload Full-Width Hero Banners</p>
           <p className="text-[12px] text-plum-muted">
-            Customers can swipe photos and click any photo to open its product.
+            Recommended wide banner: 1920 × 600 px. Visitors can swipe and click to shop.
           </p>
         </div>
         <button
