@@ -573,6 +573,7 @@ export function VisualStudioClient({
                     : undefined
                 }
                 className={`group relative w-full cursor-pointer overflow-hidden ${
+                  (settings.hero.bannerSize ?? "auto") === "auto" ||
                   settings.hero.bannerSize === "custom"
                     ? ""
                     : settings.hero.bannerSize === "compact"
@@ -596,10 +597,12 @@ export function VisualStudioClient({
                       : activeHero.imageUrl
                   }
                   alt="Hero banner preview"
-                  className={`h-full w-full transition-transform duration-300 group-hover:scale-[1.01] ${
-                    settings.hero.imageFit === "contain"
-                      ? "bg-black/90 object-contain"
-                      : "object-cover"
+                  className={`w-full transition-transform duration-300 group-hover:scale-[1.01] ${
+                    (settings.hero.bannerSize ?? "auto") === "auto"
+                      ? "block h-auto"
+                      : settings.hero.imageFit === "contain"
+                        ? "h-full bg-black/90 object-contain"
+                        : "h-full object-cover"
                   }`}
                 />
 

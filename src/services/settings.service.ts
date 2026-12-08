@@ -15,7 +15,7 @@ import {
   type GiftWrapSettings,
 } from "@/lib/gift-wrap";
 
-export type HeroBannerSize = "compact" | "standard" | "tall" | "custom";
+export type HeroBannerSize = "auto" | "compact" | "standard" | "tall" | "custom";
 export type HeroTransitionEffect = "slide" | "fade" | "zoom" | "flip" | "ken-burns";
 
 export type HeroSlide = {
@@ -295,7 +295,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     imageUrl: hero.image,
     images: [hero.image],
     slides: [{ imageUrl: hero.image, href: hero.primaryCta.href || "/shop" }],
-    bannerSize: "standard",
+    bannerSize: "auto",
     desktopHeightPx: 480,
     mobileHeightPx: 240,
     imageFit: "cover",
@@ -456,10 +456,11 @@ function normalizeHero(raw: Partial<SiteSettings["hero"]>): SiteSettings["hero"]
 
   const bannerSize: HeroBannerSize =
     merged.bannerSize === "compact" ||
+    merged.bannerSize === "standard" ||
     merged.bannerSize === "tall" ||
     merged.bannerSize === "custom"
       ? merged.bannerSize
-      : "standard";
+      : "auto";
   const desktopHeightPx = Math.min(800, Math.max(240, Math.round(Number(merged.desktopHeightPx ?? 480) || 480)));
   const mobileHeightPx = Math.min(520, Math.max(160, Math.round(Number(merged.mobileHeightPx ?? 240) || 240)));
   const imageFit = merged.imageFit === "contain" ? "contain" : "cover";

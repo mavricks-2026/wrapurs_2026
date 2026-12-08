@@ -258,7 +258,7 @@ export function HeroSlidesDrawerContent({
 
   const [slides, setSlides] = useState<HeroSlide[]>(initialSlides);
   const [bannerSize, setBannerSize] = useState<HeroBannerSize>(
-    settings.hero.bannerSize ?? "standard",
+    settings.hero.bannerSize ?? "auto",
   );
   const [desktopHeightPx, setDesktopHeightPx] = useState<number>(
     settings.hero.desktopHeightPx ?? 480,
@@ -371,9 +371,10 @@ export function HeroSlidesDrawerContent({
               value={bannerSize}
               onChange={(val) => setBannerSize(val as HeroBannerSize)}
               options={[
-                { value: "compact", label: "Compact (Short)" },
-                { value: "standard", label: "Standard (Recommended)" },
-                { value: "tall", label: "Tall (Large)" },
+                { value: "auto", label: "Auto-Fit Full Banner (No Crop)" },
+                { value: "compact", label: "Compact (Fixed Short)" },
+                { value: "standard", label: "Standard (Fixed Medium)" },
+                { value: "tall", label: "Tall (Fixed Large)" },
                 { value: "custom", label: "Custom Height (px)" },
               ]}
             />

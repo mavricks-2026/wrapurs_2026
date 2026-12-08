@@ -49,6 +49,7 @@ const TRANSITION_VARIANTS: Record<HeroTransitionEffect, Variants> = {
 };
 
 const SIZE_CLASSES: Record<Exclude<HeroBannerSize, "custom">, string> = {
+  auto: "",
   compact: "h-[180px] sm:h-[270px] md:h-[310px] lg:h-[350px]",
   standard: "h-[220px] sm:h-[340px] md:h-[400px] lg:h-[460px] xl:h-[520px]",
   tall: "h-[280px] sm:h-[420px] md:h-[500px] lg:h-[580px] xl:h-[640px]",
@@ -94,7 +95,7 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
     return [{ imageUrl: settings?.imageUrl || defaultHero.image, href: fallbackHref }];
   })();
 
-  const bannerSize: HeroBannerSize = settings?.bannerSize ?? "standard";
+  const bannerSize: HeroBannerSize = settings?.bannerSize ?? "auto";
   const desktopHeightPx = settings?.desktopHeightPx ?? 480;
   const mobileHeightPx = settings?.mobileHeightPx ?? 240;
   const imageFit = settings?.imageFit ?? "cover";
@@ -191,6 +192,26 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
           hasMultiple ? "touch-pan-y" : ""
         }`}
       >
+        {/* Auto-fit natural aspect spacer so 100% of the banner fits every screen without cropping */}
+        {bannerSize === "auto" ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={currentMobileSrc}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none invisible block h-auto w-full select-none sm:hidden"
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={currentSrc}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none invisible hidden h-auto w-full select-none sm:block"
+            />
+          </>
+        ) : null}
+
         <AnimatePresence initial={false} custom={direction} mode="popLayout">
           <motion.div
             key={`${safeIndex}-${currentSrc}-${transitionEffect}`}
@@ -261,9 +282,9 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
                 e.stopPropagation();
                 prev();
               }}
-              className="absolute left-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-all hover:bg-black/65 sm:left-5 sm:h-11 sm:w-11 sm:opacity-0 sm:group-hover:opacity-100"
+              className="absolute left-2 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-all hover:bg-black/65 sm:left-5 sm:h-11 sm:w-11 sm:opacity-0 sm:group-hover:opacity-100"
             >
-              <Icon name="chevron_left" className="text-[22px]" />
+              <Icon name="chevron_left" className="text-[18px] sm:text-[22px]" />
             </button>
             <button
               type="button"
@@ -272,16 +293,16 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
                 e.stopPropagation();
                 next();
               }}
-              className="absolute right-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-all hover:bg-black/65 sm:right-5 sm:h-11 sm:w-11 sm:opacity-0 sm:group-hover:opacity-100"
+              className="absolute right-2 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-all hover:bg-black/65 sm:right-5 sm:h-11 sm:w-11 sm:opacity-0 sm:group-hover:opacity-100"
             >
-              <Icon name="chevron_right" className="text-[22px]" />
+              <Icon name="chevron_right" className="text-[18px] sm:text-[22px]" />
             </button>
           </>
         ) : null}
 
         {/* Bottom Center Dot Indicators */}
         {hasMultiple ? (
-          <div className="absolute inset-x-0 bottom-3 z-10 flex items-center justify-center gap-1.5 sm:bottom-4">
+          <div className="absolute inset-x-0 bottom-2 z-10 flex items-center justify-center gap-1.5 sm:bottom-4">
             {heroSlides.map((_, idx) => (
               <button
                 key={idx}

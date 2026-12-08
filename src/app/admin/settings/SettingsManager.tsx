@@ -486,20 +486,21 @@ export function SettingsManager({
                     <div className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
                       <span>Banner Size</span>
                       <AdminSelect
-                        value={settings.hero.bannerSize ?? "standard"}
+                        value={settings.hero.bannerSize ?? "auto"}
                         onChange={(val) =>
                           setSettings((prev) => ({
                             ...prev,
                             hero: {
                               ...prev.hero,
-                              bannerSize: val as "compact" | "standard" | "tall" | "custom",
+                              bannerSize: val as "auto" | "compact" | "standard" | "tall" | "custom",
                             },
                           }))
                         }
                         options={[
-                          { value: "compact", label: "Compact (Short)" },
-                          { value: "standard", label: "Standard (Recommended)" },
-                          { value: "tall", label: "Tall (Large)" },
+                          { value: "auto", label: "Auto-Fit Full Banner (No Crop)" },
+                          { value: "compact", label: "Compact (Fixed Short)" },
+                          { value: "standard", label: "Standard (Fixed Medium)" },
+                          { value: "tall", label: "Tall (Fixed Large)" },
                           { value: "custom", label: "Custom Height (px)" },
                         ]}
                       />
