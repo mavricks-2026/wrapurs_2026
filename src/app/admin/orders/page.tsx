@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AdminSelect } from "@/components/admin/AdminSelect";
 import {
   ORDER_STATUSES,
   getAdminOverviewStats,
@@ -114,21 +115,17 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
             className="w-full rounded-[12px] border border-line bg-white px-3 py-2 text-[14px] text-plum outline-none focus:border-brand sm:w-64"
           />
         </label>
-        <label className="flex w-full flex-col gap-1 text-[12.5px] font-bold text-plum-muted sm:w-auto">
-          Status
-          <select
+        <div className="flex w-full flex-col gap-1 text-[12.5px] font-bold text-plum-muted sm:w-44">
+          <span>Status</span>
+          <AdminSelect
             name="status"
             defaultValue={status}
-            className="w-full rounded-[12px] border border-line bg-white px-3 py-2 text-[14px] text-plum outline-none focus:border-brand sm:w-auto"
-          >
-            <option value="">All statuses</option>
-            {ORDER_STATUSES.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
+            options={[
+              { value: "", label: "All statuses" },
+              ...ORDER_STATUSES.map((value) => ({ value, label: value })),
+            ]}
+          />
+        </div>
         <button
           type="submit"
           className="rounded-full border border-line bg-white px-5 py-2 text-[13.5px] font-semibold text-plum transition-colors hover:border-brand hover:text-brand"

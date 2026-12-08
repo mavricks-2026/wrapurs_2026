@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useRef } from "react";
+import { AdminSelect } from "@/components/admin/AdminSelect";
 import type { CategoryAdminRow } from "@/services/category.service";
 import type { ProductAdminRow, ProductImageInput } from "@/services/product-admin.service";
 import {
@@ -514,20 +515,17 @@ export function ProductForm({
             placeholder="Strikethrough MRP e.g. 899"
           />
         </label>
-        <label className={labelClasses}>
-          Store Visibility *
-          <select
-            className={inputClasses}
+        <div className={labelClasses}>
+          <span>Store Visibility *</span>
+          <AdminSelect
             value={form.status}
-            onChange={(e) => set("status", e.target.value)}
-          >
-            {PRODUCT_STATUSES.map((value) => (
-              <option key={value} value={value}>
-                {PRODUCT_STATUS_LABELS[value] ?? value}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(val) => set("status", val)}
+            options={PRODUCT_STATUSES.map((value) => ({
+              value,
+              label: PRODUCT_STATUS_LABELS[value] ?? value,
+            }))}
+          />
+        </div>
         <label className={labelClasses}>
           Highlight Ribbon Badge (optional)
           <input

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { AdminSelect } from "@/components/admin/AdminSelect";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -482,62 +483,58 @@ export function SettingsManager({
                     Banner Size &amp; Transition Effects
                   </h3>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
-                      Banner Size
-                      <select
+                    <div className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+                      <span>Banner Size</span>
+                      <AdminSelect
                         value={settings.hero.bannerSize ?? "standard"}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setSettings((prev) => ({
                             ...prev,
                             hero: {
                               ...prev.hero,
-                              bannerSize: e.target.value as
-                                | "compact"
-                                | "standard"
-                                | "tall"
-                                | "custom",
+                              bannerSize: val as "compact" | "standard" | "tall" | "custom",
                             },
                           }))
                         }
-                        className="rounded-[10px] border border-line bg-white px-3 py-2 text-[13px] text-plum outline-none focus:border-brand"
-                      >
-                        <option value="compact">Compact (Short)</option>
-                        <option value="standard">Standard (Recommended)</option>
-                        <option value="tall">Tall (Large)</option>
-                        <option value="custom">Custom Height (px)</option>
-                      </select>
-                    </label>
+                        options={[
+                          { value: "compact", label: "Compact (Short)" },
+                          { value: "standard", label: "Standard (Recommended)" },
+                          { value: "tall", label: "Tall (Large)" },
+                          { value: "custom", label: "Custom Height (px)" },
+                        ]}
+                      />
+                    </div>
 
-                    <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
-                      Image Fit
-                      <select
+                    <div className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+                      <span>Image Fit</span>
+                      <AdminSelect
                         value={settings.hero.imageFit ?? "cover"}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setSettings((prev) => ({
                             ...prev,
                             hero: {
                               ...prev.hero,
-                              imageFit: e.target.value as "cover" | "contain",
+                              imageFit: val as "cover" | "contain",
                             },
                           }))
                         }
-                        className="rounded-[10px] border border-line bg-white px-3 py-2 text-[13px] text-plum outline-none focus:border-brand"
-                      >
-                        <option value="cover">Fill Width (Cover)</option>
-                        <option value="contain">Show Full Image (No Crop)</option>
-                      </select>
-                    </label>
+                        options={[
+                          { value: "cover", label: "Fill Width (Cover)" },
+                          { value: "contain", label: "Show Full Image (No Crop)" },
+                        ]}
+                      />
+                    </div>
 
-                    <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
-                      Transition Effect
-                      <select
+                    <div className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+                      <span>Transition Effect</span>
+                      <AdminSelect
                         value={settings.hero.transitionEffect ?? "slide"}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setSettings((prev) => ({
                             ...prev,
                             hero: {
                               ...prev.hero,
-                              transitionEffect: e.target.value as
+                              transitionEffect: val as
                                 | "slide"
                                 | "fade"
                                 | "zoom"
@@ -546,38 +543,38 @@ export function SettingsManager({
                             },
                           }))
                         }
-                        className="rounded-[10px] border border-line bg-white px-3 py-2 text-[13px] text-plum outline-none focus:border-brand"
-                      >
-                        <option value="slide">Slide (Left / Right)</option>
-                        <option value="fade">Smooth Fade</option>
-                        <option value="zoom">Zoom In / Out</option>
-                        <option value="flip">3D Flip</option>
-                        <option value="ken-burns">Ken Burns (Slow Zoom)</option>
-                      </select>
-                    </label>
+                        options={[
+                          { value: "slide", label: "Slide (Left / Right)" },
+                          { value: "fade", label: "Smooth Fade" },
+                          { value: "zoom", label: "Zoom In / Out" },
+                          { value: "flip", label: "3D Flip" },
+                          { value: "ken-burns", label: "Ken Burns (Slow Zoom)" },
+                        ]}
+                      />
+                    </div>
 
-                    <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
-                      Auto-Slide Speed
-                      <select
+                    <div className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+                      <span>Auto-Slide Speed</span>
+                      <AdminSelect
                         value={String(settings.hero.autoPlaySeconds ?? 4.5)}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setSettings((prev) => ({
                             ...prev,
                             hero: {
                               ...prev.hero,
-                              autoPlaySeconds: Number(e.target.value),
+                              autoPlaySeconds: Number(val),
                             },
                           }))
                         }
-                        className="rounded-[10px] border border-line bg-white px-3 py-2 text-[13px] text-plum outline-none focus:border-brand"
-                      >
-                        <option value="0">Off (Manual Only)</option>
-                        <option value="3">Fast (3s)</option>
-                        <option value="4.5">Normal (4.5s)</option>
-                        <option value="6">Relaxed (6s)</option>
-                        <option value="8">Slow (8s)</option>
-                      </select>
-                    </label>
+                        options={[
+                          { value: "0", label: "Off (Manual Only)" },
+                          { value: "3", label: "Fast (3s)" },
+                          { value: "4.5", label: "Normal (4.5s)" },
+                          { value: "6", label: "Relaxed (6s)" },
+                          { value: "8", label: "Slow (8s)" },
+                        ]}
+                      />
+                    </div>
                   </div>
 
                   {settings.hero.bannerSize === "custom" ? (
@@ -762,13 +759,13 @@ export function SettingsManager({
                             </div>
 
                             <div className="flex flex-col gap-1.5 border-t border-line/60 pt-2 sm:flex-row sm:items-center">
-                              <label className="shrink-0 text-[12px] font-bold text-plum-muted">
+                              <span className="shrink-0 text-[12px] font-bold text-plum-muted">
                                 Click goes to:
-                              </label>
-                              <select
+                              </span>
+                              <AdminSelect
+                                className="flex-1"
                                 value={isKnownHref ? slide.href : "__custom__"}
-                                onChange={(e) => {
-                                  const val = e.target.value;
+                                onChange={(val) => {
                                   updateHeroSlides((prev) =>
                                     prev.map((item, i) =>
                                       i === idx
@@ -785,37 +782,25 @@ export function SettingsManager({
                                     ),
                                   );
                                 }}
-                                className="flex-1 rounded-[10px] border border-line bg-surface px-3 py-1.5 text-[12.5px] font-semibold text-plum outline-none focus:border-brand"
-                              >
-                                {pageLinks.length > 0 ? (
-                                  <optgroup label="Store Pages">
-                                    {pageLinks.map((opt) => (
-                                      <option key={opt.href} value={opt.href}>
-                                        {opt.label} ({opt.href})
-                                      </option>
-                                    ))}
-                                  </optgroup>
-                                ) : null}
-                                {productLinks.length > 0 ? (
-                                  <optgroup label="Products (Direct Product Page)">
-                                    {productLinks.map((opt) => (
-                                      <option key={opt.href} value={opt.href}>
-                                        {opt.label}
-                                      </option>
-                                    ))}
-                                  </optgroup>
-                                ) : null}
-                                {categoryLinks.length > 0 ? (
-                                  <optgroup label="Categories">
-                                    {categoryLinks.map((opt) => (
-                                      <option key={opt.href} value={opt.href}>
-                                        {opt.label}
-                                      </option>
-                                    ))}
-                                  </optgroup>
-                                ) : null}
-                                <option value="__custom__">Custom URL…</option>
-                              </select>
+                                options={[
+                                  ...pageLinks.map((opt) => ({
+                                    value: opt.href,
+                                    label: `${opt.label} (${opt.href})`,
+                                    group: "Store Pages",
+                                  })),
+                                  ...productLinks.map((opt) => ({
+                                    value: opt.href,
+                                    label: opt.label,
+                                    group: "Products (Direct Product Page)",
+                                  })),
+                                  ...categoryLinks.map((opt) => ({
+                                    value: opt.href,
+                                    label: opt.label,
+                                    group: "Categories",
+                                  })),
+                                  { value: "__custom__", label: "Custom URL…" },
+                                ]}
+                              />
                               {!isKnownHref ? (
                                 <input
                                   type="text"

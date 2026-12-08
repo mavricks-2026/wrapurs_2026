@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AdminSelect } from "@/components/admin/AdminSelect";
 import {
   createConfigFromPreset,
   GIFT_WRAP_PRICE_INR,
@@ -367,26 +368,18 @@ export function CustomizationBuilder({
               Saved Templates:
             </span>
             {savedTemplates.length > 0 ? (
-              <select
-                defaultValue=""
-                onChange={(e) => {
-                  const tpl = savedTemplates.find((t) => t.id === e.target.value);
+              <AdminSelect
+                className="min-w-[200px]"
+                value=""
+                placeholder="Apply saved template…"
+                onChange={(val) => {
+                  const tpl = savedTemplates.find((t) => t.id === val);
                   if (tpl?.config) {
                     onChange(tpl.config);
                   }
-                  e.target.value = "";
                 }}
-                className={fieldClasses}
-              >
-                <option value="" disabled>
-                  Apply saved template…
-                </option>
-                {savedTemplates.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
+                options={savedTemplates.map((t) => ({ value: t.id, label: t.name }))}
+              />
             ) : (
               <span className="text-[11.5px] text-plum-muted">None saved yet</span>
             )}
@@ -921,15 +914,16 @@ export function CustomizationBuilder({
             placeholder="Custom option group name (e.g. Paper Finish, Mug Size, Charm Style)"
             className={`${fieldClasses} min-w-[220px] flex-1`}
           />
-          <select
+          <AdminSelect
+            className="min-w-[210px]"
+            ariaLabel="Option display style"
             value={newGroupStyle}
-            onChange={(e) => setNewGroupStyle(e.target.value as OptionGroupDisplayStyle)}
-            aria-label="Option display style"
-            className={`${fieldClasses} font-semibold`}
-          >
-            <option value="pills">Display as Buttons / Pills</option>
-            <option value="swatch">Display as Swatches / Photos</option>
-          </select>
+            onChange={(val) => setNewGroupStyle(val as OptionGroupDisplayStyle)}
+            options={[
+              { value: "pills", label: "Display as Buttons / Pills" },
+              { value: "swatch", label: "Display as Swatches / Photos" },
+            ]}
+          />
           <button
             type="button"
             disabled={!newGroupName.trim() || optionGroups.length >= 15}
@@ -972,16 +966,17 @@ export function CustomizationBuilder({
                       placeholder="Option group title"
                       className={`${fieldClasses} min-w-[160px] flex-1 font-bold`}
                     />
-                    <select
+                    <AdminSelect
+                      className="min-w-[180px]"
                       value={group.style}
-                      onChange={(e) =>
-                        updateGroup(gIdx, { style: e.target.value as OptionGroupDisplayStyle })
+                      onChange={(val) =>
+                        updateGroup(gIdx, { style: val as OptionGroupDisplayStyle })
                       }
-                      className={`${fieldClasses} text-[12px] font-semibold`}
-                    >
-                      <option value="pills">Buttons / Pills</option>
-                      <option value="swatch">Visual Swatches / Designs</option>
-                    </select>
+                      options={[
+                        { value: "pills", label: "Buttons / Pills" },
+                        { value: "swatch", label: "Visual Swatches / Designs" },
+                      ]}
+                    />
                     <div className="flex items-center gap-1">
                       <button
                         type="button"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { AdminSelect } from "@/components/admin/AdminSelect";
 import type { HomepageVideoItem, SiteSettings } from "@/services/settings.service";
 import type { HeroLinkOption } from "../settings/SettingsManager";
 
@@ -292,13 +293,12 @@ export function VideoSectionEditor({
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-[12px] font-bold text-plum-muted">
+                  <span className="text-[12px] font-bold text-plum-muted">
                     Clicking this video opens Product Buy section:
-                  </label>
-                  <select
+                  </span>
+                  <AdminSelect
                     value={selectedValue}
-                    onChange={(e) => {
-                      const val = e.target.value;
+                    onChange={(val) => {
                       if (val === "__custom__") {
                         updateItem(idx, { href: "" });
                         return;
@@ -311,37 +311,25 @@ export function VideoSectionEditor({
                           : {}),
                       });
                     }}
-                    className={inputClasses}
-                  >
-                    {productTargets.length > 0 ? (
-                      <optgroup label="Products (Direct Buy & Personalize Section)">
-                        {productTargets.map((opt) => (
-                          <option key={opt.buyHref} value={opt.buyHref}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ) : null}
-                    {categories.length > 0 ? (
-                      <optgroup label="Categories">
-                        {categories.map((opt) => (
-                          <option key={opt.href} value={opt.href}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ) : null}
-                    {pages.length > 0 ? (
-                      <optgroup label="Store Pages">
-                        {pages.map((opt) => (
-                          <option key={opt.href} value={opt.href}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ) : null}
-                    <option value="__custom__">Custom URL…</option>
-                  </select>
+                    options={[
+                      ...productTargets.map((opt) => ({
+                        value: opt.buyHref,
+                        label: opt.label,
+                        group: "Products (Direct Buy & Personalize)",
+                      })),
+                      ...categories.map((opt) => ({
+                        value: opt.href,
+                        label: opt.label,
+                        group: "Categories",
+                      })),
+                      ...pages.map((opt) => ({
+                        value: opt.href,
+                        label: opt.label,
+                        group: "Store Pages",
+                      })),
+                      { value: "__custom__", label: "Custom URL…" },
+                    ]}
+                  />
                   {selectedValue === "__custom__" ? (
                     <input
                       type="text"

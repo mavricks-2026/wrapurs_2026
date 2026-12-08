@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
+import { AdminSelect } from "@/components/admin/AdminSelect";
 import type { CategoryAdminRow } from "@/services/category.service";
 import type { ProductAdminRow } from "@/services/product-admin.service";
 import {
@@ -193,21 +194,17 @@ function CategoryForm({
           />
         </label>
         {!lockedParentName ? (
-          <label className="flex flex-col gap-1 text-[12.5px] font-bold text-plum-muted sm:col-span-2">
-            Parent Category (leave empty for top-level main category)
-            <select
-              className={inputClasses}
+          <div className="flex flex-col gap-1 text-[12.5px] font-bold text-plum-muted sm:col-span-2">
+            <span>Parent Category (leave empty for top-level main category)</span>
+            <AdminSelect
               value={form.parentId}
-              onChange={(e) => set("parentId", e.target.value)}
-            >
-              <option value="">None (Top-level main category)</option>
-              {parentOptions.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={(val) => set("parentId", val)}
+              options={[
+                { value: "", label: "None (Top-level main category)" },
+                ...parentOptions.map((cat) => ({ value: cat.id, label: cat.name })),
+              ]}
+            />
+          </div>
         ) : null}
         <div className="flex flex-col gap-1.5 text-[12.5px] font-bold text-plum-muted sm:col-span-2">
           <span>Category Photo (Shown on Homepage)</span>
@@ -1017,12 +1014,13 @@ export function CategoriesManager({
           ) : null}
 
           {orderedCategories.length > 0 ? (
-            <label className="flex w-full flex-col gap-1 text-[13px] font-semibold text-plum-muted sm:w-auto sm:flex-row sm:items-center sm:gap-2">
+            <div className="flex w-full flex-col gap-1 text-[13px] font-semibold text-plum-muted sm:w-auto sm:flex-row sm:items-center sm:gap-2">
               <span>Select category:</span>
-              <select
+              <AdminSelect
+                className="min-w-[230px]"
                 value={selectedId ?? ""}
-                onChange={(e) => {
-                  const id = e.target.value;
+                placeholder="Choose a category…"
+                onChange={(id) => {
                   if (!id) {
                     setSelectedId(null);
                     setAddingProduct(false);
@@ -1033,17 +1031,17 @@ export function CategoriesManager({
                     selectCategory(id, "view");
                   }
                 }}
-                className="w-full rounded-full border border-line bg-white px-3.5 py-2 text-[13px] font-semibold text-plum outline-none focus:border-brand sm:w-auto sm:py-1.5"
-              >
-                <option value="">Choose a category…</option>
-                {orderedCategories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.parentId ? `↳ ${cat.name}` : cat.name} ({cat.productCount}{" "}
-                    {cat.productCount === 1 ? "product" : "products"})
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={[
+                  { value: "", label: "Choose a category…" },
+                  ...orderedCategories.map((cat) => ({
+                    value: cat.id,
+                    label: `${cat.parentId ? `↳ ${cat.name}` : cat.name} (${cat.productCount} ${
+                      cat.productCount === 1 ? "product" : "products"
+                    })`,
+                  })),
+                ]}
+              />
+            </div>
           ) : null}
         </div>
 

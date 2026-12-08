@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AdminSelect } from "@/components/admin/AdminSelect";
 import type { CategoryAdminRow } from "@/services/category.service";
 import type { ProductAdminRow } from "@/services/product-admin.service";
 import {
@@ -263,21 +264,20 @@ export function CategoryDrawerContent({
           ) : null}
         </div>
 
-        <label className="flex flex-col gap-1.5 text-[13px] font-bold text-plum">
-          Place Under Main Category (optional)
-          <select
+        <div className="flex flex-col gap-1.5 text-[13px] font-bold text-plum">
+          <span>Place Under Main Category (optional)</span>
+          <AdminSelect
             value={parentId}
-            onChange={(e) => setParentId(e.target.value)}
-            className={inputClasses}
-          >
-            <option value="">None — Show as a Main Category</option>
-            {topLevelOptions.map((c) => (
-              <option key={c.id} value={c.id}>
-                Sub-category inside: {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(val) => setParentId(val)}
+            options={[
+              { value: "", label: "None — Show as a Main Category" },
+              ...topLevelOptions.map((c) => ({
+                value: c.id,
+                label: `Sub-category inside: ${c.name}`,
+              })),
+            ]}
+          />
+        </div>
 
         <label className="flex flex-col gap-1.5 text-[13px] font-bold text-plum">
           Short Description (shown on collection banner)

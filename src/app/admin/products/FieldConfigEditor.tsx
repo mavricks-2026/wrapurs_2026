@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AdminSelect } from "@/components/admin/AdminSelect";
 import {
   CURATED_FONT_OPTIONS,
   FIELD_TYPE_CATALOG,
@@ -194,22 +195,19 @@ export function FieldConfigEditor({
 
         {/* Categorized more-types selector + Add button */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <select
+          <AdminSelect
+            className="min-w-[200px]"
+            ariaLabel="Choose specialized input type"
             value={selectedNewType}
-            onChange={(e) => setSelectedNewType(e.target.value as FieldInputType)}
-            aria-label="Choose specialized input type"
-            className={`${fieldClasses} max-w-[210px] text-[12px] font-semibold`}
-          >
-            {categories.map((cat) => (
-              <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
-                {FIELD_TYPE_CATALOG.filter((m) => m.category === cat).map((meta) => (
-                  <option key={meta.type} value={meta.type}>
-                    {meta.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+            onChange={(val) => setSelectedNewType(val as FieldInputType)}
+            options={categories.flatMap((cat) =>
+              FIELD_TYPE_CATALOG.filter((m) => m.category === cat).map((meta) => ({
+                value: meta.type,
+                label: meta.label,
+                group: CATEGORY_LABELS[cat],
+              })),
+            )}
+          />
           <button
             type="button"
             disabled={fields.length >= 30}
@@ -277,22 +275,19 @@ export function FieldConfigEditor({
                     className={`${fieldClasses} min-w-[160px] flex-1 font-semibold`}
                   />
 
-                  <select
+                  <AdminSelect
+                    className="min-w-[175px]"
+                    ariaLabel="Field type"
                     value={field.type}
-                    onChange={(e) => updateField(idx, { type: e.target.value as FieldInputType })}
-                    aria-label="Field type"
-                    className={`${fieldClasses} max-w-[190px] text-[12px] font-semibold`}
-                  >
-                    {categories.map((cat) => (
-                      <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
-                        {FIELD_TYPE_CATALOG.filter((m) => m.category === cat).map((m) => (
-                          <option key={m.type} value={m.type}>
-                            {m.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
+                    onChange={(val) => updateField(idx, { type: val as FieldInputType })}
+                    options={categories.flatMap((cat) =>
+                      FIELD_TYPE_CATALOG.filter((m) => m.category === cat).map((m) => ({
+                        value: m.type,
+                        label: m.label,
+                        group: CATEGORY_LABELS[cat],
+                      })),
+                    )}
+                  />
 
                   <label className="flex cursor-pointer items-center gap-1 text-[12px] font-semibold text-brand-dark">
                     <input
@@ -442,23 +437,23 @@ export function FieldConfigEditor({
                     ) : null}
 
                     {field.type === "image_cropper" ? (
-                      <label className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted">
-                        Crop Aspect Ratio
-                        <select
+                      <div className="flex flex-col gap-1 text-[11.5px] font-bold text-plum-muted">
+                        <span>Crop Aspect Ratio</span>
+                        <AdminSelect
                           value={field.validation?.aspectRatio ?? "1:1"}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             updateField(idx, {
-                              validation: { ...field.validation, aspectRatio: e.target.value },
+                              validation: { ...field.validation, aspectRatio: val },
                             })
                           }
-                          className={fieldClasses}
-                        >
-                          <option value="1:1">1:1 Square</option>
-                          <option value="4:5">4:5 Portrait Frame</option>
-                          <option value="16:9">16:9 Wide Frame</option>
-                          <option value="free">Free Aspect Ratio</option>
-                        </select>
-                      </label>
+                          options={[
+                            { value: "1:1", label: "1:1 Square" },
+                            { value: "4:5", label: "4:5 Portrait Frame" },
+                            { value: "16:9", label: "16:9 Wide Frame" },
+                            { value: "free", label: "Free Aspect Ratio" },
+                          ]}
+                        />
+                      </div>
                     ) : null}
 
                     {field.type === "dependent_select" ? (
@@ -782,25 +777,26 @@ export function FieldConfigEditor({
                               }}
                               className={`${fieldClasses} min-w-[130px] flex-1 py-1`}
                             />
-                            <select
+                            <AdminSelect
+                              className="min-w-[140px]"
                               value={sub.type}
-                              onChange={(e) => {
+                              onChange={(val) => {
                                 const nextSubs = (field.subFields ?? []).map((s, si) =>
                                   si === sIdx
                                     ? {
                                         ...s,
-                                        type: e.target.value as RepeatableSubField["type"],
+                                        type: val as RepeatableSubField["type"],
                                       }
                                     : s,
                                 );
                                 updateField(idx, { subFields: nextSubs });
                               }}
-                              className={`${fieldClasses} py-1 text-[11.5px]`}
-                            >
-                              <option value="text">Text</option>
-                              <option value="number">Number</option>
-                              <option value="image_single">Photo Upload</option>
-                            </select>
+                              options={[
+                                { value: "text", label: "Text" },
+                                { value: "number", label: "Number" },
+                                { value: "image_single", label: "Photo Upload" },
+                              ]}
+                            />
                             <label className="flex items-center gap-1 text-[11px]">
                               <input
                                 type="checkbox"
@@ -976,10 +972,10 @@ export function FieldConfigEditor({
 
                       <div className="flex flex-wrap items-center gap-1.5 rounded-[10px] border border-line bg-surface/40 p-2">
                         <span className="text-[11.5px] font-bold text-plum">Show Only If:</span>
-                        <select
+                        <AdminSelect
+                          className="min-w-[155px]"
                           value={field.condition?.fieldKey ?? ""}
-                          onChange={(e) => {
-                            const key = e.target.value;
+                          onChange={(key) => {
                             updateField(idx, {
                               condition: key
                                 ? {
@@ -990,34 +986,31 @@ export function FieldConfigEditor({
                                 : undefined,
                             });
                           }}
-                          className={`${fieldClasses} max-w-[140px] py-1 text-[11.5px]`}
-                        >
-                          <option value="">Always visible</option>
-                          {siblingFields.map((s) => (
-                            <option key={s.id} value={s.key}>
-                              {s.label}
-                            </option>
-                          ))}
-                        </select>
+                          options={[
+                            { value: "", label: "Always visible" },
+                            ...siblingFields.map((s) => ({ value: s.key, label: s.label })),
+                          ]}
+                        />
                         {field.condition?.fieldKey ? (
                           <>
-                            <select
+                            <AdminSelect
+                              className="min-w-[130px]"
                               value={field.condition.operator}
-                              onChange={(e) =>
+                              onChange={(val) =>
                                 updateField(idx, {
                                   condition: {
                                     ...field.condition!,
-                                    operator: e.target.value as ConditionOperator,
+                                    operator: val as ConditionOperator,
                                   },
                                 })
                               }
-                              className={`${fieldClasses} py-1 text-[11.5px]`}
-                            >
-                              <option value="not_empty">is filled</option>
-                              <option value="equals">equals</option>
-                              <option value="not_equals">not equals</option>
-                              <option value="contains">contains</option>
-                            </select>
+                              options={[
+                                { value: "not_empty", label: "is filled" },
+                                { value: "equals", label: "equals" },
+                                { value: "not_equals", label: "not equals" },
+                                { value: "contains", label: "contains" },
+                              ]}
+                            />
                             {field.condition.operator !== "not_empty" ? (
                               <input
                                 type="text"

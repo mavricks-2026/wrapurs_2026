@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AdminSelect } from "@/components/admin/AdminSelect";
 import type { CouponDiscountType } from "@prisma/client";
 
 export type AdminCouponItem = {
@@ -111,17 +112,17 @@ export function CouponsManager({ initialCoupons }: { initialCoupons: AdminCoupon
               className="rounded-xl border border-line bg-surface px-3 py-2 text-[13.5px] font-mono uppercase text-plum outline-none focus:border-brand"
             />
           </label>
-          <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
-            Discount Type
-            <select
+          <div className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+            <span>Discount Type</span>
+            <AdminSelect
               value={discountType}
-              onChange={(e) => setDiscountType(e.target.value as CouponDiscountType)}
-              className="rounded-xl border border-line bg-surface px-3 py-2 text-[13.5px] text-plum outline-none focus:border-brand"
-            >
-              <option value="FLAT">Flat (₹)</option>
-              <option value="PERCENT">Percentage (%)</option>
-            </select>
-          </label>
+              onChange={(val) => setDiscountType(val as CouponDiscountType)}
+              options={[
+                { value: "FLAT", label: "Flat (₹)" },
+                { value: "PERCENT", label: "Percentage (%)" },
+              ]}
+            />
+          </div>
           <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
             Amount ({discountType === "PERCENT" ? "%" : "₹"}) *
             <input

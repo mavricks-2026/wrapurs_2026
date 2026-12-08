@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AdminSelect } from "@/components/admin/AdminSelect";
 
 export function OrderTrackingPanel({
   orderId,
@@ -95,18 +96,18 @@ export function OrderTrackingPanel({
 
       <h3 className="mt-5 font-display text-[17px] text-plum">Refund Record</h3>
       <div className="mt-2.5 flex flex-col gap-2.5 text-[13px]">
-        <label className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1">
           <span className="text-[11.5px] font-semibold text-plum-muted">Refund Status</span>
-          <select
+          <AdminSelect
             value={refundStatus}
-            onChange={(e) => setRefundStatus(e.target.value)}
-            className="rounded-xl border border-line bg-surface px-3 py-2 text-plum outline-none focus:border-brand"
-          >
-            <option value="NONE">None</option>
-            <option value="PENDING">Refund Pending</option>
-            <option value="REFUNDED">Refunded</option>
-          </select>
-        </label>
+            onChange={(val) => setRefundStatus(val)}
+            options={[
+              { value: "NONE", label: "None" },
+              { value: "PENDING", label: "Refund Pending" },
+              { value: "REFUNDED", label: "Refunded" },
+            ]}
+          />
+        </div>
         <label className="flex flex-col gap-1">
           <span className="text-[11.5px] font-semibold text-plum-muted">Refund Notes / Ref</span>
           <textarea

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { AdminSelect } from "@/components/admin/AdminSelect";
 import type {
   HeroBannerSize,
   HeroSlide,
@@ -182,29 +183,31 @@ export function HeroTextDrawerContent({
             className={inputClasses}
           />
         </label>
-        <label className="flex flex-col gap-1 text-[12.5px] font-bold text-plum-muted">
-          Primary Button Goes To
-          <select
+        <div className="flex flex-col gap-1 text-[12.5px] font-bold text-plum-muted">
+          <span>Primary Button Goes To</span>
+          <AdminSelect
             value={
               linkOptions.some((l) => l.href === hero.primaryCtaHref)
                 ? hero.primaryCtaHref
                 : "__custom__"
             }
-            onChange={(e) => {
-              if (e.target.value !== "__custom__") {
-                setHero((p) => ({ ...p, primaryCtaHref: e.target.value }));
+            onChange={(val) => {
+              if (val !== "__custom__") {
+                setHero((p) => ({ ...p, primaryCtaHref: val }));
               }
             }}
-            className={inputClasses}
-          >
-            {linkOptions.map((opt) => (
-              <option key={opt.href} value={opt.href}>
-                {opt.group}: {opt.label}
-              </option>
-            ))}
-            <option value="__custom__">{hero.primaryCtaHref}</option>
-          </select>
-        </label>
+            options={[
+              ...linkOptions.map((opt) => ({
+                value: opt.href,
+                label: opt.label,
+                group: opt.group,
+              })),
+              ...(linkOptions.some((l) => l.href === hero.primaryCtaHref)
+                ? []
+                : [{ value: "__custom__", label: hero.primaryCtaHref || "Custom URL" }]),
+            ]}
+          />
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -362,58 +365,58 @@ export function HeroSlidesDrawerContent({
       <div className="rounded-[14px] border border-line bg-surface p-3.5">
         <p className="text-[13.5px] font-bold text-plum">Banner Size &amp; Transition Effects</p>
         <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
-          <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
-            Banner Size
-            <select
+          <div className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+            <span>Banner Size</span>
+            <AdminSelect
               value={bannerSize}
-              onChange={(e) => setBannerSize(e.target.value as HeroBannerSize)}
-              className={inputClasses}
-            >
-              <option value="compact">Compact (Short)</option>
-              <option value="standard">Standard (Recommended)</option>
-              <option value="tall">Tall (Large)</option>
-              <option value="custom">Custom Height (px)</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
-            Image Fit
-            <select
+              onChange={(val) => setBannerSize(val as HeroBannerSize)}
+              options={[
+                { value: "compact", label: "Compact (Short)" },
+                { value: "standard", label: "Standard (Recommended)" },
+                { value: "tall", label: "Tall (Large)" },
+                { value: "custom", label: "Custom Height (px)" },
+              ]}
+            />
+          </div>
+          <div className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+            <span>Image Fit</span>
+            <AdminSelect
               value={imageFit}
-              onChange={(e) => setImageFit(e.target.value as "cover" | "contain")}
-              className={inputClasses}
-            >
-              <option value="cover">Fill Width (Cover)</option>
-              <option value="contain">Show Full Image (No Crop)</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
-            Transition Effect
-            <select
+              onChange={(val) => setImageFit(val as "cover" | "contain")}
+              options={[
+                { value: "cover", label: "Fill Width (Cover)" },
+                { value: "contain", label: "Show Full Image (No Crop)" },
+              ]}
+            />
+          </div>
+          <div className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+            <span>Transition Effect</span>
+            <AdminSelect
               value={transitionEffect}
-              onChange={(e) => setTransitionEffect(e.target.value as HeroTransitionEffect)}
-              className={inputClasses}
-            >
-              <option value="slide">Slide (Left / Right)</option>
-              <option value="fade">Smooth Fade</option>
-              <option value="zoom">Zoom In / Out</option>
-              <option value="flip">3D Flip</option>
-              <option value="ken-burns">Ken Burns (Slow Zoom)</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
-            Auto-Slide Speed
-            <select
+              onChange={(val) => setTransitionEffect(val as HeroTransitionEffect)}
+              options={[
+                { value: "slide", label: "Slide (Left / Right)" },
+                { value: "fade", label: "Smooth Fade" },
+                { value: "zoom", label: "Zoom In / Out" },
+                { value: "flip", label: "3D Flip" },
+                { value: "ken-burns", label: "Ken Burns (Slow Zoom)" },
+              ]}
+            />
+          </div>
+          <div className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+            <span>Auto-Slide Speed</span>
+            <AdminSelect
               value={String(autoPlaySeconds)}
-              onChange={(e) => setAutoPlaySeconds(Number(e.target.value))}
-              className={inputClasses}
-            >
-              <option value="0">Off (Manual Only)</option>
-              <option value="3">Fast (3s)</option>
-              <option value="4.5">Normal (4.5s)</option>
-              <option value="6">Relaxed (6s)</option>
-              <option value="8">Slow (8s)</option>
-            </select>
-          </label>
+              onChange={(val) => setAutoPlaySeconds(Number(val))}
+              options={[
+                { value: "0", label: "Off (Manual Only)" },
+                { value: "3", label: "Fast (3s)" },
+                { value: "4.5", label: "Normal (4.5s)" },
+                { value: "6", label: "Relaxed (6s)" },
+                { value: "8", label: "Slow (8s)" },
+              ]}
+            />
+          </div>
         </div>
 
         {bannerSize === "custom" ? (
@@ -534,13 +537,12 @@ export function HeroSlidesDrawerContent({
               </div>
 
               <div className="flex flex-col gap-1 border-t border-line/60 pt-2">
-                <label className="text-[11.5px] font-bold text-plum-muted">
+                <span className="text-[11.5px] font-bold text-plum-muted">
                   When customer clicks this photo, open:
-                </label>
-                <select
+                </span>
+                <AdminSelect
                   value={isKnownHref ? slide.href : "__custom__"}
-                  onChange={(e) => {
-                    const val = e.target.value;
+                  onChange={(val) => {
                     setSlides((prev) =>
                       prev.map((s, i) =>
                         i === idx
@@ -549,37 +551,13 @@ export function HeroSlidesDrawerContent({
                       ),
                     );
                   }}
-                  className={inputClasses}
-                >
-                  {pages.length > 0 ? (
-                    <optgroup label="Store Pages">
-                      {pages.map((opt) => (
-                        <option key={opt.href} value={opt.href}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ) : null}
-                  {products.length > 0 ? (
-                    <optgroup label="Products">
-                      {products.map((opt) => (
-                        <option key={opt.href} value={opt.href}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ) : null}
-                  {categories.length > 0 ? (
-                    <optgroup label="Categories">
-                      {categories.map((opt) => (
-                        <option key={opt.href} value={opt.href}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ) : null}
-                  <option value="__custom__">Custom URL…</option>
-                </select>
+                  options={[
+                    ...pages.map((opt) => ({ value: opt.href, label: opt.label, group: "Store Pages" })),
+                    ...products.map((opt) => ({ value: opt.href, label: opt.label, group: "Products" })),
+                    ...categories.map((opt) => ({ value: opt.href, label: opt.label, group: "Categories" })),
+                    { value: "__custom__", label: "Custom URL…" },
+                  ]}
+                />
                 {!isKnownHref ? (
                   <input
                     type="text"
