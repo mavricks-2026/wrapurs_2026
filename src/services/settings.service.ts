@@ -215,8 +215,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   homeLayout: {
     sections: [
       { key: "hero", label: "Hero Banner Carousel", enabled: true },
-      { key: "categories", label: "Bespoke Categories", enabled: true },
       { key: "trending", label: "Trending Keepsakes", enabled: true },
+      { key: "categories", label: "Bespoke Categories", enabled: true },
       { key: "videos", label: "Shoppable Video Reels", enabled: true },
       { key: "howItWorks", label: "How It Works", enabled: true },
       { key: "testimonials", label: "Customer Testimonials", enabled: true },
