@@ -3,7 +3,6 @@
 import { useState } from "react";
 import type { CategoryAdminRow } from "@/services/category.service";
 import type { ProductAdminRow } from "@/services/product-admin.service";
-import { Icon } from "@/components/ui/Icon";
 import {
   createInitialProductForm,
   PRODUCT_ERROR_MESSAGES,
@@ -15,19 +14,6 @@ import {
 
 const inputClasses =
   "w-full rounded-[12px] border border-line bg-white px-3.5 py-2 text-[14px] text-plum outline-none focus:border-brand";
-
-const ICON_SUGGESTIONS = [
-  { icon: "redeem", label: "Gift Box" },
-  { icon: "favorite", label: "Love" },
-  { icon: "photo_camera", label: "Photo" },
-  { icon: "menu_book", label: "Album" },
-  { icon: "auto_awesome", label: "Lamp / Glow" },
-  { icon: "music_note", label: "Music" },
-  { icon: "celebration", label: "Party" },
-  { icon: "watch", label: "Watch" },
-  { icon: "key", label: "Keychain" },
-  { icon: "local_florist", label: "Bouquet" },
-];
 
 function slugify(value: string): string {
   return value
@@ -57,7 +43,7 @@ export function CategoryDrawerContent({
   const [name, setName] = useState(category?.name ?? "");
   const [slug, setSlug] = useState(category?.slug ?? "");
   const [slugTouched, setSlugTouched] = useState(Boolean(category));
-  const [icon, setIcon] = useState(category?.icon ?? "redeem");
+  const [icon] = useState(category?.icon ?? "redeem");
   const [imageUrl, setImageUrl] = useState(category?.imageUrl ?? "");
   const [uploadingImage, setUploadingImage] = useState(false);
   const [description, setDescription] = useState(category?.description ?? "");
@@ -292,30 +278,6 @@ export function CategoryDrawerContent({
             ))}
           </select>
         </label>
-
-        <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-bold text-plum">Pick an Icon</span>
-          <div className="flex flex-wrap gap-1.5">
-            {ICON_SUGGESTIONS.map((item) => {
-              const selected = icon === item.icon;
-              return (
-                <button
-                  key={item.icon}
-                  type="button"
-                  onClick={() => setIcon(item.icon)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-semibold transition-colors ${
-                    selected
-                      ? "border-brand bg-brand text-white"
-                      : "border-line bg-white text-plum hover:border-brand"
-                  }`}
-                >
-                  <Icon name={item.icon} className="text-[15px]" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
 
         <label className="flex flex-col gap-1.5 text-[13px] font-bold text-plum">
           Short Description (shown on collection banner)

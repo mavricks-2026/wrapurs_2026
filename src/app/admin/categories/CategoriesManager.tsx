@@ -256,16 +256,6 @@ function CategoryForm({
           </div>
         </div>
         <label className="flex flex-col gap-1 text-[12.5px] font-bold text-plum-muted">
-          Icon (Fallback if no photo)
-          <input
-            className={inputClasses}
-            value={form.icon}
-            onChange={(e) => set("icon", e.target.value)}
-            maxLength={64}
-            placeholder="e.g. redeem"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-[12.5px] font-bold text-plum-muted">
           Sort order
           <input
             className={inputClasses}
