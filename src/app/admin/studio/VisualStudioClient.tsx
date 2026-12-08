@@ -94,10 +94,44 @@ export function VisualStudioClient({
   const [drawer, setDrawer] = useState<ActiveDrawer>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [dragCatId, setDragCatId] = useState<string | null>(null);
+  const [dragOverCatId, setDragOverCatId] = useState<string | null>(null);
 
   function showToast(msg: string) {
     setToast(msg);
     window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 3500);
+  }
+
+  async function reorderTopCategories(fromId: string, toId: string) {
+    if (!fromId || !toId || fromId === toId) return;
+    const roots = categories
+      .filter((c) => !c.parentId)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+    const fromIdx = roots.findIndex((c) => c.id === fromId);
+    const toIdx = roots.findIndex((c) => c.id === toId);
+    if (fromIdx < 0 || toIdx < 0) return;
+
+    const reordered = [...roots];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+
+    const orderMap = new Map(reordered.map((c, idx) => [c.id, idx]));
+    setCategories((prev) =>
+      prev.map((c) => (orderMap.has(c.id) ? { ...c, sortOrder: orderMap.get(c.id)! } : c)),
+    );
+
+    const res = await fetch("/api/admin/categories/reorder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderedIds: reordered.map((c) => c.id) }),
+    });
+    if (res.ok) {
+      showToast("✓ Top menu category order updated!");
+      router.refresh();
+    } else {
+      showToast("Could not save category order.");
+      await refreshAllData();
+    }
   }
 
   async function refreshAllData() {
@@ -447,23 +481,64 @@ export function VisualStudioClient({
             </div>
           </div>
 
-          {/* Top Category Bar Replica */}
+          {/* Top Category Bar Replica (Hold & Drag to Reorder) */}
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line/60 pt-2.5">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-plum-muted">
-              Top Menu:
+            <span
+              className="text-[11px] font-bold uppercase tracking-wide text-plum-muted"
+              title="Hold and drag any category pill to reorder the top menu"
+            >
+              Top Menu (Hold &amp; Drag):
             </span>
             {rootCategories.map((cat) => (
-              <button
+              <div
                 key={cat.id}
-                type="button"
-                onClick={() => setDrawer({ kind: "category", category: cat })}
-                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1 text-[12px] font-semibold text-plum transition-colors hover:border-brand hover:text-brand"
-                title="Click to edit category, sub-categories, or add products inside"
+                draggable
+                onDragStart={(e) => {
+                  setDragCatId(cat.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", cat.id);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (dragOverCatId !== cat.id) setDragOverCatId(cat.id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverCatId === cat.id) setDragOverCatId(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const sourceId = dragCatId || e.dataTransfer.getData("text/plain");
+                  setDragCatId(null);
+                  setDragOverCatId(null);
+                  void reorderTopCategories(sourceId, cat.id);
+                }}
+                onDragEnd={() => {
+                  setDragCatId(null);
+                  setDragOverCatId(null);
+                }}
+                className={`inline-flex cursor-grab items-center gap-1 rounded-full border bg-surface px-3 py-1 text-[12px] font-semibold text-plum transition-all active:cursor-grabbing ${
+                  dragOverCatId === cat.id
+                    ? "scale-105 border-brand bg-section ring-2 ring-brand/30"
+                    : dragCatId === cat.id
+                      ? "border-brand/50 opacity-50"
+                      : "border-line hover:border-brand hover:text-brand"
+                }`}
+                title="Hold & drag to reorder, or click to edit category"
               >
-                <span>{cat.name}</span>
-                <span className="text-[10.5px] text-plum-muted">({cat.productCount})</span>
-                <span className="text-[10.5px] text-brand">✎</span>
-              </button>
+                <span className="select-none text-[11px] text-plum-muted/70" aria-hidden="true">
+                  ⋮⋮
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDrawer({ kind: "category", category: cat })}
+                  className="inline-flex items-center gap-1"
+                >
+                  <span>{cat.name}</span>
+                  <span className="text-[10.5px] text-plum-muted">({cat.productCount})</span>
+                  <span className="text-[10.5px] text-brand">✎</span>
+                </button>
+              </div>
             ))}
             <button
               type="button"

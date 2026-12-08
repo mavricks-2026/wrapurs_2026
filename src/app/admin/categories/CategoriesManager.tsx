@@ -695,6 +695,41 @@ export function CategoriesManager({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dragCatId, setDragCatId] = useState<string | null>(null);
+  const [dragOverCatId, setDragOverCatId] = useState<string | null>(null);
+  const [reorderedTopIds, setReorderedTopIds] = useState<string[] | null>(null);
+
+  const displayTopCategories = reorderedTopIds
+    ? (reorderedTopIds
+        .map((id) => topLevelCategories.find((c) => c.id === id))
+        .filter(Boolean) as CategoryAdminRow[])
+    : topLevelCategories;
+
+  async function handleReorderTop(fromId: string, toId: string) {
+    if (!fromId || !toId || fromId === toId) return;
+    const current = displayTopCategories.map((c) => c.id);
+    const fromIdx = current.indexOf(fromId);
+    const toIdx = current.indexOf(toId);
+    if (fromIdx < 0 || toIdx < 0) return;
+
+    const nextIds = [...current];
+    const [moved] = nextIds.splice(fromIdx, 1);
+    nextIds.splice(toIdx, 0, moved);
+    setReorderedTopIds(nextIds);
+
+    const res = await fetch("/api/admin/categories/reorder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderedIds: nextIds }),
+    });
+    if (res.ok) {
+      setReorderedTopIds(null);
+      router.refresh();
+    } else {
+      setReorderedTopIds(null);
+      setError("Could not save category order.");
+    }
+  }
 
   // Selected category workspace state
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -972,6 +1007,56 @@ export function CategoriesManager({
             </label>
           ) : null}
         </div>
+
+        {displayTopCategories.length > 1 ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-[16px] border border-line bg-white px-4 py-3 shadow-soft">
+            <span className="text-[11.5px] font-bold uppercase tracking-wide text-plum-muted">
+              Top Menu Order (Hold &amp; Drag):
+            </span>
+            {displayTopCategories.map((cat) => (
+              <div
+                key={cat.id}
+                draggable
+                onDragStart={(e) => {
+                  setDragCatId(cat.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", cat.id);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (dragOverCatId !== cat.id) setDragOverCatId(cat.id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverCatId === cat.id) setDragOverCatId(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const sourceId = dragCatId || e.dataTransfer.getData("text/plain");
+                  setDragCatId(null);
+                  setDragOverCatId(null);
+                  void handleReorderTop(sourceId, cat.id);
+                }}
+                onDragEnd={() => {
+                  setDragCatId(null);
+                  setDragOverCatId(null);
+                }}
+                className={`inline-flex cursor-grab items-center gap-1.5 rounded-full border bg-surface px-3 py-1 text-[12px] font-semibold text-plum transition-all active:cursor-grabbing ${
+                  dragOverCatId === cat.id
+                    ? "scale-105 border-brand bg-section ring-2 ring-brand/30"
+                    : dragCatId === cat.id
+                      ? "border-brand/50 opacity-50"
+                      : "border-line hover:border-brand hover:text-brand"
+                }`}
+              >
+                <span className="select-none text-[11px] text-plum-muted/70" aria-hidden="true">
+                  ⋮⋮
+                </span>
+                <span>{cat.name}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
 
         {selectedCategory ? (
           <div className="flex flex-wrap items-center gap-2">
