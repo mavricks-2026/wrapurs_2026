@@ -476,6 +476,150 @@ export function SettingsManager({
                   </div>
                 </div>
 
+                {/* Banner Size & Transition Effects */}
+                <div className="rounded-[16px] border border-line bg-surface p-4">
+                  <h3 className="text-[13.5px] font-bold text-plum">
+                    Banner Size &amp; Transition Effects
+                  </h3>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+                      Banner Size
+                      <select
+                        value={settings.hero.bannerSize ?? "standard"}
+                        onChange={(e) =>
+                          setSettings((prev) => ({
+                            ...prev,
+                            hero: {
+                              ...prev.hero,
+                              bannerSize: e.target.value as
+                                | "compact"
+                                | "standard"
+                                | "tall"
+                                | "custom",
+                            },
+                          }))
+                        }
+                        className="rounded-[10px] border border-line bg-white px-3 py-2 text-[13px] text-plum outline-none focus:border-brand"
+                      >
+                        <option value="compact">Compact (Short)</option>
+                        <option value="standard">Standard (Recommended)</option>
+                        <option value="tall">Tall (Large)</option>
+                        <option value="custom">Custom Height (px)</option>
+                      </select>
+                    </label>
+
+                    <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+                      Image Fit
+                      <select
+                        value={settings.hero.imageFit ?? "cover"}
+                        onChange={(e) =>
+                          setSettings((prev) => ({
+                            ...prev,
+                            hero: {
+                              ...prev.hero,
+                              imageFit: e.target.value as "cover" | "contain",
+                            },
+                          }))
+                        }
+                        className="rounded-[10px] border border-line bg-white px-3 py-2 text-[13px] text-plum outline-none focus:border-brand"
+                      >
+                        <option value="cover">Fill Width (Cover)</option>
+                        <option value="contain">Show Full Image (No Crop)</option>
+                      </select>
+                    </label>
+
+                    <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+                      Transition Effect
+                      <select
+                        value={settings.hero.transitionEffect ?? "slide"}
+                        onChange={(e) =>
+                          setSettings((prev) => ({
+                            ...prev,
+                            hero: {
+                              ...prev.hero,
+                              transitionEffect: e.target.value as
+                                | "slide"
+                                | "fade"
+                                | "zoom"
+                                | "flip"
+                                | "ken-burns",
+                            },
+                          }))
+                        }
+                        className="rounded-[10px] border border-line bg-white px-3 py-2 text-[13px] text-plum outline-none focus:border-brand"
+                      >
+                        <option value="slide">Slide (Left / Right)</option>
+                        <option value="fade">Smooth Fade</option>
+                        <option value="zoom">Zoom In / Out</option>
+                        <option value="flip">3D Flip</option>
+                        <option value="ken-burns">Ken Burns (Slow Zoom)</option>
+                      </select>
+                    </label>
+
+                    <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+                      Auto-Slide Speed
+                      <select
+                        value={String(settings.hero.autoPlaySeconds ?? 4.5)}
+                        onChange={(e) =>
+                          setSettings((prev) => ({
+                            ...prev,
+                            hero: {
+                              ...prev.hero,
+                              autoPlaySeconds: Number(e.target.value),
+                            },
+                          }))
+                        }
+                        className="rounded-[10px] border border-line bg-white px-3 py-2 text-[13px] text-plum outline-none focus:border-brand"
+                      >
+                        <option value="0">Off (Manual Only)</option>
+                        <option value="3">Fast (3s)</option>
+                        <option value="4.5">Normal (4.5s)</option>
+                        <option value="6">Relaxed (6s)</option>
+                        <option value="8">Slow (8s)</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  {settings.hero.bannerSize === "custom" ? (
+                    <div className="mt-3 grid gap-3 border-t border-line/60 pt-3 sm:grid-cols-2">
+                      <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+                        Desktop Height ({settings.hero.desktopHeightPx ?? 480} px)
+                        <input
+                          type="range"
+                          min={240}
+                          max={800}
+                          step={10}
+                          value={settings.hero.desktopHeightPx ?? 480}
+                          onChange={(e) =>
+                            setSettings((prev) => ({
+                              ...prev,
+                              hero: { ...prev.hero, desktopHeightPx: Number(e.target.value) },
+                            }))
+                          }
+                          className="accent-brand"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+                        Mobile Height ({settings.hero.mobileHeightPx ?? 240} px)
+                        <input
+                          type="range"
+                          min={160}
+                          max={520}
+                          step={10}
+                          value={settings.hero.mobileHeightPx ?? 240}
+                          onChange={(e) =>
+                            setSettings((prev) => ({
+                              ...prev,
+                              hero: { ...prev.hero, mobileHeightPx: Number(e.target.value) },
+                            }))
+                          }
+                          className="accent-brand"
+                        />
+                      </label>
+                    </div>
+                  ) : null}
+                </div>
+
                 <div className="rounded-[16px] border border-line bg-surface p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>

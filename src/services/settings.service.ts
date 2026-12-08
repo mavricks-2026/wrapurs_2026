@@ -15,6 +15,9 @@ import {
   type GiftWrapSettings,
 } from "@/lib/gift-wrap";
 
+export type HeroBannerSize = "compact" | "standard" | "tall" | "custom";
+export type HeroTransitionEffect = "slide" | "fade" | "zoom" | "flip" | "ken-burns";
+
 export type HeroSlide = {
   imageUrl: string;
   mobileImageUrl?: string;
@@ -132,6 +135,12 @@ export type SiteSettings = {
     imageUrl: string;
     images: string[];
     slides: HeroSlide[];
+    bannerSize?: HeroBannerSize;
+    desktopHeightPx?: number;
+    mobileHeightPx?: number;
+    imageFit?: "cover" | "contain";
+    transitionEffect?: HeroTransitionEffect;
+    autoPlaySeconds?: number;
   };
   announcement: {
     enabled: boolean;
@@ -286,6 +295,12 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     imageUrl: hero.image,
     images: [hero.image],
     slides: [{ imageUrl: hero.image, href: hero.primaryCta.href || "/shop" }],
+    bannerSize: "standard",
+    desktopHeightPx: 480,
+    mobileHeightPx: 240,
+    imageFit: "cover",
+    transitionEffect: "slide",
+    autoPlaySeconds: 4.5,
   },
   announcement: {
     enabled: true,
@@ -439,11 +454,38 @@ function normalizeHero(raw: Partial<SiteSettings["hero"]>): SiteSettings["hero"]
 
   const images = slides.map((s) => s.imageUrl);
 
+  const bannerSize: HeroBannerSize =
+    merged.bannerSize === "compact" ||
+    merged.bannerSize === "tall" ||
+    merged.bannerSize === "custom"
+      ? merged.bannerSize
+      : "standard";
+  const desktopHeightPx = Math.min(800, Math.max(240, Math.round(Number(merged.desktopHeightPx ?? 480) || 480)));
+  const mobileHeightPx = Math.min(520, Math.max(160, Math.round(Number(merged.mobileHeightPx ?? 240) || 240)));
+  const imageFit = merged.imageFit === "contain" ? "contain" : "cover";
+  const transitionEffect: HeroTransitionEffect =
+    merged.transitionEffect === "fade" ||
+    merged.transitionEffect === "zoom" ||
+    merged.transitionEffect === "flip" ||
+    merged.transitionEffect === "ken-burns"
+      ? merged.transitionEffect
+      : "slide";
+  const autoPlaySeconds =
+    merged.autoPlaySeconds === 0
+      ? 0
+      : Math.min(12, Math.max(2, Number(merged.autoPlaySeconds ?? 4.5) || 4.5));
+
   return {
     ...merged,
     slides,
     images,
     imageUrl: images[0] ?? DEFAULT_SETTINGS.hero.imageUrl,
+    bannerSize,
+    desktopHeightPx,
+    mobileHeightPx,
+    imageFit,
+    transitionEffect,
+    autoPlaySeconds,
   };
 }
 

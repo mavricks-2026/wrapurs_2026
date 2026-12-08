@@ -2,24 +2,56 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { Icon } from "@/components/ui/Icon";
 import { hero as defaultHero } from "@/config/content";
-import type { HeroSlide, SiteSettings } from "@/services/settings.service";
+import type {
+  HeroBannerSize,
+  HeroSlide,
+  HeroTransitionEffect,
+  SiteSettings,
+} from "@/services/settings.service";
 
-const slideVariants = {
-  enter: (direction: number) => ({
-    x: direction > 0 ? "100%" : "-100%",
-    opacity: 0.5,
-  }),
-  center: {
-    x: "0%",
-    opacity: 1,
+const TRANSITION_VARIANTS: Record<HeroTransitionEffect, Variants> = {
+  slide: {
+    enter: (direction: number) => ({ x: direction > 0 ? "100%" : "-100%", opacity: 0.5 }),
+    center: { x: "0%", opacity: 1 },
+    exit: (direction: number) => ({ x: direction > 0 ? "-100%" : "100%", opacity: 0.5 }),
   },
-  exit: (direction: number) => ({
-    x: direction > 0 ? "-100%" : "100%",
-    opacity: 0.5,
-  }),
+  fade: {
+    enter: { opacity: 0 },
+    center: { opacity: 1 },
+    exit: { opacity: 0 },
+  },
+  zoom: {
+    enter: { opacity: 0, scale: 1.08 },
+    center: { opacity: 1, scale: 1 },
+    exit: { opacity: 0, scale: 0.94 },
+  },
+  flip: {
+    enter: (direction: number) => ({
+      opacity: 0,
+      rotateY: direction > 0 ? 45 : -45,
+      scale: 0.95,
+    }),
+    center: { opacity: 1, rotateY: 0, scale: 1 },
+    exit: (direction: number) => ({
+      opacity: 0,
+      rotateY: direction > 0 ? -45 : 45,
+      scale: 0.95,
+    }),
+  },
+  "ken-burns": {
+    enter: { opacity: 0, scale: 1 },
+    center: { opacity: 1, scale: 1.06 },
+    exit: { opacity: 0, scale: 1.08 },
+  },
+};
+
+const SIZE_CLASSES: Record<Exclude<HeroBannerSize, "custom">, string> = {
+  compact: "h-[180px] sm:h-[270px] md:h-[310px] lg:h-[350px]",
+  standard: "h-[220px] sm:h-[340px] md:h-[400px] lg:h-[460px] xl:h-[520px]",
+  tall: "h-[280px] sm:h-[420px] md:h-[500px] lg:h-[580px] xl:h-[640px]",
 };
 
 function slideCtaLabel(href: string): string {
@@ -30,8 +62,7 @@ function slideCtaLabel(href: string): string {
 
 /**
  * Hero — full-width promotional banner carousel at the top of the homepage.
- * Supports wide desktop banners, optional mobile banner images, swipeable slides,
- * clickable destination links, optional floating CTA pills, and bottom dot indicators.
+ * Supports admin-adjustable banner height, image fit, and 5 transition effects.
  */
 export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } = {}) {
   const router = useRouter();
@@ -63,6 +94,13 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
     return [{ imageUrl: settings?.imageUrl || defaultHero.image, href: fallbackHref }];
   })();
 
+  const bannerSize: HeroBannerSize = settings?.bannerSize ?? "standard";
+  const desktopHeightPx = settings?.desktopHeightPx ?? 480;
+  const mobileHeightPx = settings?.mobileHeightPx ?? 240;
+  const imageFit = settings?.imageFit ?? "cover";
+  const transitionEffect: HeroTransitionEffect = settings?.transitionEffect ?? "slide";
+  const autoPlaySeconds = settings?.autoPlaySeconds ?? 4.5;
+
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [paused, setPaused] = useState(false);
@@ -89,10 +127,10 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
   }, [goTo, safeIndex]);
 
   useEffect(() => {
-    if (!hasMultiple || paused) return;
-    const timer = window.setInterval(next, 4500);
+    if (!hasMultiple || paused || autoPlaySeconds <= 0) return;
+    const timer = window.setInterval(next, autoPlaySeconds * 1000);
     return () => window.clearInterval(timer);
-  }, [hasMultiple, paused, next]);
+  }, [hasMultiple, paused, autoPlaySeconds, next]);
 
   const currentSlide = heroSlides[safeIndex] ?? {
     imageUrl: defaultHero.image,
@@ -111,6 +149,22 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
     }
   }
 
+  const heightClass =
+    bannerSize === "custom"
+      ? "h-[var(--hero-mobile-h)] sm:h-[var(--hero-desktop-h)]"
+      : SIZE_CLASSES[bannerSize];
+
+  const customStyle =
+    bannerSize === "custom"
+      ? ({
+          "--hero-mobile-h": `${mobileHeightPx}px`,
+          "--hero-desktop-h": `${desktopHeightPx}px`,
+        } as React.CSSProperties)
+      : undefined;
+
+  const fitClass = imageFit === "contain" ? "object-contain bg-black/90" : "object-cover";
+  const transitionDuration = transitionEffect === "ken-burns" ? 4.2 : 0.48;
+
   return (
     <section
       aria-label="Promotional Hero Banner"
@@ -119,6 +173,7 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
       onTouchStart={() => setPaused(true)}
       onTouchEnd={() => setPaused(false)}
       className="group relative w-full overflow-hidden bg-section"
+      style={{ perspective: transitionEffect === "flip" ? 1200 : undefined }}
     >
       <div
         role="link"
@@ -131,19 +186,23 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
             openSlideTarget();
           }
         }}
-        className={`relative h-[220px] w-full cursor-pointer overflow-hidden sm:h-[340px] md:h-[400px] lg:h-[460px] xl:h-[520px] ${
+        style={customStyle}
+        className={`relative w-full cursor-pointer overflow-hidden ${heightClass} ${
           hasMultiple ? "touch-pan-y" : ""
         }`}
       >
         <AnimatePresence initial={false} custom={direction} mode="popLayout">
           <motion.div
-            key={`${safeIndex}-${currentSrc}`}
+            key={`${safeIndex}-${currentSrc}-${transitionEffect}`}
             custom={direction}
-            variants={slideVariants}
+            variants={TRANSITION_VARIANTS[transitionEffect]}
             initial="enter"
             animate="center"
             exit="exit"
-            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+            transition={{
+              duration: transitionDuration,
+              ease: transitionEffect === "ken-burns" ? "linear" : [0.22, 1, 0.36, 1],
+            }}
             drag={hasMultiple ? "x" : false}
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.22}
@@ -170,7 +229,7 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
               src={currentMobileSrc}
               alt={currentSlide.ctaLabel || `Promotional banner ${safeIndex + 1}`}
               draggable={false}
-              className="h-full w-full select-none object-cover sm:hidden"
+              className={`h-full w-full select-none sm:hidden ${fitClass}`}
             />
             {/* Desktop / Tablet wide banner */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -178,7 +237,7 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
               src={currentSrc}
               alt={currentSlide.ctaLabel || `Promotional banner ${safeIndex + 1}`}
               draggable={false}
-              className="hidden h-full w-full select-none object-cover sm:block"
+              className={`hidden h-full w-full select-none sm:block ${fitClass}`}
             />
 
             {currentSlide.ctaLabel ? (
