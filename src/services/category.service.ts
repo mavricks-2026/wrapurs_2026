@@ -15,6 +15,8 @@ export type CollectionTile = {
   description: string;
   /** Material Symbols icon name */
   icon: string;
+  /** Uploaded category photo URL */
+  imageUrl?: string | null;
 };
 
 /** Shown when a category has no icon yet. */
@@ -29,12 +31,14 @@ function toTile(row: {
   name: string;
   description: string | null;
   icon: string | null;
+  imageUrl?: string | null;
 }): CollectionTile {
   return {
     slug: row.slug,
     title: row.name,
     description: row.description || FALLBACK_DESCRIPTION,
     icon: row.icon || FALLBACK_ICON,
+    imageUrl: row.imageUrl ?? null,
   };
 }
 
@@ -44,7 +48,7 @@ export async function getAllCategories(): Promise<CollectionTile[]> {
     const rows = await prisma.category.findMany({
       where: { parentId: null },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: { slug: true, name: true, description: true, icon: true },
+      select: { slug: true, name: true, description: true, icon: true, imageUrl: true },
     });
     return rows.map(toTile);
   } catch {
@@ -58,6 +62,7 @@ export type CategoryAdminRow = {
   name: string;
   description: string | null;
   icon: string | null;
+  imageUrl: string | null;
   sortOrder: number;
   parentId: string | null;
   parentName: string | null;
@@ -76,6 +81,7 @@ export async function getAllCategoryRows(): Promise<CategoryAdminRow[]> {
         name: true,
         description: true,
         icon: true,
+        imageUrl: true,
         sortOrder: true,
         parentId: true,
         parent: { select: { name: true } },
@@ -88,6 +94,7 @@ export async function getAllCategoryRows(): Promise<CategoryAdminRow[]> {
       name: row.name,
       description: row.description,
       icon: row.icon,
+      imageUrl: row.imageUrl,
       sortOrder: row.sortOrder,
       parentId: row.parentId,
       parentName: row.parent?.name ?? null,

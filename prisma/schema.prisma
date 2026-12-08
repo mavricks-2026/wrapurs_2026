@@ -98,6 +98,7 @@ model Category {
   name        String
   slug        String  @unique
   icon        String?
+  imageUrl    String?
   description String?
   sortOrder   Int     @default(0)
   parentId    String?

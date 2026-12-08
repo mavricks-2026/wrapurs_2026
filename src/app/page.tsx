@@ -42,6 +42,7 @@ export default async function HomePage() {
   const categoryTiles = dbCategories.map((category) => ({
     name: category.title,
     icon: category.icon,
+    imageUrl: category.imageUrl ?? null,
     href: `/collections/${category.slug}`,
   }));
 

@@ -268,6 +268,7 @@ export function ProductForm({
         name: payload.category.name,
         description: payload.category.description ?? null,
         icon: payload.category.icon ?? null,
+        imageUrl: payload.category.imageUrl ?? null,
         sortOrder: payload.category.sortOrder ?? 0,
         parentId: payload.category.parentId ?? parentId,
         parentName:

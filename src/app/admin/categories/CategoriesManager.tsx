@@ -27,6 +27,7 @@ type FormState = {
   slug: string;
   description: string;
   icon: string;
+  imageUrl: string;
   sortOrder: string;
   parentId: string;
 };
@@ -36,6 +37,7 @@ const EMPTY_FORM: FormState = {
   slug: "",
   description: "",
   icon: "",
+  imageUrl: "",
   sortOrder: "0",
   parentId: "",
 };
@@ -53,6 +55,7 @@ function toForm(row: CategoryAdminRow): FormState {
     slug: row.slug,
     description: row.description ?? "",
     icon: row.icon ?? "",
+    imageUrl: row.imageUrl ?? "",
     sortOrder: String(row.sortOrder),
     parentId: row.parentId ?? "",
   };
@@ -206,8 +209,54 @@ function CategoryForm({
             </select>
           </label>
         ) : null}
+        <div className="flex flex-col gap-1.5 text-[12.5px] font-bold text-plum-muted sm:col-span-2">
+          <span>Category Photo (Shown on Homepage)</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {form.imageUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={form.imageUrl}
+                alt={form.name || "Category photo"}
+                className="h-12 w-12 rounded-[10px] border border-line bg-white object-cover"
+              />
+            ) : null}
+            <input
+              className={`min-w-[200px] flex-1 ${inputClasses}`}
+              value={form.imageUrl}
+              onChange={(e) => set("imageUrl", e.target.value)}
+              placeholder="/uploads/... or upload a square photo"
+            />
+            <label className="cursor-pointer rounded-full bg-brand px-3.5 py-2 text-[12px] font-bold text-white hover:bg-brand-dark">
+              {form.imageUrl ? "Change Photo" : "+ Upload Photo"}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  const fd = new FormData();
+                  fd.append("file", file);
+                  const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+                  const json = await res.json().catch(() => ({}));
+                  if (res.ok && json.url) set("imageUrl", json.url as string);
+                }}
+              />
+            </label>
+            {form.imageUrl ? (
+              <button
+                type="button"
+                onClick={() => set("imageUrl", "")}
+                className="rounded-full border border-line bg-white px-3 py-1.5 text-[12px] font-semibold text-red-600 hover:border-red-400"
+              >
+                Remove
+              </button>
+            ) : null}
+          </div>
+        </div>
         <label className="flex flex-col gap-1 text-[12.5px] font-bold text-plum-muted">
-          Icon (Material Symbols name)
+          Icon (Fallback if no photo)
           <input
             className={inputClasses}
             value={form.icon}

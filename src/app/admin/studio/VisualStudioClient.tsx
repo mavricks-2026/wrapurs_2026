@@ -682,15 +682,26 @@ export function VisualStudioClient({
                     key={cat.id}
                     type="button"
                     onClick={() => setDrawer({ kind: "category", category: cat })}
-                    className="group relative flex flex-col items-center rounded-[20px] border border-line bg-white p-4 text-center shadow-soft transition-all hover:-translate-y-0.5 hover:border-brand"
+                    className="group relative flex flex-col items-center text-center"
                   >
-                    <span className="absolute right-2.5 top-2 text-[11px] font-bold text-brand opacity-0 transition-opacity group-hover:opacity-100">
+                    <span className="absolute right-2 top-2 z-10 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-bold text-brand opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
                       ✎ Edit
                     </span>
-                    <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full border border-line bg-surface text-brand group-hover:bg-brand group-hover:text-white">
-                      <Icon name={cat.icon || "redeem"} className="text-[24px]" />
+                    <div className="relative aspect-square w-full overflow-hidden rounded-[20px] border border-line bg-white shadow-soft transition-all group-hover:-translate-y-0.5 group-hover:border-brand">
+                      {cat.imageUrl ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={cat.imageUrl}
+                          alt={cat.name}
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-surface text-brand group-hover:bg-brand group-hover:text-white">
+                          <Icon name={cat.icon || "redeem"} className="text-[36px]" />
+                        </div>
+                      )}
                     </div>
-                    <p className="font-display text-[18px] leading-snug text-plum">{cat.name}</p>
+                    <p className="mt-2 font-display text-[17px] leading-snug text-plum">{cat.name}</p>
                     <p className="mt-0.5 text-[11.5px] text-plum-muted">
                       {cat.productCount} items
                       {subCount > 0 ? ` · ${subCount} sub` : ""}

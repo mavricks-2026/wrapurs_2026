@@ -58,6 +58,8 @@ export function CategoryDrawerContent({
   const [slug, setSlug] = useState(category?.slug ?? "");
   const [slugTouched, setSlugTouched] = useState(Boolean(category));
   const [icon, setIcon] = useState(category?.icon ?? "redeem");
+  const [imageUrl, setImageUrl] = useState(category?.imageUrl ?? "");
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [description, setDescription] = useState(category?.description ?? "");
   const [sortOrder, setSortOrder] = useState(String(category?.sortOrder ?? 0));
   const [parentId, setParentId] = useState(category?.parentId ?? initialParentId);
@@ -87,6 +89,7 @@ export function CategoryDrawerContent({
         slug: (slug.trim() || slugify(name)),
         description: description.trim(),
         icon: icon.trim(),
+        imageUrl: imageUrl.trim(),
         sortOrder: sortOrder.trim() || "0",
         parentId: parentId || "",
       };
@@ -209,6 +212,70 @@ export function CategoryDrawerContent({
             required
           />
         </label>
+
+        {/* Category Photo Upload */}
+        <div className="flex flex-col gap-2 rounded-[14px] border border-line bg-surface p-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[13px] font-bold text-plum">Category Photo (Shown on Homepage)</p>
+              <p className="text-[11.5px] text-plum-muted">
+                Square product photo replaces the default icon in &ldquo;Shop by Category&rdquo;.
+              </p>
+            </div>
+            <label className="cursor-pointer rounded-full bg-brand px-3.5 py-1.5 text-[12px] font-bold text-white hover:bg-brand-dark">
+              {uploadingImage ? "Uploading…" : imageUrl ? "Change Photo" : "+ Upload Photo"}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  setUploadingImage(true);
+                  setError(null);
+                  try {
+                    const fd = new FormData();
+                    fd.append("file", file);
+                    const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+                    const json = await res.json().catch(() => ({}));
+                    if (!res.ok || !json.url) {
+                      throw new Error(json.message || "Could not upload category photo.");
+                    }
+                    setImageUrl(json.url as string);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Upload failed.");
+                  } finally {
+                    setUploadingImage(false);
+                  }
+                }}
+              />
+            </label>
+          </div>
+          {imageUrl ? (
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imageUrl}
+                alt={name || "Category photo"}
+                className="h-16 w-16 rounded-[12px] border border-line bg-white object-cover"
+              />
+              <input
+                type="text"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                className={`flex-1 ${inputClasses}`}
+              />
+              <button
+                type="button"
+                onClick={() => setImageUrl("")}
+                className="rounded-full border border-line bg-white px-2.5 py-1 text-[11.5px] font-semibold text-red-600 hover:border-red-400"
+              >
+                Remove
+              </button>
+            </div>
+          ) : null}
+        </div>
 
         <label className="flex flex-col gap-1.5 text-[13px] font-bold text-plum">
           Place Under Main Category (optional)

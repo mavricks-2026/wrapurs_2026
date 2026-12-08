@@ -14,6 +14,7 @@ export type CategoryInput = {
   slug: string;
   description: string | null;
   icon: string | null;
+  imageUrl: string | null;
   sortOrder: number;
   parentId: string | null;
 };
@@ -44,6 +45,7 @@ const SELECT = {
   name: true,
   description: true,
   icon: true,
+  imageUrl: true,
   sortOrder: true,
   parentId: true,
 } as const;
@@ -89,6 +91,16 @@ export function parseCategoryInput(raw: unknown): Result<CategoryInput> {
       detail: "Icon must be a Material Symbols name (lowercase letters, numbers, underscores).",
     };
 
+  const imageUrlRaw = typeof body.imageUrl === "string" ? body.imageUrl.trim() : "";
+  if (imageUrlRaw && !imageUrlRaw.startsWith("/") && !/^https?:\/\//i.test(imageUrlRaw)) {
+    return {
+      ok: false,
+      status: 400,
+      error: "validation",
+      detail: 'Category image must start with "/" or "https://".',
+    };
+  }
+
   const sortOrder =
     body.sortOrder === undefined || body.sortOrder === null || body.sortOrder === ""
       ? 0
@@ -115,6 +127,7 @@ export function parseCategoryInput(raw: unknown): Result<CategoryInput> {
       slug,
       description: descriptionRaw || null,
       icon: iconRaw || null,
+      imageUrl: imageUrlRaw || null,
       sortOrder,
       parentId,
     },
