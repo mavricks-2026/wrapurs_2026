@@ -39,6 +39,13 @@ export type HomepageVideoItem = {
   badge?: string;
 };
 
+export type RelationshipItem = {
+  id: string;
+  label: string;
+  imageUrl: string;
+  href: string;
+};
+
 export type HomeSectionKey =
   | "hero"
   | "categories"
@@ -187,6 +194,12 @@ export type SiteSettings = {
     subtitle: string;
     hideHowItWorks: boolean;
     items: HomepageVideoItem[];
+  };
+  relationshipSection: {
+    enabled: boolean;
+    title: string;
+    highlight: string;
+    items: RelationshipItem[];
   };
   delivery: DeliverySettings;
   giftWrap: GiftWrapSettings;
@@ -369,6 +382,23 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     hideHowItWorks: false,
     items: [],
   },
+  relationshipSection: {
+    enabled: true,
+    title: "For Relationship",
+    highlight: "Relationship",
+    items: [
+      { id: "rel-mother", label: "Mother", imageUrl: "", href: "/shop?tag=mother" },
+      { id: "rel-father", label: "Father", imageUrl: "", href: "/shop?tag=father" },
+      { id: "rel-husband", label: "Husband", imageUrl: "", href: "/shop?tag=husband" },
+      { id: "rel-wife", label: "Wife", imageUrl: "", href: "/shop?tag=wife" },
+      { id: "rel-sister", label: "Sister", imageUrl: "", href: "/shop?tag=sister" },
+      { id: "rel-brother", label: "Brother", imageUrl: "", href: "/shop?tag=brother" },
+      { id: "rel-couple", label: "Couple", imageUrl: "", href: "/shop?tag=couple" },
+      { id: "rel-boyfriend", label: "Boyfriend", imageUrl: "", href: "/shop?tag=boyfriend" },
+      { id: "rel-girlfriend", label: "Girlfriend", imageUrl: "", href: "/shop?tag=girlfriend" },
+      { id: "rel-friend", label: "Friend", imageUrl: "", href: "/shop?tag=friend" },
+    ],
+  },
   delivery: DEFAULT_DELIVERY_SETTINGS,
   giftWrap: DEFAULT_GIFT_WRAP_SETTINGS,
 };
@@ -525,6 +555,8 @@ export async function getSiteSettings(): Promise<SiteSettings> {
     const shopPage = (map.get("shopPage") as Partial<SiteSettings["shopPage"]>) ?? {};
     const aboutPage = (map.get("aboutPage") as Partial<SiteSettings["aboutPage"]>) ?? {};
     const videoSection = (map.get("videoSection") as Partial<SiteSettings["videoSection"]>) ?? {};
+    const relationshipSection =
+      (map.get("relationshipSection") as Partial<SiteSettings["relationshipSection"]>) ?? {};
     const delivery = (map.get("delivery") as Partial<DeliverySettings>) ?? {};
     const giftWrap = (map.get("giftWrap") as Partial<GiftWrapSettings>) ?? {};
 
@@ -580,6 +612,14 @@ export async function getSiteSettings(): Promise<SiteSettings> {
           : memorySettings.aboutPage.pillars,
       },
       videoSection: normalizeVideoSection(videoSection),
+      relationshipSection: {
+        ...DEFAULT_SETTINGS.relationshipSection,
+        ...memorySettings.relationshipSection,
+        ...relationshipSection,
+        items: Array.isArray(relationshipSection.items)
+          ? relationshipSection.items
+          : memorySettings.relationshipSection.items,
+      },
       delivery: normalizeDeliverySettings({
         ...DEFAULT_DELIVERY_SETTINGS,
         ...memorySettings.delivery,
@@ -663,6 +703,15 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
       ...memorySettings.videoSection,
       ...input.videoSection,
     });
+  }
+  if (input.relationshipSection) {
+    memorySettings.relationshipSection = {
+      ...memorySettings.relationshipSection,
+      ...input.relationshipSection,
+      items: Array.isArray(input.relationshipSection.items)
+        ? input.relationshipSection.items.slice(0, 20)
+        : memorySettings.relationshipSection.items,
+    };
   }
   if (input.delivery) {
     memorySettings.delivery = normalizeDeliverySettings({
@@ -790,6 +839,7 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
       "policies",
       "faq",
       "notifications",
+      "relationshipSection",
     ] as const;
     for (const key of extraKeys) {
       if (input[key]) {

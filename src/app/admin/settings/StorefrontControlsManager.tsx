@@ -17,6 +17,9 @@ export function StorefrontControlsManager({ initialSettings }: { initialSettings
   const [policies, setPolicies] = useState(initialSettings.policies);
   const [faq, setFaq] = useState(initialSettings.faq);
   const [notifications, setNotifications] = useState(initialSettings.notifications);
+  const [relationshipSection, setRelationshipSection] = useState(
+    initialSettings.relationshipSection,
+  );
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
@@ -61,6 +64,7 @@ export function StorefrontControlsManager({ initialSettings }: { initialSettings
           policies,
           faq,
           notifications,
+          relationshipSection,
         }),
       });
       if (res.ok) {
@@ -220,6 +224,161 @@ export function StorefrontControlsManager({ initialSettings }: { initialSettings
               { value: "grid", label: "Static Grid (Classic)" },
             ]}
           />
+        </div>
+      </section>
+
+      {/* For Relationship Gift Section */}
+      <section
+        id="relationship"
+        className="rounded-3xl border border-line bg-white p-5 shadow-card"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-display text-[20px] text-plum">
+              For Relationship Gift Section ({relationshipSection.items.length} cards)
+            </h3>
+            <p className="text-[12.5px] text-plum-muted">
+              Shown directly below Shop by Category. Tag products with e.g. <code>mother</code>,{" "}
+              <code>father</code>, <code>husband</code>, <code>couple</code> to match automatically.
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <label className="flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-plum">
+              <input
+                type="checkbox"
+                checked={relationshipSection.enabled}
+                onChange={(e) =>
+                  setRelationshipSection({ ...relationshipSection, enabled: e.target.checked })
+                }
+                className="h-4 w-4 accent-brand"
+              />
+              Show Section
+            </label>
+            <button
+              type="button"
+              onClick={() =>
+                setRelationshipSection({
+                  ...relationshipSection,
+                  items: [
+                    ...relationshipSection.items,
+                    {
+                      id: `rel-${Date.now()}`,
+                      label: "New Relation",
+                      imageUrl: "",
+                      href: "/shop",
+                    },
+                  ].slice(0, 20),
+                })
+              }
+              className="rounded-full bg-brand px-3.5 py-1.5 text-[12px] font-semibold text-white hover:bg-brand-dark"
+            >
+              + Add Card
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+            Section Heading
+            <input
+              type="text"
+              value={relationshipSection.title}
+              onChange={(e) =>
+                setRelationshipSection({ ...relationshipSection, title: e.target.value })
+              }
+              className={inputCls}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-[12px] font-semibold text-plum-muted">
+            Highlighted Word
+            <input
+              type="text"
+              value={relationshipSection.highlight}
+              onChange={(e) =>
+                setRelationshipSection({ ...relationshipSection, highlight: e.target.value })
+              }
+              className={inputCls}
+            />
+          </label>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {relationshipSection.items.map((item, idx) => (
+            <div
+              key={item.id}
+              className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-line bg-white">
+                  {item.imageUrl ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={item.imageUrl}
+                      alt={item.label}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : null}
+                </div>
+                <input
+                  type="text"
+                  value={item.label}
+                  onChange={(e) => {
+                    const next = relationshipSection.items.map((r, i) =>
+                      i === idx ? { ...r, label: e.target.value } : r,
+                    );
+                    setRelationshipSection({ ...relationshipSection, items: next });
+                  }}
+                  placeholder="Label (e.g. Mother)"
+                  className={`min-w-0 flex-1 ${inputCls}`}
+                />
+                <label className="cursor-pointer rounded-full border border-line bg-white px-2.5 py-1 text-[11.5px] font-semibold text-plum hover:border-brand">
+                  {item.imageUrl ? "Change" : "+ Photo"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) {
+                        void uploadAsset(f, (url) => {
+                          setRelationshipSection((prev) => ({
+                            ...prev,
+                            items: prev.items.map((r, i) =>
+                              i === idx ? { ...r, imageUrl: url } : r,
+                            ),
+                          }));
+                        });
+                      }
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRelationshipSection({
+                      ...relationshipSection,
+                      items: relationshipSection.items.filter((_, i) => i !== idx),
+                    })
+                  }
+                  className="text-[12px] font-bold text-rose-600 hover:underline"
+                >
+                  ×
+                </button>
+              </div>
+              <input
+                type="text"
+                value={item.href}
+                onChange={(e) => {
+                  const next = relationshipSection.items.map((r, i) =>
+                    i === idx ? { ...r, href: e.target.value } : r,
+                  );
+                  setRelationshipSection({ ...relationshipSection, items: next });
+                }}
+                placeholder="/shop?tag=mother"
+                className={`text-[12px] ${inputCls}`}
+              />
+            </div>
+          ))}
         </div>
       </section>
 

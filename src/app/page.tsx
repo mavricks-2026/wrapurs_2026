@@ -9,6 +9,7 @@ import {
   Hero,
   HowItWorks,
   Newsletter,
+  RelationshipGrid,
   Testimonials,
   TrendingProducts,
   VideoShowcase,
@@ -67,6 +68,9 @@ export default async function HomePage() {
             <CategoryGrid
               categories={categoryTiles.length > 0 ? [...categoryTiles, allGiftsTile] : undefined}
             />
+            {siteSettings.relationshipSection?.enabled ? (
+              <RelationshipGrid settings={siteSettings.relationshipSection} />
+            ) : null}
           </div>
         );
       case "trending":

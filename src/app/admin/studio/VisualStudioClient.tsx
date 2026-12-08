@@ -837,6 +837,55 @@ export function VisualStudioClient({
                     </button>
                   </div>
                 </div>
+
+                {/* For Relationship Preview (Right Below Shop by Category) */}
+                {settings.relationshipSection?.enabled ? (
+                  <div className="mx-auto mt-10 max-w-5xl border-t border-line/60 pt-8">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="font-display text-[24px] text-plum">
+                          {settings.relationshipSection.title || "For Relationship"}
+                        </h4>
+                        <p className="text-[12.5px] text-plum-muted">
+                          Relationship gift tiles shown below Shop by Category.
+                        </p>
+                      </div>
+                      <Link
+                        href="/admin/settings#relationship"
+                        className="rounded-full border border-brand bg-white px-3.5 py-1.5 text-[12px] font-bold text-brand hover:bg-brand hover:text-white"
+                      >
+                        ✎ Edit Relationship Photos
+                      </Link>
+                    </div>
+                    <div
+                      className={`grid gap-3 ${
+                        viewport === "mobile"
+                          ? "grid-cols-2"
+                          : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+                      }`}
+                    >
+                      {settings.relationshipSection.items.map((rel) => (
+                        <div key={rel.id} className="flex flex-col items-center text-center">
+                          <div className="relative aspect-square w-full overflow-hidden rounded-[20px] border border-line bg-white shadow-soft">
+                            {rel.imageUrl ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={rel.imageUrl}
+                                alt={rel.label}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center bg-surface text-brand">
+                                <Icon name="favorite" className="text-[32px]" />
+                              </div>
+                            )}
+                          </div>
+                          <p className="mt-1.5 font-display text-[16px] text-plum">{rel.label}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </section>
             ) : null;
 
