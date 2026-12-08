@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { SiteSettings } from "@/services/settings.service";
+import { AdminSelect } from "@/components/admin/AdminSelect";
+import type { SiteSettings, TrendingAnimationStyle } from "@/services/settings.service";
 
 const inputCls =
   "rounded-xl border border-line bg-surface px-3 py-2 text-[13.5px] text-plum outline-none focus:border-brand";
@@ -198,6 +199,27 @@ export function StorefrontControlsManager({ initialSettings }: { initialSettings
               </div>
             </div>
           ))}
+        </div>
+
+        <div className="mt-4 flex flex-col gap-1.5 border-t border-line/60 pt-4 sm:max-w-sm">
+          <span className="text-[12.5px] font-bold text-plum">
+            Trending Products Animation Style
+          </span>
+          <AdminSelect
+            value={homeLayout.trendingAnimation ?? "marquee"}
+            onChange={(val) =>
+              setHomeLayout({
+                ...homeLayout,
+                trendingAnimation: val as TrendingAnimationStyle,
+              })
+            }
+            options={[
+              { value: "marquee", label: "Auto-Scrolling Marquee (Continuous)" },
+              { value: "carousel", label: "Auto-Slide Carousel (Arrows & Dots)" },
+              { value: "spotlight", label: "Spotlight Slider (Center Focus)" },
+              { value: "grid", label: "Static Grid (Classic)" },
+            ]}
+          />
         </div>
       </section>
 

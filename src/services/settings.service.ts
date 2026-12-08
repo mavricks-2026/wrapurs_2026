@@ -48,6 +48,8 @@ export type HomeSectionKey =
   | "testimonials"
   | "trustBadges";
 
+export type TrendingAnimationStyle = "grid" | "marquee" | "carousel" | "spotlight";
+
 export type HomeSectionItem = {
   key: HomeSectionKey;
   label: string;
@@ -86,6 +88,7 @@ export type SiteSettings = {
     sections: HomeSectionItem[];
     trendingTitle: string;
     trendingHighlight: string;
+    trendingAnimation?: TrendingAnimationStyle;
   };
   seo: {
     titleSuffix: string;
@@ -224,6 +227,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     ],
     trendingTitle: "Trending Keepsakes",
     trendingHighlight: "Keepsakes",
+    trendingAnimation: "marquee",
   },
   seo: {
     titleSuffix: "WrapUrs — Personalized Gifts & Keepsakes",

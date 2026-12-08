@@ -73,7 +73,10 @@ export default async function HomePage() {
         return (
           <div key={key}>
             <WaveDivider flip={idx % 2 === 1} />
-            <TrendingProducts products={trending} />
+            <TrendingProducts
+              products={trending}
+              animation={siteSettings.homeLayout?.trendingAnimation}
+            />
           </div>
         );
       case "videos":
