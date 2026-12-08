@@ -134,6 +134,38 @@ export function VisualStudioClient({
     }
   }
 
+  async function swapTrendingAndCategories() {
+    const sections = settings.homeLayout?.sections ?? [
+      { key: "hero" as const, label: "Hero Banner Carousel", enabled: true },
+      { key: "trending" as const, label: "Trending Keepsakes", enabled: true },
+      { key: "categories" as const, label: "Bespoke Categories", enabled: true },
+      { key: "videos" as const, label: "Shoppable Video Reels", enabled: true },
+      { key: "howItWorks" as const, label: "How It Works", enabled: true },
+      { key: "testimonials" as const, label: "Customer Testimonials", enabled: true },
+      { key: "trustBadges" as const, label: "Trust & Guarantee Badges", enabled: true },
+    ];
+    const ti = sections.findIndex((s) => s.key === "trending");
+    const ci = sections.findIndex((s) => s.key === "categories");
+    if (ti < 0 || ci < 0) return;
+
+    const nextSections = [...sections];
+    [nextSections[ti], nextSections[ci]] = [nextSections[ci], nextSections[ti]];
+    const nextHomeLayout = { ...settings.homeLayout, sections: nextSections };
+    setSettings((prev) => ({ ...prev, homeLayout: nextHomeLayout }));
+
+    const res = await fetch("/api/admin/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ homeLayout: nextHomeLayout }),
+    });
+    if (res.ok) {
+      showToast("✓ Homepage section order updated!");
+      router.refresh();
+    } else {
+      showToast("Could not update section order.");
+    }
+  }
+
   async function refreshAllData() {
     router.refresh();
     try {
@@ -550,7 +582,7 @@ export function VisualStudioClient({
           </div>
         </div>
 
-        {/* 3. HOME PAGE SECTIONS: Full-Width Hero Banner + Category Grid */}
+        {/* 3. HOME PAGE HERO BANNER */}
         {activePage === "home" ? (
           <>
             <section className="w-full overflow-hidden bg-section">
@@ -646,86 +678,6 @@ export function VisualStudioClient({
                 </div>
               </div>
             </section>
-
-        {/* 4. Clickable Category Grid */}
-        <section
-          className="border-y border-line px-4 py-8 sm:px-8"
-          style={{ backgroundColor: previewTheme.sectionBg }}
-        >
-          <div className="mx-auto max-w-5xl">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="font-display text-[28px] text-plum">
-                  Shop by <span style={{ color: previewTheme.brandColor }}>Category</span>
-                </h3>
-                <p className="text-[13px] text-plum-muted">
-                  Click any category tile to edit, create sub-categories, or add products into it.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDrawer({ kind: "category", category: null })}
-                className="rounded-full bg-brand px-4 py-2 text-[12.5px] font-bold text-white shadow-soft hover:bg-brand-dark"
-              >
-                + New Category
-              </button>
-            </div>
-
-            <div
-              className={`grid gap-3 ${
-                viewport === "mobile"
-                  ? "grid-cols-2"
-                  : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
-              }`}
-            >
-              {rootCategories.map((cat) => {
-                const subCount = categories.filter((c) => c.parentId === cat.id).length;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setDrawer({ kind: "category", category: cat })}
-                    className="group relative flex flex-col items-center text-center"
-                  >
-                    <span className="absolute right-2 top-2 z-10 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-bold text-brand opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
-                      ✎ Edit
-                    </span>
-                    <div className="relative aspect-square w-full overflow-hidden rounded-[20px] border border-line bg-white shadow-soft transition-all group-hover:-translate-y-0.5 group-hover:border-brand">
-                      {cat.imageUrl ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={cat.imageUrl}
-                          alt={cat.name}
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-surface text-brand group-hover:bg-brand group-hover:text-white">
-                          <Icon name={cat.icon || "redeem"} className="text-[36px]" />
-                        </div>
-                      )}
-                    </div>
-                    <p className="mt-2 font-display text-[17px] leading-snug text-plum">{cat.name}</p>
-                    <p className="mt-0.5 text-[11.5px] text-plum-muted">
-                      {cat.productCount} items
-                      {subCount > 0 ? ` · ${subCount} sub` : ""}
-                    </p>
-                  </button>
-                );
-              })}
-
-              <button
-                type="button"
-                onClick={() => setDrawer({ kind: "category", category: null })}
-                className="flex min-h-[124px] flex-col items-center justify-center gap-1.5 rounded-[20px] border-2 border-dashed border-brand/40 bg-white/70 p-4 text-center text-brand transition-colors hover:border-brand hover:bg-white"
-              >
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-section text-[20px] font-bold">
-                  +
-                </span>
-                <span className="text-[13px] font-bold">Add Category</span>
-              </button>
-            </div>
-          </div>
-        </section>
           </>
         ) : null}
 
@@ -787,19 +739,134 @@ export function VisualStudioClient({
           </section>
         ) : null}
 
-        {/* 5. Clickable Store Products + Built-in Inputs Grid (Shown on HOME and SHOP) */}
-        {activePage === "home" || activePage === "shop" ? (
-        <section className="px-4 py-8 sm:px-8" style={{ backgroundColor: previewTheme.surfaceBg }}>
-          <div className="mx-auto max-w-5xl">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="font-display text-[28px] text-plum">
-                  Storefront <span style={{ color: previewTheme.brandColor }}>Products</span>
-                </h3>
-                <p className="text-[13px] text-plum-muted">
-                  Click any product to edit details, upload photos, or toggle customer Photo/Name/Music inputs.
-                </p>
-              </div>
+        {/* 4 & 5. Ordered Home Sections (Trending & Categories) or Shop Products */}
+        {(() => {
+          const homeSections = settings.homeLayout?.sections ?? [];
+          const ti = homeSections.findIndex((s) => s.key === "trending");
+          const ci = homeSections.findIndex((s) => s.key === "categories");
+          const trendingFirst = ti >= 0 && ci >= 0 ? ti < ci : true;
+
+          const categoryBlock =
+            activePage === "home" ? (
+              <section
+                key="studio-categories"
+                className="border-y border-line px-4 py-8 sm:px-8"
+                style={{ backgroundColor: previewTheme.sectionBg }}
+              >
+                <div className="mx-auto max-w-5xl">
+                  <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-display text-[28px] text-plum">
+                        Shop by <span style={{ color: previewTheme.brandColor }}>Category</span>
+                      </h3>
+                      <p className="text-[13px] text-plum-muted">
+                        Click any category tile to edit, create sub-categories, or add products into it.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={swapTrendingAndCategories}
+                        className="rounded-full border border-line bg-white px-3.5 py-2 text-[12px] font-semibold text-plum hover:border-brand hover:text-brand"
+                      >
+                        {trendingFirst ? "↑ Move Above Trending" : "↓ Move Below Trending"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDrawer({ kind: "category", category: null })}
+                        className="rounded-full bg-brand px-4 py-2 text-[12.5px] font-bold text-white shadow-soft hover:bg-brand-dark"
+                      >
+                        + New Category
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`grid gap-3 ${
+                      viewport === "mobile"
+                        ? "grid-cols-2"
+                        : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+                    }`}
+                  >
+                    {rootCategories.map((cat) => {
+                      const subCount = categories.filter((c) => c.parentId === cat.id).length;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setDrawer({ kind: "category", category: cat })}
+                          className="group relative flex flex-col items-center text-center"
+                        >
+                          <span className="absolute right-2 top-2 z-10 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-bold text-brand opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
+                            ✎ Edit
+                          </span>
+                          <div className="relative aspect-square w-full overflow-hidden rounded-[20px] border border-line bg-white shadow-soft transition-all group-hover:-translate-y-0.5 group-hover:border-brand">
+                            {cat.imageUrl ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={cat.imageUrl}
+                                alt={cat.name}
+                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center bg-surface text-brand group-hover:bg-brand group-hover:text-white">
+                                <Icon name={cat.icon || "redeem"} className="text-[36px]" />
+                              </div>
+                            )}
+                          </div>
+                          <p className="mt-2 font-display text-[17px] leading-snug text-plum">
+                            {cat.name}
+                          </p>
+                          <p className="mt-0.5 text-[11.5px] text-plum-muted">
+                            {cat.productCount} items
+                            {subCount > 0 ? ` · ${subCount} sub` : ""}
+                          </p>
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={() => setDrawer({ kind: "category", category: null })}
+                      className="flex min-h-[124px] flex-col items-center justify-center gap-1.5 rounded-[20px] border-2 border-dashed border-brand/40 bg-white/70 p-4 text-center text-brand transition-colors hover:border-brand hover:bg-white"
+                    >
+                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-section text-[20px] font-bold">
+                        +
+                      </span>
+                      <span className="text-[13px] font-bold">Add Category</span>
+                    </button>
+                  </div>
+                </div>
+              </section>
+            ) : null;
+
+          const productsBlock =
+            activePage === "home" || activePage === "shop" ? (
+              <section
+                key="studio-products"
+                className="px-4 py-8 sm:px-8"
+                style={{ backgroundColor: previewTheme.surfaceBg }}
+              >
+                <div className="mx-auto max-w-5xl">
+                  <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-display text-[28px] text-plum">
+                        {activePage === "home" ? "Trending Now / " : "Storefront "}
+                        <span style={{ color: previewTheme.brandColor }}>Products</span>
+                      </h3>
+                      <p className="text-[13px] text-plum-muted">
+                        Click any product to edit details, upload photos, or toggle customer Photo/Name/Music inputs.
+                      </p>
+                    </div>
+                    {activePage === "home" ? (
+                      <button
+                        type="button"
+                        onClick={swapTrendingAndCategories}
+                        className="rounded-full border border-line bg-white px-3.5 py-2 text-[12px] font-semibold text-plum hover:border-brand hover:text-brand"
+                      >
+                        {trendingFirst ? "↓ Move Below Categories" : "↑ Move Above Categories"}
+                      </button>
+                    ) : null}
 
               {builtinProducts.length > 0 ? (
                 <div className="inline-flex rounded-full border border-line bg-white p-1 shadow-sm">
@@ -1082,12 +1149,18 @@ export function VisualStudioClient({
                       </div>
                     </article>
                   );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-        ) : null}
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
+            ) : null;
+
+          if (activePage === "home") {
+            return trendingFirst ? [productsBlock, categoryBlock] : [categoryBlock, productsBlock];
+          }
+          return productsBlock;
+        })()}
 
         {/* 5A. HOME PAGE PRODUCT SHOWCASE VIDEOS */}
         {activePage === "home" ? (
