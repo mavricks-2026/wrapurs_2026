@@ -409,6 +409,7 @@ export function ProductDrawerContent({
   product,
   categories,
   initialCategoryIds,
+  initialTags,
   contextCategoryName,
   onSaved,
   onCancel,
@@ -416,6 +417,7 @@ export function ProductDrawerContent({
   product: ProductAdminRow | null;
   categories: CategoryAdminRow[];
   initialCategoryIds?: string[];
+  initialTags?: string[];
   contextCategoryName?: string;
   onSaved: (message: string) => void;
   onCancel: () => void;
@@ -479,7 +481,12 @@ export function ProductDrawerContent({
     <div className="flex flex-col gap-4">
       <ProductForm
         initial={
-          product ? toProductForm(product) : createInitialProductForm(initialCategoryIds ?? [])
+          product
+            ? toProductForm(product)
+            : {
+                ...createInitialProductForm(initialCategoryIds ?? []),
+                ...(initialTags?.length ? { tags: initialTags.join(", ") } : {}),
+              }
         }
         categories={categories}
         busy={busy}

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { CategoryAdminRow } from "@/services/category.service";
 import type { ProductAdminRow } from "@/services/product-admin.service";
-import type { HeroSlide, SiteSettings } from "@/services/settings.service";
+import type { HeroSlide, RelationshipItem, SiteSettings } from "@/services/settings.service";
 import type { CatalogProduct } from "@/config/catalog";
 import {
   summarizeCustomizationConfig,
@@ -30,6 +30,7 @@ import {
   ShopSupportDrawerContent,
 } from "./ShopAndAboutDrawers";
 import { VideoSectionDrawerContent } from "./VideoSectionDrawer";
+import { RelationshipDrawerContent } from "./RelationshipDrawer";
 
 type StudioPageTab = "home" | "shop" | "about";
 
@@ -45,10 +46,12 @@ type ActiveDrawer =
   | { kind: "about-hero" }
   | { kind: "about-story" }
   | { kind: "category"; category: CategoryAdminRow | null; initialParentId?: string }
+  | { kind: "relationship"; item: RelationshipItem | null }
   | {
       kind: "product";
       product: ProductAdminRow | null;
       initialCategoryIds?: string[];
+      initialTags?: string[];
       contextCategoryName?: string;
     }
   | {
@@ -838,7 +841,7 @@ export function VisualStudioClient({
                   </div>
                 </div>
 
-                {/* For Relationship Preview (Right Below Shop by Category) */}
+                {/* For Relationship Preview (Clickable — Edit Photo & Assign Products) */}
                 {settings.relationshipSection?.enabled ? (
                   <div className="mx-auto mt-10 max-w-5xl border-t border-line/60 pt-8">
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -847,15 +850,16 @@ export function VisualStudioClient({
                           {settings.relationshipSection.title || "For Relationship"}
                         </h4>
                         <p className="text-[12.5px] text-plum-muted">
-                          Relationship gift tiles shown below Shop by Category.
+                          Click any relationship card to upload its photo or add/assign products inside it.
                         </p>
                       </div>
-                      <Link
-                        href="/admin/settings#relationship"
-                        className="rounded-full border border-brand bg-white px-3.5 py-1.5 text-[12px] font-bold text-brand hover:bg-brand hover:text-white"
+                      <button
+                        type="button"
+                        onClick={() => setDrawer({ kind: "relationship", item: null })}
+                        className="rounded-full bg-brand px-4 py-2 text-[12px] font-bold text-white shadow-soft hover:bg-brand-dark"
                       >
-                        ✎ Edit Relationship Photos
-                      </Link>
+                        + Add Relationship
+                      </button>
                     </div>
                     <div
                       className={`grid gap-3 ${
@@ -864,25 +868,41 @@ export function VisualStudioClient({
                           : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
                       }`}
                     >
-                      {settings.relationshipSection.items.map((rel) => (
-                        <div key={rel.id} className="flex flex-col items-center text-center">
-                          <div className="relative aspect-square w-full overflow-hidden rounded-[20px] border border-line bg-white shadow-soft">
-                            {rel.imageUrl ? (
-                              /* eslint-disable-next-line @next/next/no-img-element */
-                              <img
-                                src={rel.imageUrl}
-                                alt={rel.label}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <div className="flex h-full w-full items-center justify-center bg-surface text-brand">
-                                <Icon name="favorite" className="text-[32px]" />
-                              </div>
-                            )}
-                          </div>
-                          <p className="mt-1.5 font-display text-[16px] text-plum">{rel.label}</p>
-                        </div>
-                      ))}
+                      {settings.relationshipSection.items.map((rel) => {
+                        const tagMatch = rel.href.match(/[?&]tag=([^&]+)/i)?.[1]?.toLowerCase() ||
+                          rel.label.trim().toLowerCase().replace(/\s+/g, "-");
+                        const relCount = products.filter((p) =>
+                          p.tags?.some((t) => t.toLowerCase() === tagMatch),
+                        ).length;
+                        return (
+                          <button
+                            key={rel.id}
+                            type="button"
+                            onClick={() => setDrawer({ kind: "relationship", item: rel })}
+                            className="group relative flex flex-col items-center text-center"
+                          >
+                            <span className="absolute right-2 top-2 z-10 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-bold text-brand opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
+                              ✎ Edit
+                            </span>
+                            <div className="relative aspect-square w-full overflow-hidden rounded-[20px] border border-line bg-white shadow-soft transition-all group-hover:-translate-y-0.5 group-hover:border-brand">
+                              {rel.imageUrl ? (
+                                /* eslint-disable-next-line @next/next/no-img-element */
+                                <img
+                                  src={rel.imageUrl}
+                                  alt={rel.label}
+                                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center bg-surface text-brand group-hover:bg-brand group-hover:text-white">
+                                  <Icon name="favorite" className="text-[32px]" />
+                                </div>
+                              )}
+                            </div>
+                            <p className="mt-1.5 font-display text-[16px] text-plum">{rel.label}</p>
+                            <p className="text-[11px] text-plum-muted">{relCount} items</p>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 ) : null}
@@ -1456,6 +1476,10 @@ export function VisualStudioClient({
                         ? "Edit About Page Hero"
                         : drawer?.kind === "about-story"
                           ? "Edit Story & Highlight Cards"
+                          : drawer?.kind === "relationship"
+                            ? drawer.item
+                              ? `Edit Relationship: ${drawer.item.label}`
+                              : "Add Relationship Card"
                           : drawer?.kind === "category"
                     ? drawer.category
                       ? `Edit Category: ${drawer.category.name}`
@@ -1547,6 +1571,25 @@ export function VisualStudioClient({
           />
         ) : null}
 
+        {drawer?.kind === "relationship" ? (
+          <RelationshipDrawerContent
+            key={drawer.item?.id ?? "new-relationship"}
+            item={drawer.item}
+            relationshipSection={settings.relationshipSection}
+            allProducts={products}
+            onSaveSettings={(patch) => saveSettingsPatch(patch, "Saved relationship section.")}
+            onProductsChanged={() => refreshAllData()}
+            onAddNewProduct={(tag, label) =>
+              setDrawer({
+                kind: "product",
+                product: null,
+                initialTags: [tag],
+                contextCategoryName: `For ${label}`,
+              })
+            }
+          />
+        ) : null}
+
         {drawer?.kind === "category" ? (
           <CategoryDrawerContent
             key={drawer.category?.id ?? "new-category"}
@@ -1576,6 +1619,7 @@ export function VisualStudioClient({
             product={drawer.product}
             categories={categories}
             initialCategoryIds={drawer.initialCategoryIds}
+            initialTags={drawer.initialTags}
             contextCategoryName={drawer.contextCategoryName}
             onSaved={(msg) => {
               setDrawer(null);
