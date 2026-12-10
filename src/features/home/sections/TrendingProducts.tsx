@@ -123,18 +123,6 @@ export function TrendingProducts({
     }
   }, [visible.length]);
 
-  const scrollByCards = useCallback(
-    (direction: -1 | 1) => {
-      const el = scrollRef.current;
-      if (!el) return;
-      setPaused(true);
-      const step = Math.min(300, Math.max(220, el.clientWidth * 0.55));
-      el.scrollBy({ left: direction * step, behavior: "smooth" });
-      scheduleResume(1400);
-    },
-    [scheduleResume]
-  );
-
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse" || e.button !== 0) return;
     const el = scrollRef.current;
@@ -210,27 +198,6 @@ export function TrendingProducts({
             }}
             className="group/trending relative -mx-4 sm:mx-0"
           >
-            {visible.length > 1 ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => scrollByCards(-1)}
-                  aria-label="Move products left"
-                  className="absolute left-2 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-white/95 text-plum shadow-soft backdrop-blur-sm transition-all hover:border-brand hover:text-brand sm:left-3"
-                >
-                  <Icon name="chevron_left" className="text-[22px]" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollByCards(1)}
-                  aria-label="Move products right"
-                  className="absolute right-2 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-white/95 text-plum shadow-soft backdrop-blur-sm transition-all hover:border-brand hover:text-brand sm:right-3"
-                >
-                  <Icon name="chevron_right" className="text-[22px]" />
-                </button>
-              </>
-            ) : null}
-
             <div
               ref={scrollRef}
               onScroll={handleMarqueeScroll}
