@@ -572,6 +572,61 @@ export function HeroSlidesDrawerContent({
                     className={inputClasses}
                   />
                 ) : null}
+
+                {/* Optional Mobile Banner Upload + Overlay CTA */}
+                <div className="mt-2 flex flex-col gap-2 border-t border-line/60 pt-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={slide.mobileImageUrl ?? ""}
+                      placeholder="Optional Mobile Banner (1080×1080 square)"
+                      onChange={(e) =>
+                        setSlides((prev) =>
+                          prev.map((s, i) =>
+                            i === idx ? { ...s, mobileImageUrl: e.target.value } : s,
+                          ),
+                        )
+                      }
+                      className="min-w-0 flex-1 rounded-[8px] border border-line bg-white px-2.5 py-1 text-[12px] text-plum outline-none focus:border-brand"
+                    />
+                    <label className="cursor-pointer rounded-full border border-brand bg-white px-2.5 py-1 text-[11px] font-bold text-brand hover:bg-brand hover:text-white">
+                      {slide.mobileImageUrl ? "Change Mobile" : "+ Upload Mobile"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!file) return;
+                          const fd = new FormData();
+                          fd.append("file", file);
+                          const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+                          const json = await res.json().catch(() => ({}));
+                          if (res.ok && json.url) {
+                            setSlides((prev) =>
+                              prev.map((s, i) =>
+                                i === idx ? { ...s, mobileImageUrl: json.url as string } : s,
+                              ),
+                            );
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <input
+                    type="text"
+                    value={slide.ctaLabel ?? ""}
+                    maxLength={40}
+                    placeholder="Optional overlay button (e.g. SHOP NOW) — leave blank if image has one"
+                    onChange={(e) =>
+                      setSlides((prev) =>
+                        prev.map((s, i) => (i === idx ? { ...s, ctaLabel: e.target.value } : s)),
+                      )
+                    }
+                    className="rounded-[8px] border border-line bg-white px-2.5 py-1 text-[12px] text-plum outline-none focus:border-brand"
+                  />
+                </div>
               </div>
             </div>
           );

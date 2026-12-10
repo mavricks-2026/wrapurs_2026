@@ -836,20 +836,51 @@ export function SettingsManager({
                                 }}
                                 className="rounded-[10px] border border-line bg-white px-3 py-1.5 text-[12.5px] text-plum outline-none focus:border-brand"
                               />
-                              <input
-                                type="text"
-                                value={slide.mobileImageUrl ?? ""}
-                                placeholder="Optional Mobile Banner URL (if different from desktop)"
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  updateHeroSlides((prev) =>
-                                    prev.map((item, i) =>
-                                      i === idx ? { ...item, mobileImageUrl: val } : item,
-                                    ),
-                                  );
-                                }}
-                                className="rounded-[10px] border border-line bg-white px-3 py-1.5 text-[12.5px] text-plum outline-none focus:border-brand"
-                              />
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  value={slide.mobileImageUrl ?? ""}
+                                  placeholder="Optional Mobile Banner (1080×1080)"
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    updateHeroSlides((prev) =>
+                                      prev.map((item, i) =>
+                                        i === idx ? { ...item, mobileImageUrl: val } : item,
+                                      ),
+                                    );
+                                  }}
+                                  className="min-w-0 flex-1 rounded-[10px] border border-line bg-white px-3 py-1.5 text-[12.5px] text-plum outline-none focus:border-brand"
+                                />
+                                <label className="cursor-pointer rounded-full border border-brand bg-white px-2.5 py-1 text-[11px] font-bold text-brand hover:bg-brand hover:text-white">
+                                  {slide.mobileImageUrl ? "Change" : "+ Upload"}
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={async (e) => {
+                                      const file = e.target.files?.[0];
+                                      e.target.value = "";
+                                      if (!file) return;
+                                      const fd = new FormData();
+                                      fd.append("file", file);
+                                      const res = await fetch("/api/admin/upload", {
+                                        method: "POST",
+                                        body: fd,
+                                      });
+                                      const json = await res.json().catch(() => ({}));
+                                      if (res.ok && json.url) {
+                                        updateHeroSlides((prev) =>
+                                          prev.map((item, i) =>
+                                            i === idx
+                                              ? { ...item, mobileImageUrl: json.url as string }
+                                              : item,
+                                          ),
+                                        );
+                                      }
+                                    }}
+                                  />
+                                </label>
+                              </div>
                             </div>
                           </div>
                         );
