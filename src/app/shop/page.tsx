@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { shopFilters } from "@/config/catalog";
 import { getMergedProducts } from "@/services/product.service";
 import { getSiteSettings } from "@/services/settings.service";
@@ -66,25 +65,6 @@ export default async function ShopPage({
         image={heroImage}
         imageBadge={heroBadge}
       />
-
-      {cleanTag ? (
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 pt-6 sm:px-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-brand/30 bg-section px-4 py-1.5 text-[13px] font-semibold text-plum">
-            <span>
-              Showing gifts for: <strong className="capitalize text-brand-dark">{cleanTag}</strong>
-            </span>
-            <Link
-              href="/shop"
-              className="ml-1 rounded-full bg-white px-2 py-0.5 text-[11.5px] font-bold text-plum hover:text-brand"
-            >
-              Clear ×
-            </Link>
-          </div>
-          <span className="text-[13px] text-plum-muted">
-            {products.length} {products.length === 1 ? "gift" : "gifts"} found
-          </span>
-        </div>
-      ) : null}
 
       <ProductBrowser products={products} filters={shopFilters} showFilters={!cleanTag} />
 
