@@ -86,7 +86,7 @@ export default async function ShopPage({
         </div>
       ) : null}
 
-      <ProductBrowser products={products} filters={shopFilters} />
+      <ProductBrowser products={products} filters={shopFilters} showFilters={!cleanTag} />
 
       <SupportCta
         title={shopPage.supportTitle}
