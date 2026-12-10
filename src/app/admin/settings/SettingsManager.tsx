@@ -625,8 +625,8 @@ export function SettingsManager({
                         Hero Carousel Photos ({heroSlides.filter((s) => s.imageUrl.trim()).length})
                       </label>
                       <p className="text-[12px] text-plum-muted">
-                        Add multiple photos and choose which product or collection each photo opens
-                        when clicked.
+                        <strong>Recommended sizes:</strong> Desktop <code>1920 × 650 px</code> · Mobile (optional){" "}
+                        <code>1080 × 1080 px</code>. Single image auto-scales proportionally across mobile &amp; desktop.
                       </p>
                     </div>
                   </div>

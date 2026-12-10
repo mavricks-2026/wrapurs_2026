@@ -454,7 +454,8 @@ export function HeroSlidesDrawerContent({
         <div>
           <p className="text-[13.5px] font-bold text-plum">Upload Full-Width Hero Banners</p>
           <p className="text-[12px] text-plum-muted">
-            Recommended wide banner: 1920 × 600 px. Visitors can swipe and click to shop.
+            <strong>Recommended sizes:</strong> Desktop <code>1920 × 650 px</code> · Mobile (optional){" "}
+            <code>1080 × 1080 px</code>. Single image auto-scales proportionally on all screens.
           </p>
         </div>
         <button
