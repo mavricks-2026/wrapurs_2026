@@ -32,7 +32,24 @@ export default async function ShopPage({
           p.title.toLowerCase().includes(cleanTag),
       )
     : allProducts;
-  const { shopPage } = settings;
+  const { shopPage, relationshipSection } = settings;
+  const matchedRelationship = cleanTag
+    ? relationshipSection?.items?.find(
+        (item) =>
+          item.label.toLowerCase() === cleanTag ||
+          item.href.toLowerCase().includes(`tag=${cleanTag}`),
+      )
+    : undefined;
+  const displayTagLabel = matchedRelationship?.label
+    || (cleanTag ? cleanTag.replace(/\b\w/g, (ch) => ch.toUpperCase()) : "");
+
+  const heroTitle = cleanTag ? `Gifts for ${displayTagLabel}` : shopPage.title;
+  const heroHighlight = cleanTag ? displayTagLabel : shopPage.highlight;
+  const heroSubtitle = cleanTag
+    ? `Handcrafted personalized keepsakes curated specially for ${displayTagLabel}.`
+    : shopPage.subtitle;
+  const heroImage = (cleanTag && matchedRelationship?.imageUrl) || shopPage.image;
+  const heroBadge = cleanTag ? `For ${displayTagLabel}` : shopPage.imageBadge;
 
   const stats = [
     shopPage.stat1 ? { icon: "auto_awesome", label: shopPage.stat1 } : null,
@@ -42,12 +59,12 @@ export default async function ShopPage({
   return (
     <>
       <ShopHero
-        title={shopPage.title}
-        highlight={shopPage.highlight}
-        subtitle={shopPage.subtitle}
+        title={heroTitle}
+        highlight={heroHighlight}
+        subtitle={heroSubtitle}
         stats={stats}
-        image={shopPage.image}
-        imageBadge={shopPage.imageBadge}
+        image={heroImage}
+        imageBadge={heroBadge}
       />
 
       {cleanTag ? (
