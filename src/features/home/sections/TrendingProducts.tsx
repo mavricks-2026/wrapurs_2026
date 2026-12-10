@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Container } from "@/components/ui/Container";
@@ -28,7 +28,13 @@ export function TrendingProducts({
 }) {
   const visible = products.slice(0, Math.max(trendingSection.visibleCount, 8));
   const [paused, setPaused] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const dragStateRef = useRef({ active: false, startX: 0, startScrollLeft: 0, moved: false });
+  const touchStartXRef = useRef<number | null>(null);
+  const resumeTimerRef = useRef<number | null>(null);
 
   const count = visible.length;
   const next = useCallback(() => {
@@ -47,8 +53,119 @@ export function TrendingProducts({
     return () => window.clearInterval(timer);
   }, [animation, paused, count, next]);
 
-  // Duplicate items for seamless marquee loop when enough products exist
-  const marqueeItems = visible.length >= 2 ? [...visible, ...visible] : visible;
+  // 3x duplication allows infinite bidirectional scrolling (left-to-right & right-to-left)
+  const marqueeItems = visible.length >= 2 ? [...visible, ...visible, ...visible] : visible;
+
+  // Initialize scroll position to the middle copy so user can immediately swipe either direction
+  useEffect(() => {
+    if (animation !== "marquee" || visible.length < 2) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    const raf = window.requestAnimationFrame(() => {
+      const third = el.scrollWidth / 3;
+      if (third > 0 && el.scrollLeft < 10) {
+        el.scrollLeft = third;
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [animation, visible.length]);
+
+  // Continuous automatic horizontal movement (pauses while hovering, dragging, or swiping)
+  useEffect(() => {
+    if (animation !== "marquee" || paused || isDragging || visible.length < 2) return;
+    const el = scrollRef.current;
+    if (!el) return;
+
+    let rafId = 0;
+    let lastTime = performance.now();
+    let carry = 0;
+
+    const tick = (now: number) => {
+      const dt = Math.min(now - lastTime, 64);
+      lastTime = now;
+      carry += (dt / 1000) * 42;
+      if (carry >= 1) {
+        const step = Math.floor(carry);
+        carry -= step;
+        el.scrollLeft += step;
+        const third = el.scrollWidth / 3;
+        if (third > 0 && el.scrollLeft >= third * 2) {
+          el.scrollLeft -= third;
+        }
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [animation, paused, isDragging, visible.length]);
+
+  useEffect(() => {
+    return () => {
+      if (resumeTimerRef.current) window.clearTimeout(resumeTimerRef.current);
+    };
+  }, []);
+
+  const scheduleResume = useCallback((delayMs = 1200) => {
+    if (resumeTimerRef.current) window.clearTimeout(resumeTimerRef.current);
+    resumeTimerRef.current = window.setTimeout(() => setPaused(false), delayMs);
+  }, []);
+
+  const handleMarqueeScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || visible.length < 2) return;
+    const third = el.scrollWidth / 3;
+    if (third <= 0) return;
+    if (el.scrollLeft <= 2) {
+      el.scrollLeft += third;
+    } else if (el.scrollLeft >= third * 2 - 2) {
+      el.scrollLeft -= third;
+    }
+  }, [visible.length]);
+
+  const scrollByCards = useCallback(
+    (direction: -1 | 1) => {
+      const el = scrollRef.current;
+      if (!el) return;
+      setPaused(true);
+      const step = Math.min(300, Math.max(220, el.clientWidth * 0.55));
+      el.scrollBy({ left: direction * step, behavior: "smooth" });
+      scheduleResume(1400);
+    },
+    [scheduleResume]
+  );
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    dragStateRef.current = {
+      active: true,
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+      moved: false,
+    };
+    setIsDragging(true);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragStateRef.current;
+    if (!drag.active) return;
+    const dx = e.clientX - drag.startX;
+    if (Math.abs(dx) > 6) drag.moved = true;
+    const el = scrollRef.current;
+    if (el) el.scrollLeft = drag.startScrollLeft - dx;
+  };
+
+  const endPointerDrag = () => {
+    if (!dragStateRef.current.active) return;
+    dragStateRef.current.active = false;
+    setIsDragging(false);
+    // Clear moved flag after click event phase completes
+    window.setTimeout(() => {
+      dragStateRef.current.moved = false;
+    }, 0);
+  };
 
   return (
     <section className="overflow-hidden py-12 sm:py-16">
@@ -83,27 +200,56 @@ export function TrendingProducts({
           </div>
         ) : animation === "marquee" ? (
           <div
-            onMouseEnter={() => setPaused(true)}
-            onMouseLeave={() => setPaused(false)}
-            onTouchStart={() => setPaused(true)}
-            onTouchEnd={() => setPaused(false)}
-            className="relative -mx-4 overflow-hidden px-4 py-2 sm:mx-0 sm:px-0"
+            onMouseEnter={() => {
+              if (resumeTimerRef.current) window.clearTimeout(resumeTimerRef.current);
+              setPaused(true);
+            }}
+            onMouseLeave={() => {
+              endPointerDrag();
+              setPaused(false);
+            }}
+            className="group/trending relative -mx-4 sm:mx-0"
           >
-            <motion.div
-              className="flex w-max gap-4 sm:gap-6"
-              animate={
-                paused || visible.length < 2
-                  ? undefined
-                  : { x: ["0%", "-50%"] }
-              }
-              transition={{
-                x: {
-                  repeat: Infinity,
-                  repeatType: "loop",
-                  duration: Math.max(18, visible.length * 4.5),
-                  ease: "linear",
-                },
+            {visible.length > 1 ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => scrollByCards(-1)}
+                  aria-label="Move products left"
+                  className="absolute left-2 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-white/95 text-plum shadow-soft backdrop-blur-sm transition-all hover:border-brand hover:text-brand sm:left-3"
+                >
+                  <Icon name="chevron_left" className="text-[22px]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollByCards(1)}
+                  aria-label="Move products right"
+                  className="absolute right-2 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-white/95 text-plum shadow-soft backdrop-blur-sm transition-all hover:border-brand hover:text-brand sm:right-3"
+                >
+                  <Icon name="chevron_right" className="text-[22px]" />
+                </button>
+              </>
+            ) : null}
+
+            <div
+              ref={scrollRef}
+              onScroll={handleMarqueeScroll}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={endPointerDrag}
+              onPointerCancel={endPointerDrag}
+              onClickCapture={(e) => {
+                if (dragStateRef.current.moved) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
               }}
+              onTouchStart={() => {
+                if (resumeTimerRef.current) window.clearTimeout(resumeTimerRef.current);
+                setPaused(true);
+              }}
+              onTouchEnd={() => scheduleResume(1200)}
+              className="flex touch-pan-x select-none gap-4 overflow-x-auto px-4 py-2 [scrollbar-width:none] sm:gap-6 sm:px-0 [&::-webkit-scrollbar]:hidden cursor-grab active:cursor-grabbing"
             >
               {marqueeItems.map((product, i) => (
                 <div
@@ -113,12 +259,27 @@ export function TrendingProducts({
                   <ProductCard product={product} />
                 </div>
               ))}
-            </motion.div>
+            </div>
           </div>
         ) : animation === "carousel" || animation === "spotlight" ? (
           <div
             onMouseEnter={() => setPaused(true)}
             onMouseLeave={() => setPaused(false)}
+            onTouchStart={(e) => {
+              setPaused(true);
+              touchStartXRef.current = e.touches[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+              const startX = touchStartXRef.current;
+              const endX = e.changedTouches[0]?.clientX ?? null;
+              touchStartXRef.current = null;
+              if (startX !== null && endX !== null) {
+                const dx = endX - startX;
+                if (dx < -40) next();
+                else if (dx > 40) prev();
+              }
+              scheduleResume(1200);
+            }}
             className="relative"
           >
             <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
