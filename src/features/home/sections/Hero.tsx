@@ -173,25 +173,26 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
       onMouseLeave={() => setPaused(false)}
       onTouchStart={() => setPaused(true)}
       onTouchEnd={() => setPaused(false)}
-      className="group relative w-full overflow-hidden bg-section"
+      className="group relative w-full overflow-hidden bg-section py-3 sm:py-5"
       style={{ perspective: transitionEffect === "flip" ? 1200 : undefined }}
     >
-      <div
-        role="link"
-        tabIndex={0}
-        aria-label={`${currentSlide.ctaLabel || slideCtaLabel(currentHref)}: slide ${safeIndex + 1}`}
-        onClick={openSlideTarget}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            openSlideTarget();
-          }
-        }}
-        style={customStyle}
-        className={`relative w-full cursor-pointer overflow-hidden ${heightClass} ${
-          hasMultiple ? "touch-pan-y" : ""
-        }`}
-      >
+      <div className="mx-auto w-full max-w-6xl px-3 sm:px-6">
+        <div
+          role="link"
+          tabIndex={0}
+          aria-label={`${currentSlide.ctaLabel || slideCtaLabel(currentHref)}: slide ${safeIndex + 1}`}
+          onClick={openSlideTarget}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              openSlideTarget();
+            }
+          }}
+          style={customStyle}
+          className={`relative w-full cursor-pointer overflow-hidden rounded-[18px] shadow-card sm:rounded-[24px] ${heightClass} ${
+            hasMultiple ? "touch-pan-y" : ""
+          }`}
+        >
         {/* Auto-fit natural aspect spacer so 100% of the banner fits every screen without cropping */}
         {bannerSize === "auto" ? (
           <>
@@ -321,6 +322,7 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
             ))}
           </div>
         ) : null}
+        </div>
       </div>
     </section>
   );

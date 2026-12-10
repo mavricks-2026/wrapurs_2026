@@ -588,7 +588,8 @@ export function VisualStudioClient({
         {/* 3. HOME PAGE HERO BANNER */}
         {activePage === "home" ? (
           <>
-            <section className="w-full overflow-hidden bg-section">
+            <section className="w-full overflow-hidden bg-section py-3 sm:py-5">
+              <div className="mx-auto w-full max-w-5xl px-3 sm:px-6">
               <div
                 role="button"
                 tabIndex={0}
@@ -607,7 +608,7 @@ export function VisualStudioClient({
                       }
                     : undefined
                 }
-                className={`group relative w-full cursor-pointer overflow-hidden ${
+                className={`group relative w-full cursor-pointer overflow-hidden rounded-[18px] shadow-card sm:rounded-[24px] ${
                   (settings.hero.bannerSize ?? "auto") === "auto" ||
                   settings.hero.bannerSize === "custom"
                     ? ""
@@ -679,6 +680,7 @@ export function VisualStudioClient({
                     </div>
                   ) : null}
                 </div>
+              </div>
               </div>
             </section>
           </>
