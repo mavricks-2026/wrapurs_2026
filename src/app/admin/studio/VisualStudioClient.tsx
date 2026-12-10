@@ -609,38 +609,61 @@ export function VisualStudioClient({
                     : undefined
                 }
                 className={`group relative w-full cursor-pointer overflow-hidden rounded-[18px] shadow-card sm:rounded-[24px] ${
-                  (settings.hero.bannerSize ?? "auto") === "auto" ||
-                  settings.hero.bannerSize === "custom"
-                    ? ""
-                    : settings.hero.bannerSize === "compact"
-                      ? viewport === "mobile"
-                        ? "h-[180px]"
-                        : "h-[280px] lg:h-[340px]"
-                      : settings.hero.bannerSize === "tall"
+                  (settings.hero.bannerSize ?? "auto") === "auto"
+                    ? viewport === "mobile" && !activeHero.mobileImageUrl
+                      ? "aspect-[16/10]"
+                      : ""
+                    : settings.hero.bannerSize === "custom"
+                      ? ""
+                      : settings.hero.bannerSize === "compact"
                         ? viewport === "mobile"
-                          ? "h-[280px]"
-                          : "h-[420px] lg:h-[580px]"
-                        : viewport === "mobile"
-                          ? "h-[220px]"
-                          : "h-[340px] lg:h-[460px]"
+                          ? "h-[180px]"
+                          : "h-[280px] lg:h-[340px]"
+                        : settings.hero.bannerSize === "tall"
+                          ? viewport === "mobile"
+                            ? "h-[280px]"
+                            : "h-[420px] lg:h-[580px]"
+                          : viewport === "mobile"
+                            ? "h-[220px]"
+                            : "h-[340px] lg:h-[460px]"
                 }`}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={
-                    viewport === "mobile" && activeHero.mobileImageUrl
-                      ? activeHero.mobileImageUrl
-                      : activeHero.imageUrl
-                  }
-                  alt="Hero banner preview"
-                  className={`w-full transition-transform duration-300 group-hover:scale-[1.01] ${
-                    (settings.hero.bannerSize ?? "auto") === "auto"
-                      ? "block h-auto"
-                      : settings.hero.imageFit === "contain"
-                        ? "h-full bg-black/90 object-contain"
-                        : "h-full object-cover"
-                  }`}
-                />
+                {viewport === "mobile" &&
+                !activeHero.mobileImageUrl &&
+                (settings.hero.bannerSize ?? "auto") === "auto" ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={activeHero.imageUrl}
+                      alt=""
+                      aria-hidden="true"
+                      className="absolute inset-0 h-full w-full scale-110 object-cover opacity-90 blur-2xl"
+                    />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={activeHero.imageUrl}
+                      alt="Hero banner preview"
+                      className="relative z-[1] h-full w-full object-contain"
+                    />
+                  </>
+                ) : (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={
+                      viewport === "mobile" && activeHero.mobileImageUrl
+                        ? activeHero.mobileImageUrl
+                        : activeHero.imageUrl
+                    }
+                    alt="Hero banner preview"
+                    className={`w-full transition-transform duration-300 group-hover:scale-[1.01] ${
+                      (settings.hero.bannerSize ?? "auto") === "auto"
+                        ? "block h-auto max-h-[560px] object-cover"
+                        : settings.hero.imageFit === "contain"
+                          ? "h-full bg-black/90 object-contain"
+                          : "h-full object-cover"
+                    }`}
+                  />
+                )}
 
                 <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 bg-gradient-to-t from-black/65 via-black/20 to-transparent p-4 text-white">
                   <div>

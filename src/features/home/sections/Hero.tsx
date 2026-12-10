@@ -138,8 +138,10 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
     href: fallbackHref,
   };
   const currentSrc = currentSlide.imageUrl;
+  const hasSeparateMobile = Boolean(currentSlide.mobileImageUrl);
   const currentMobileSrc = currentSlide.mobileImageUrl || currentSrc;
   const currentHref = currentSlide.href || fallbackHref;
+  const useSmartMobileFrame = bannerSize === "auto" && !hasSeparateMobile;
 
   function openSlideTarget() {
     if (draggedRef.current) return;
@@ -189,26 +191,28 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
             }
           }}
           style={customStyle}
-          className={`relative w-full cursor-pointer overflow-hidden rounded-none shadow-card sm:rounded-[24px] ${heightClass} ${
-            hasMultiple ? "touch-pan-y" : ""
-          }`}
+          className={`relative w-full cursor-pointer overflow-hidden rounded-none shadow-card sm:rounded-[24px] ${
+            useSmartMobileFrame ? "aspect-[16/10] sm:aspect-auto" : ""
+          } ${heightClass} ${hasMultiple ? "touch-pan-y" : ""}`}
         >
         {/* Auto-fit natural aspect spacer so 100% of the banner fits every screen without cropping */}
         {bannerSize === "auto" ? (
           <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={currentMobileSrc}
-              alt=""
-              aria-hidden="true"
-              className="pointer-events-none invisible block h-auto w-full select-none sm:hidden"
-            />
+            {hasSeparateMobile ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={currentMobileSrc}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none invisible block h-auto w-full select-none sm:hidden"
+              />
+            ) : null}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={currentSrc}
               alt=""
               aria-hidden="true"
-              className="pointer-events-none invisible hidden h-auto w-full select-none sm:block"
+              className="pointer-events-none invisible hidden h-auto max-h-[560px] w-full select-none sm:block"
             />
           </>
         ) : null}
@@ -245,14 +249,34 @@ export function Hero({ settings }: { settings?: Partial<SiteSettings["hero"]> } 
             }}
             className="absolute inset-0"
           >
-            {/* Mobile banner (optional separate upload) */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={currentMobileSrc}
-              alt={currentSlide.ctaLabel || `Promotional banner ${safeIndex + 1}`}
-              draggable={false}
-              className={`h-full w-full select-none sm:hidden ${fitClass}`}
-            />
+            {/* Mobile banner: smart blurred backdrop + uncropped foreground when single image */}
+            {useSmartMobileFrame ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={currentSrc}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="absolute inset-0 h-full w-full scale-110 select-none object-cover opacity-90 blur-2xl sm:hidden"
+                />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={currentSrc}
+                  alt={currentSlide.ctaLabel || `Promotional banner ${safeIndex + 1}`}
+                  draggable={false}
+                  className="relative z-[1] h-full w-full select-none object-contain sm:hidden"
+                />
+              </>
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={currentMobileSrc}
+                alt={currentSlide.ctaLabel || `Promotional banner ${safeIndex + 1}`}
+                draggable={false}
+                className={`h-full w-full select-none sm:hidden ${fitClass}`}
+              />
+            )}
             {/* Desktop / Tablet wide banner */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
