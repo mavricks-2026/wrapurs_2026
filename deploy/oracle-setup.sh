@@ -43,6 +43,7 @@ if [ ! -f "$APP_DIR/.env" ]; then
   echo "==> Creating $APP_DIR/.env with local PostgreSQL + SSD upload storage..."
   cat > "$APP_DIR/.env" <<EOF
 DATABASE_URL="postgresql://wrapurs:${DB_PASS}@localhost:5432/wrapurs"
+DIRECT_URL="postgresql://wrapurs:${DB_PASS}@localhost:5432/wrapurs"
 AUTH_SECRET="$(openssl rand -base64 32)"
 STORE_UPLOADS_IN_DB="false"
 UPLOAD_DIR="$UPLOAD_DIR"
