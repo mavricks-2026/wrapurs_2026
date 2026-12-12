@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { promises as fs } from "node:fs";
 import path from "node:path";
-import { prisma } from "@/lib/prisma";
+import { persistUploadedFile } from "@/lib/upload-storage";
 
 export const runtime = "nodejs";
 
@@ -168,26 +167,12 @@ export async function POST(request: Request) {
   const filename = `cust-${Date.now()}-${rand}-${safeBase || "file"}${extension}`;
   const buffer = Buffer.from(await blob.arrayBuffer());
 
-  let saved = false;
-  try {
-    await prisma.uploadedFile.upsert({
-      where: { filename },
-      update: { data: buffer, mimeType, size: blob.size },
-      create: { filename, mimeType, data: buffer, size: blob.size },
-    });
-    saved = true;
-  } catch (dbErr) {
-    console.warn("Customer upload DB save warning:", dbErr);
-  }
-
-  try {
-    const uploadsDir = path.join(process.cwd(), "public", "uploads");
-    await fs.mkdir(uploadsDir, { recursive: true });
-    await fs.writeFile(path.join(uploadsDir, filename), buffer);
-    saved = true;
-  } catch {
-    // Expected in serverless read-only filesystem
-  }
+  const saved = await persistUploadedFile({
+    filename,
+    mimeType,
+    buffer,
+    size: blob.size,
+  });
 
   if (!saved) {
     return NextResponse.json(

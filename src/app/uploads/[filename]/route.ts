@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
+import { getUploadsDir } from "@/lib/upload-storage";
 
 export const runtime = "nodejs";
 
@@ -80,7 +81,17 @@ export async function GET(
   const rangeHeader = request.headers.get("range");
   const ext = path.extname(filename).toLowerCase();
 
-  // 1. Try reading from Neon PostgreSQL database (works seamlessly on Vercel)
+  // 1. Check local/VPS disk first (fast & zero DB load when STORE_UPLOADS_IN_DB=false)
+  const filePath = path.join(getUploadsDir(), filename);
+  try {
+    const fileBuffer = await fs.readFile(filePath);
+    const contentType = MIME_MAP[ext] || "application/octet-stream";
+    return respondWithMedia(fileBuffer, contentType, rangeHeader);
+  } catch {
+    // Fall back to PostgreSQL UploadedFile (serverless/Vercel or legacy uploads)
+  }
+
+  // 2. Fallback to PostgreSQL database
   try {
     const file = await prisma.uploadedFile.findUnique({
       where: { filename },
@@ -96,13 +107,5 @@ export async function GET(
     console.warn("DB file fetch error:", err);
   }
 
-  // 2. Fallback to local disk (for static/local development files)
-  const filePath = path.join(process.cwd(), "public", "uploads", filename);
-  try {
-    const fileBuffer = await fs.readFile(filePath);
-    const contentType = MIME_MAP[ext] || "application/octet-stream";
-    return respondWithMedia(fileBuffer, contentType, rangeHeader);
-  } catch {
-    return new NextResponse("File Not Found", { status: 404 });
-  }
+  return new NextResponse("File Not Found", { status: 404 });
 }
