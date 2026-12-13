@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { catalog, collections } from "@/config/catalog";
 import { getProductDetail } from "@/config/product-details";
+import { prisma } from "@/lib/prisma";
 import { getMergedProductBySlug, getMergedProducts } from "@/services/product.service";
 import { Container } from "@/components/ui/Container";
 import { Breadcrumbs } from "@/components/layout/WhatsAppButton";
@@ -15,6 +16,8 @@ import {
 
 /** Pre-render the static catalogue pages; database slugs render on demand. */
 export const dynamicParams = true;
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export function generateStaticParams() {
   return catalog.map((product) => ({ slug: product.slug }));
@@ -45,7 +48,45 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const product = await getMergedProductBySlug(slug);
   if (!product) notFound();
 
-  const detail = getProductDetail(product);
+  const baseDetail = getProductDetail(product);
+  const dbReviews = await prisma.productReview
+    .findMany({
+      where: { product: { slug } },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    })
+    .catch(() => []);
+
+  const mappedDbReviews = dbReviews.map((r) => ({
+    id: r.id,
+    title: r.title,
+    body: r.body,
+    name: r.authorName,
+    location: r.authorLocation || "India",
+    daysAgo: Math.max(0, Math.floor((Date.now() - r.createdAt.getTime()) / (1000 * 60 * 60 * 24))),
+    rating: r.rating,
+    image: r.imageUrl || undefined,
+  }));
+
+  const detail =
+    mappedDbReviews.length > 0
+      ? (() => {
+          const combined = [...mappedDbReviews, ...baseDetail.reviews];
+          const prevTotal = baseDetail.reviewSummary.total;
+          const prevSum = baseDetail.reviewSummary.rating * prevTotal;
+          const newSum = mappedDbReviews.reduce((acc, r) => acc + r.rating, 0);
+          const nextTotal = prevTotal + mappedDbReviews.length;
+          return {
+            ...baseDetail,
+            reviews: combined,
+            reviewSummary: {
+              ...baseDetail.reviewSummary,
+              total: nextTotal,
+              rating: Number(((prevSum + newSum) / Math.max(1, nextTotal)).toFixed(1)),
+            },
+          };
+        })()
+      : baseDetail;
 
   // Build a related pool: products sharing a tag first, then the rest.
   const all = await getMergedProducts();
@@ -81,7 +122,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
       <FrequentlyBought product={product} related={bundle} />
 
-      <ReviewsSection detail={detail} />
+      <ReviewsSection detail={detail} productId={product.id} productSlug={product.slug} />
 
       <AlsoViewed related={alsoViewed} collectionHref={collectionHref} />
     </Container>

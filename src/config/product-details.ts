@@ -16,6 +16,7 @@ export type LedColor = { name: string; hex: string };
 export type SpecItem = { label: string; value: string };
 
 export type Review = {
+  id?: string;
   title: string;
   body: string;
   name: string;
