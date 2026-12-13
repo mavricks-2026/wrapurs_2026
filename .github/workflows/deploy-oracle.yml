@@ -4,11 +4,27 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
+      - name: Verify Oracle secrets are set
+        env:
+          HAS_HOST: ${{ secrets.ORACLE_HOST != '' }}
+          HAS_USER: ${{ secrets.ORACLE_USER != '' }}
+          HAS_KEY: ${{ secrets.ORACLE_SSH_KEY != '' }}
+        run: |
+          if [ "$HAS_HOST" != "true" ] || [ "$HAS_USER" != "true" ] || [ "$HAS_KEY" != "true" ]; then
+            echo "Missing GitHub Actions Repository Secrets:"
+            echo "  ORACLE_HOST set: $HAS_HOST"
+            echo "  ORACLE_USER set: $HAS_USER"
+            echo "  ORACLE_SSH_KEY set: $HAS_KEY"
+            echo "Add them under: Repo Settings -> Secrets and variables -> Actions -> Repository secrets"
+            exit 1
+          fi
+
       - name: Deploy via SSH to Oracle VPS
         uses: appleboy/ssh-action@v1.2.0
         with:
