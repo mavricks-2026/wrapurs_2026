@@ -16,14 +16,14 @@ export const metadata: Metadata = {
 export default async function ShopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tag?: string }>;
+  searchParams: Promise<{ tag?: string | string[] }>;
 }) {
   const [{ tag = "" }, allProducts, settings] = await Promise.all([
     searchParams,
     getMergedProducts(),
     getSiteSettings(),
   ]);
-  const cleanTag = tag.trim().toLowerCase();
+  const cleanTag = (typeof tag === "string" ? tag : tag[0] ?? "").trim().toLowerCase().slice(0, 120);
   const products = cleanTag
     ? allProducts.filter(
         (p) =>

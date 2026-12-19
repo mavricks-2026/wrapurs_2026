@@ -20,10 +20,13 @@ export default async function CheckoutPage() {
     redirect("/login?callbackUrl=/checkout");
   }
 
-  const demoPayments = !(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+  const configured = Boolean((process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID) && process.env.RAZORPAY_KEY_SECRET);
+  const demoPayments = !configured && process.env.NODE_ENV !== "production";
+  const paymentUnavailable = !configured && process.env.NODE_ENV === "production";
   return (
     <CheckoutView
       demoPayments={demoPayments}
+      paymentUnavailable={paymentUnavailable}
       user={{
         name: session.user.name ?? "WrapUrs Member",
         email: session.user.email,

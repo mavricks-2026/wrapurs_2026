@@ -94,7 +94,7 @@ export function OrderTrackingPanel({
         </label>
       </div>
 
-      <h3 className="mt-5 font-display text-[17px] text-plum">Refund Record</h3>
+      <h3 className="mt-5 font-display text-[17px] text-plum">Refund Record (manual)</h3>
       <div className="mt-2.5 flex flex-col gap-2.5 text-[13px]">
         <div className="flex flex-col gap-1">
           <span className="text-[11.5px] font-semibold text-plum-muted">Refund Status</span>
@@ -104,6 +104,7 @@ export function OrderTrackingPanel({
             options={[
               { value: "NONE", label: "None" },
               { value: "PENDING", label: "Refund Pending" },
+              { value: "REVIEW_REQUIRED", label: "Payment reconciliation required" },
               { value: "REFUNDED", label: "Refunded" },
             ]}
           />

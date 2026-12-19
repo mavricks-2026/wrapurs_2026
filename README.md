@@ -37,7 +37,7 @@ npm run typecheck    # tsc --noEmit
 npm run format       # prettier
 ```
 
-Copy `.env.example` → `.env.local` when you start wiring up the backend (DB, auth, Razorpay, Cloudinary, Resend).
+Copy `.env.example` to `.env` and configure a disposable PostgreSQL database for local testing. Never commit real credentials. See [QA and deployment](docs/QA-DEPLOYMENT.md).
 
 ---
 
@@ -220,12 +220,12 @@ Payment methods are declared in `src/config/payments.ts` and each one points at 
 
   The API routes (`/api/payment/create`, `/api/payment/verify`) and the UI need no changes — they talk only to the registry.
 
-**How the flow works:** the client computes the payable total and POSTs to `/api/payment/create`. The route resolves the provider from `config/payments.ts` and returns `{ orderId, mode, keyId? }`. `mode` is `live` (real Razorpay keys) → the browser opens Razorpay Checkout and the signature is verified server-side via `/api/payment/verify`; `mock` (no keys) → the payment is simulated so the flow works locally; `offline` → Cash on Delivery. Orders then land in `src/features/orders/useOrderStore.ts` (persisted under `wrapurs-orders`).
+**How the flow works:** the signed-in browser creates an unpaid order via `/api/orders`; the server recalculates prices, fees and discounts and persists the order. `/api/payment/create` reads the stored amount and starts the selected gateway. Razorpay signatures and the stored gateway order ID are checked by `/api/payment/verify` before marking an order paid. Mock payments are development-only.
 
-> **Live payments:** add `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` to `.env.local`. Without them the checkout automatically runs in **demo mode** (clearly labelled in the UI) so you can test the whole funnel. When the Prisma layer lands (M10) the create-order route must **recompute the amount server-side** instead of trusting the client.
+> **Live payments:** add `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` to `.env.local`. Without keys, production online payments fail closed; local development may use mock mode. Use Razorpay test-mode credentials on a staging environment before launching real payments.
 
 ### …sign in, register or manage your account
-- **Credentials (email + password):** `/login` and `/register`. The demo account is seeded automatically (`priya.sharma@example.com` / `wrapurs123`). Registration creates a demo user in-memory (swapped for Prisma in M10).
+- **Credentials (email + password):** `/login` and `/register`. Registration creates a PostgreSQL customer account with a salted password hash. The optional local demo account requires `ENABLE_LOCAL_DEMO=true` and is disabled in production.
 - **Google OAuth:** enabled when `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` are present. Without them the "Continue with Google" button is hidden.
 - **Session-aware header:** shows a circular avatar dropdown (Dashboard, My Orders, Addresses, Profile, Sign out) when signed in; falls back to a person icon linking to `/login` when signed out.
 - **Account area (`/account`):** guarded by `middleware.ts` — unauthenticated visitors redirect to `/login?callbackUrl=/account`. The sidebar provides Dashboard, My Orders, Addresses, and Profile.
@@ -233,7 +233,7 @@ Payment methods are declared in `src/config/payments.ts` and each one points at 
 - **Saved Addresses:** per-user address book persisted in `useAccountStore` (`wrapurs-account`). The demo user is seeded with the two design addresses; newly added addresses become the user's stored list. Checkout pre-selects the default and lets signed-in users add/edit addresses in-place.
 - **Profile:** name and phone editable (email is locked). Changes persist per email. The order store, checkout and confirmation use the session email when signed in.
 
-> **Auth notes:** Auth.js v5 runs with the JWT session strategy (no DB adapter). The Credentials provider hashes passwords with `node:crypto.scryptSync` and lives in the in-memory user store (`src/services/auth/user-store.ts`). In production set `AUTH_SECRET` (and `NEXTAUTH_SECRET`) to a long random string. The middleware runs in Edge and protects only `/account/*`. This scaffolding is safe to swap to a Prisma adapter + user table in M10.
+> **Auth notes:** Auth.js v5 runs with the JWT session strategy (no DB adapter). The Credentials provider hashes passwords with `node:crypto.scryptSync` and reads the Prisma user table. In production configure a unique `AUTH_SECRET`. Middleware protects `/account/*`, `/checkout/*`, and `/admin/*`; admin APIs re-check the persisted administrator role. Create or rotate an administrator with the operator-only provisioning command documented in [QA and deployment](docs/QA-DEPLOYMENT.md).
 
 ### …swap the icons
 Icons use Material Symbols ligatures: `<Icon name="favorite" filled />`. Any name from [fonts.google.com/icons](https://fonts.google.com/icons) works.

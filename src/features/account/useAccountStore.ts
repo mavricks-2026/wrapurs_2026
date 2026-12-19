@@ -88,7 +88,14 @@ export const useAccountStore = create<AccountState>()(
           return { addresses: { ...state.addresses, [k]: [target, ...rest] } };
         }),
     }),
-    { name: "wrapurs-account" },
+    {
+      name: "wrapurs-account",
+      version: 1,
+      partialize: state => ({ profiles: state.profiles }),
+      // Delivery addresses are now authenticated database records; never import
+      // obsolete browser-only addresses (some had an incorrect fixed state).
+      migrate: old => ({ profiles: (old as Partial<AccountState>)?.profiles ?? {}, addresses: {} }),
+    },
   ),
 );
 

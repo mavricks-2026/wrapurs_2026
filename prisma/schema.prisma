@@ -4,8 +4,6 @@ generator client {
 
 datasource db {
   provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
 }
 
 enum UserRole {
@@ -227,6 +225,8 @@ model InventoryMovement {
 model Order {
   id                String          @id @default(uuid())
   orderNumber       String          @unique
+  checkoutKey       String?
+  couponReserved    Boolean         @default(false)
   userId            String?
   user              User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   email             String
@@ -253,6 +253,7 @@ model Order {
 
   items OrderItem[]
 
+  @@unique([email, checkoutKey])
   @@index([email])
   @@index([userId])
   @@index([status])
@@ -270,6 +271,7 @@ model OrderItem {
   unitPriceInr    Int
   compareAtInr    Int?
   qty             Int
+  reservedQty     Int      @default(0)
   personalization Json?
 
   @@index([orderId])
@@ -359,4 +361,15 @@ model ActivityLog {
 
   @@index([entityType])
   @@index([createdAt])
+}
+
+model CustomerUpload {
+  filename     String   @id
+  ownerEmail   String?
+  guestHash    String?
+  publicReview Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([ownerEmail])
+  @@index([guestHash])
 }

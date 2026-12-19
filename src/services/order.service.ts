@@ -2,6 +2,11 @@ import { Prisma, type OrderStatus, type PaymentMethod, type PaymentProvider } fr
 import { getPaymentMethod, type PaymentMethodId, type PaymentProviderId } from "@/config/payments";
 import { prisma } from "@/lib/prisma";
 import { priceRawLines, type OrderAmounts } from "@/services/pricing.service";
+import { evaluateCoupon } from "@/services/coupon.service";
+import { getSiteSettings } from "@/services/settings.service";
+import { checkPincodeDelivery } from "@/lib/delivery";
+import { features } from "@/config/site";
+import { customerUploadNames, ownsUpload } from "@/lib/customer-upload";
 
 /**
  * order.service.ts — validated, server-side order creation and persistence.
@@ -13,11 +18,11 @@ import { priceRawLines, type OrderAmounts } from "@/services/pricing.service";
  */
 
 export type Result<T> =
-  | { ok: true; data: T }
-  | { ok: false; status: number; error: string; detail?: string };
+  { ok: true; data: T } | { ok: false; status: number; error: string; detail?: string };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ORDER_NUMBER_ATTEMPTS = 6;
+class OrderValidationError extends Error {}
 
 const METHOD_ENUM: Record<PaymentMethodId, PaymentMethod> = {
   upi: "UPI",
@@ -67,6 +72,9 @@ export type CreateOrderInput = {
   method: PaymentMethodId;
   lines: CreateOrderLine[];
   couponCode?: string | null;
+  checkoutKey?: string;
+  expectedTotal?: number;
+  guestUploadHash?: string | null;
 };
 
 export type CreatedOrder = {
@@ -93,6 +101,7 @@ export type OrderPaymentContext = {
   methodId: PaymentMethodId;
   providerId: PaymentProviderId;
   razorpayOrderId: string | null;
+  status: OrderStatus;
 };
 
 function validation(detail: string): Result<never> {
@@ -119,7 +128,7 @@ export function parseCreateOrderInput(raw: unknown): Result<CreateOrderInput> {
 
   const methodId = typeof body.method === "string" ? body.method.trim().toLowerCase() : "";
   const method = getPaymentMethod(methodId);
-  if (!method) return validation("Choose a valid payment method.");
+  if (!method || (method.provider === "razorpay" && !features.razorpay) || (method.provider === "cod" && !features.cod)) return validation("Choose an enabled payment method.");
 
   const rawAddress = body.address;
   if (typeof rawAddress !== "object" || rawAddress === null || Array.isArray(rawAddress))
@@ -129,7 +138,7 @@ export function parseCreateOrderInput(raw: unknown): Result<CreateOrderInput> {
   const name = clean(a.name, 120);
   if (!name) return validation("Please provide the recipient name.");
   const mobile = clean(a.mobile, 20);
-  if (!mobile) return validation("Please provide a contact number.");
+  if (!mobile || !/^(?:\+91[ -]?)?[6-9]\d{9}$/.test(mobile.replace(/\s/g, ""))) return validation("Please provide a valid Indian mobile number.");
   const line1 = clean(a.line1, 200);
   if (!line1) return validation("Please provide the street address.");
   const city = clean(a.city, 80);
@@ -137,11 +146,12 @@ export function parseCreateOrderInput(raw: unknown): Result<CreateOrderInput> {
   const state = clean(a.state, 80);
   if (!state) return validation("Please provide the state.");
   const pincode = clean(a.pincode, 12);
-  if (!pincode) return validation("Please provide the pincode.");
+  if (!pincode || !/^[1-9]\d{5}$/.test(pincode)) return validation("Please provide a valid six-digit pincode.");
   const type: "HOME" | "WORK" = clean(a.type, 8)?.toUpperCase() === "WORK" ? "WORK" : "HOME";
 
   const rawLines = Array.isArray(body.lines) ? body.lines : [];
   if (rawLines.length === 0) return validation("Your cart is empty.");
+  if (rawLines.length > 50) return validation("An order can contain at most 50 products.");
   const lines: CreateOrderLine[] = [];
   for (const entry of rawLines) {
     if (typeof entry !== "object" || entry === null || Array.isArray(entry))
@@ -150,7 +160,9 @@ export function parseCreateOrderInput(raw: unknown): Result<CreateOrderInput> {
     const slug = typeof l.slug === "string" ? l.slug.trim() : "";
     if (!slug) return validation("One of the items in your cart is invalid.");
     const personalization =
-      l.personalization && typeof l.personalization === "object" && !Array.isArray(l.personalization)
+      l.personalization &&
+      typeof l.personalization === "object" &&
+      !Array.isArray(l.personalization)
         ? (l.personalization as Record<string, string>)
         : null;
     lines.push({
@@ -161,10 +173,19 @@ export function parseCreateOrderInput(raw: unknown): Result<CreateOrderInput> {
     });
   }
 
+  const checkoutKey = typeof body.checkoutKey === "string" ? body.checkoutKey : undefined;
+  if (checkoutKey !== undefined && !/^[a-zA-Z0-9_-]{16,80}$/.test(checkoutKey))
+    return validation("Invalid checkout request identifier.");
+  const expectedTotal = body.expectedTotal;
+  if (expectedTotal !== undefined && (typeof expectedTotal !== "number" || !Number.isSafeInteger(expectedTotal) || expectedTotal < 0))
+    return validation("Invalid checkout total.");
+
   return {
     ok: true,
     data: {
       email,
+      checkoutKey,
+      expectedTotal: expectedTotal as number | undefined,
       address: {
         name,
         mobile,
@@ -196,9 +217,28 @@ function mapError(e: unknown): Result<never> {
 
 /**
  * Persist a new unpaid order. Prices are recomputed from the catalogue; the
- * Order and its OrderItems are written in a single atomic nested create.
+ * Order, items, tracked inventory and coupon redemption are written in one transaction.
  */
 export async function createOrder(input: CreateOrderInput): Promise<Result<CreatedOrder>> {
+  const existingOrder = async () => {
+    if (!input.checkoutKey) return null;
+    const row = await prisma.order.findFirst({
+      where: { email: input.email, checkoutKey: input.checkoutKey },
+      include: { _count: { select: { items: true } } },
+    });
+    if (!row) return null;
+    const data: CreatedOrder = {
+      id: row.id, orderNumber: row.orderNumber, email: row.email, status: row.status, paid: row.paid,
+      amounts: row.amounts as unknown as OrderAmounts, currency: row.currency,
+      createdAt: row.createdAt.toISOString(), itemCount: row._count.items,
+    };
+    return { ok: true as const, data };
+  };
+  const existing = await existingOrder();
+  if (existing) return existing;
+  const settings = await getSiteSettings();
+  const delivery = checkPincodeDelivery(input.address.pincode, settings.delivery);
+  if (delivery.status !== "available") return validation(delivery.message);
   const priced = await priceRawLines(input.lines, input.method, input.couponCode);
   if (!priced.ok) {
     // A required database read failed → retryable server error; never fall back
@@ -207,6 +247,9 @@ export async function createOrder(input: CreateOrderInput): Promise<Result<Creat
       return { ok: false, status: 503, error: "pricing_unavailable", detail: priced.detail };
     return validation(priced.detail);
   }
+
+  if (input.expectedTotal !== undefined && input.expectedTotal !== priced.data.amounts.total)
+    return validation("Your order total has changed. Review your cart before paying.");
 
   const method = getPaymentMethod(input.method);
   if (!method) return validation("Choose a valid payment method.");
@@ -231,76 +274,112 @@ export async function createOrder(input: CreateOrderInput): Promise<Result<Creat
 
   for (let attempt = 0; attempt < ORDER_NUMBER_ATTEMPTS; attempt += 1) {
     try {
-      const order = await prisma.order.create({
-        data: {
-          orderNumber: newOrderNumber(),
-          userId: dbUser?.id ?? null,
-          email: input.email,
-          status: "PLACED",
-          address: addressJson,
-          paymentProvider: PROVIDER_ENUM[method.provider],
-          paymentMethod: METHOD_ENUM[method.id],
-          paid: false,
-          razorpayOrderId: null,
-          razorpayPaymentId: null,
-          paymentReference: null,
-          amounts: amountsJson,
-          currency: priced.data.currency,
-          items: {
-            create: priced.data.lines.map((line) => ({
-              productId: productIdBySlug.get(line.slug) ?? null,
-              slug: line.slug,
-              title: line.title,
-              image: line.image,
-              unitPriceInr: line.unitPriceInr,
-              compareAtInr: line.compareAtInr,
-              qty: line.qty,
-              personalization: (line.personalization ?? undefined) as
-                | Prisma.InputJsonValue
-                | undefined,
-            })),
+      const order = await prisma.$transaction(async (tx) => {
+        const media = customerUploadNames(priced.data.lines.map(line => line.personalization));
+        for (const filename of media) {
+          const upload = await tx.customerUpload.findUnique({ where: { filename } });
+          if (!upload || !ownsUpload(upload, input.email, input.guestUploadHash))
+            throw new OrderValidationError("An uploaded file is no longer accessible. Please upload it again.");
+          if (!upload.ownerEmail) {
+            const claimed = await tx.customerUpload.updateMany({
+              where: { filename, ownerEmail: null, guestHash: input.guestUploadHash },
+              data: { ownerEmail: input.email, guestHash: null },
+            });
+            if (!claimed.count) throw new OrderValidationError("An uploaded file could not be linked. Please upload it again.");
+          }
+        }
+        const created = await tx.order.create({
+          data: {
+            orderNumber: newOrderNumber(),
+            userId: dbUser?.id ?? null,
+            email: input.email,
+            checkoutKey: input.checkoutKey,
+            status: "PLACED",
+            address: addressJson,
+            paymentProvider: PROVIDER_ENUM[method.provider],
+            paymentMethod: METHOD_ENUM[method.id],
+            paid: false,
+            razorpayOrderId: null,
+            razorpayPaymentId: null,
+            paymentReference: null,
+            amounts: amountsJson,
+            currency: priced.data.currency,
+            items: {
+              create: priced.data.lines.map((line) => ({
+                productId: productIdBySlug.get(line.slug) ?? null,
+                slug: line.slug,
+                title: line.title,
+                image: line.image,
+                unitPriceInr: line.unitPriceInr,
+                compareAtInr: line.compareAtInr,
+                qty: line.qty,
+                personalization: (line.personalization ?? undefined) as
+                  Prisma.InputJsonValue | undefined,
+              })),
+            },
           },
-        },
-        select: {
-          id: true,
-          orderNumber: true,
-          email: true,
-          status: true,
-          paid: true,
-          currency: true,
-          createdAt: true,
-          _count: { select: { items: true } },
-        },
-      });
-
-      // Atomic stock decrement for tracked inventory products
-      for (const line of priced.data.lines) {
-        const pid = productIdBySlug.get(line.slug);
-        if (!pid) continue;
-        const inv = await prisma.inventory.findUnique({
-          where: { productId: pid },
-          select: { trackQuantity: true, quantity: true },
+          select: {
+            id: true,
+            orderNumber: true,
+            email: true,
+            status: true,
+            paid: true,
+            currency: true,
+            createdAt: true,
+            _count: { select: { items: true } },
+          },
         });
-        if (inv?.trackQuantity) {
-          const updated = await prisma.inventory.updateMany({
+
+        // Stable lock order and atomic decrement. An invalid line rolls back
+        // the order, every previous decrement, and the coupon redemption.
+        const quantities = new Map<string, { qty: number; title: string }>();
+        for (const line of priced.data.lines) {
+          const pid = productIdBySlug.get(line.slug);
+          if (!pid) continue;
+          quantities.set(pid, {
+            qty: (quantities.get(pid)?.qty ?? 0) + line.qty,
+            title: line.title,
+          });
+        }
+        for (const [pid, line] of [...quantities].sort(([a], [b]) => a.localeCompare(b))) {
+          const inv = await tx.inventory.findUnique({ where: { productId: pid } });
+          if (!inv?.trackQuantity) continue;
+          const updated = await tx.inventory.updateMany({
             where: { productId: pid, trackQuantity: true, quantity: { gte: line.qty } },
             data: { quantity: { decrement: line.qty } },
           });
-          if (updated.count === 0) {
-            await prisma.order.delete({ where: { id: order.id } }).catch(() => {});
-            return validation(`"${line.title}" does not have enough stock available.`);
-          }
+          if (updated.count === 0)
+            throw new OrderValidationError(`"${line.title}" does not have enough stock available.`);
+          // Record exactly which quantities were reserved for safe cancellation.
+          const items = await tx.orderItem.findMany({ where: { orderId: created.id, productId: pid } });
+          for (const item of items) await tx.orderItem.update({ where: { id: item.id }, data: { reservedQty: item.qty } });
         }
-      }
 
-      if (priced.data.amounts.couponCode) {
-        await prisma.coupon
-          .updateMany({
-            where: { code: priced.data.amounts.couponCode },
+        const couponCode = priced.data.amounts.couponCode;
+        if (couponCode) {
+          const coupon = await tx.coupon.findUnique({ where: { code: couponCode } });
+          const subtotal = priced.data.lines.reduce(
+            (n, line) => n + line.qty * line.unitPriceInr,
+            0,
+          );
+          const evaluated = evaluateCoupon(coupon, subtotal);
+          if (!coupon || !evaluated.valid || evaluated.discountInr !== priced.data.amounts.coupon)
+            throw new OrderValidationError(
+              "The coupon has changed or is no longer available. Please review your cart.",
+            );
+          const updated = await tx.coupon.updateMany({
+            where: { id: coupon.id, updatedAt: coupon.updatedAt, usedCount: coupon.usedCount },
             data: { usedCount: { increment: 1 } },
-          })
-          .catch(() => {});
-      }
+          });
+          if (updated.count === 0)
+            throw new OrderValidationError(
+              "The coupon has changed. Please review your cart and try again.",
+            );
+          await tx.order.update({ where: { id: created.id }, data: { couponReserved: true } });
+        }
+
+        return created;
+      });
 
       return {
         ok: true,
@@ -317,8 +396,13 @@ export async function createOrder(input: CreateOrderInput): Promise<Result<Creat
         },
       };
     } catch (e) {
-      // A rare order-number collision: retry with a fresh number.
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue;
+      if (e instanceof OrderValidationError) return validation(e.message);
+      // Retry rolled-back transactions on rare order-number collisions or write conflicts.
+      if (e instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2034"].includes(e.code)) {
+        const saved = await existingOrder();
+        if (saved) return saved;
+        continue;
+      }
       return mapError(e) as Result<CreatedOrder>;
     }
   }
@@ -342,6 +426,7 @@ export async function getOrderPaymentContext(id: string): Promise<Result<OrderPa
         orderNumber: true,
         email: true,
         paid: true,
+        status: true,
         currency: true,
         paymentMethod: true,
         paymentProvider: true,
@@ -363,6 +448,7 @@ export async function getOrderPaymentContext(id: string): Promise<Result<OrderPa
         orderNumber: order.orderNumber,
         email: order.email,
         paid: order.paid,
+        status: order.status,
         amount: total,
         currency: order.currency,
         methodId: METHOD_ID[order.paymentMethod],
@@ -375,57 +461,49 @@ export async function getOrderPaymentContext(id: string): Promise<Result<OrderPa
   }
 }
 
-/** Attach a freshly-created gateway order id to a stored order. */
-export async function attachGatewayOrderId(orderId: string, gatewayOrderId: string): Promise<void> {
-  await prisma.order.update({
-    where: { id: orderId },
+/** Never replace an attached gateway order. Parallel requests expose only the winner. */
+export async function attachGatewayOrderId(orderId: string, gatewayOrderId: string): Promise<string> {
+  await prisma.order.updateMany({
+    where: { id: orderId, razorpayOrderId: null, paid: false, status: "PLACED" },
     data: { razorpayOrderId: gatewayOrderId },
   });
+  const row = await prisma.order.findUnique({ where: { id: orderId } });
+  if (!row?.razorpayOrderId || row.status !== "PLACED" || row.paid)
+    throw new Error("This order can no longer accept payment.");
+  return row.razorpayOrderId;
 }
 
-/**
- * Mark a Razorpay payment as captured. Only ever called after a valid,
- * server-side signature check against the STORED gateway order id.
- *
- * `storedRazorpayOrderId` must come from our own database row (never from the
- * client) so a verify request cannot be pointed at a different gateway order.
- */
+/** Used only after an authenticated provider response or verified captured webhook. */
 export async function markOrderPaid(input: {
   orderId: string;
   paymentId: string;
-  signature: string;
   storedRazorpayOrderId: string;
 }): Promise<Result<{ orderId: string; paid: boolean }>> {
   try {
-    const order = await prisma.order.findUnique({
-      where: { id: input.orderId },
-      select: { id: true, paid: true, razorpayOrderId: true, paymentProvider: true },
-    });
+    const read = () => prisma.order.findUnique({ where: { id: input.orderId } });
+    let order = await read();
     if (!order) return { ok: false, status: 404, error: "not_found" };
-
-    // COD (and any non-Razorpay provider) must never be marked paid here.
-    if (order.paymentProvider !== "RAZORPAY")
-      return { ok: false, status: 409, error: "not_razorpay_order" };
-
-    // Idempotent: an already-paid order stays paid and is not rewritten.
-    if (order.paid) return { ok: true, data: { orderId: order.id, paid: true } };
-
-    // Refuse if the stored gateway order id does not match what we verified.
-    if (!order.razorpayOrderId || order.razorpayOrderId !== input.storedRazorpayOrderId)
+    if (order.paymentProvider !== "RAZORPAY" || order.razorpayOrderId !== input.storedRazorpayOrderId)
       return { ok: false, status: 409, error: "gateway_order_mismatch" };
-
-    await prisma.order.update({
-      where: { id: order.id },
-      data: {
-        paid: true,
-        status: "PROCESSING",
-        razorpayPaymentId: input.paymentId,
-        paymentReference: input.signature,
-      },
-    });
-
+    if (!order.paid) {
+      // A captured payment that arrives after cancellation needs reconciliation,
+      // never a transition back into fulfilment.
+      await prisma.order.updateMany({
+        where: { id: order.id, paid: false, status: order.status, razorpayOrderId: input.storedRazorpayOrderId },
+        data: {
+          paid: true,
+          status: order.status === "PLACED" ? "PROCESSING" : order.status,
+          ...(order.status === "CANCELLED" ? { refundStatus: "REVIEW_REQUIRED" } : {}),
+          razorpayPaymentId: input.paymentId,
+          paymentReference: input.paymentId,
+        },
+      });
+      order = await read();
+    }
+    if (!order?.paid || order.razorpayPaymentId !== input.paymentId)
+      return { ok: false, status: 409, error: "payment_conflict" };
     return { ok: true, data: { orderId: order.id, paid: true } };
   } catch (e) {
-    return mapError(e) as Result<{ orderId: string; paid: boolean }>;
+    return mapError(e);
   }
 }

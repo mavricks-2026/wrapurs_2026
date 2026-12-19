@@ -10,10 +10,10 @@ export const metadata: Metadata = {
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string | string[] }>;
 }) {
   const { q } = await searchParams;
-  const displayQuery = (q ?? "").trim();
+  const displayQuery = (typeof q === "string" ? q : q?.[0] ?? "").trim().slice(0, 120);
   const needle = displayQuery.toLowerCase();
   const all = needle ? await getMergedProducts() : [];
   const results = needle

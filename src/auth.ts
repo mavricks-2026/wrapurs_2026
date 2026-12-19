@@ -1,8 +1,7 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { authConfig } from "./auth.config";
-import { verifyCredentials, type UserRole } from "@/services/auth/user-store";
-import { adminCredentials, demoCredentials } from "@/config/auth";
+import { verifyCredentials } from "@/services/auth/user-store";
 
 /**
  * auth.ts — the Node-side Auth.js instance.
@@ -11,32 +10,6 @@ import { adminCredentials, demoCredentials } from "@/config/auth";
  * config. Export `handlers` for the route, and `auth`/`signIn`/`signOut` for
  * server components & actions.
  */
-
-/**
- * ADMIN promotion via the ADMIN_EMAILS env var (comma-separated emails).
- *
- * - Elevation happens ONLY inside `authorize`, i.e. after the account has
- *   successfully authenticated through the credentials flow — a matching
- *   email alone never creates or grants anything.
- * - The publicly known demo account can NEVER be elevated, even if its email
- *   is listed in ADMIN_EMAILS by mistake.
- */
-function resolveAdminEmails(): Set<string> {
-  return new Set(
-    (process.env.ADMIN_EMAILS ?? "")
-      .split(",")
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean),
-  );
-}
-
-function resolveRole(email: string, baseRole: UserRole): UserRole {
-  if (baseRole === "ADMIN") return "ADMIN";
-  const normalized = email.trim().toLowerCase();
-  if (normalized === demoCredentials.email.toLowerCase()) return "CUSTOMER";
-  if (normalized === adminCredentials.email.toLowerCase()) return "ADMIN";
-  return resolveAdminEmails().has(normalized) ? "ADMIN" : "CUSTOMER";
-}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -58,7 +31,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: user.name,
           email: user.email,
           phone: user.phone,
-          role: resolveRole(user.email, user.role),
+          role: user.role,
         };
       },
     }),

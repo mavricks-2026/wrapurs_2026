@@ -43,9 +43,9 @@ export const paymentMethods: PaymentMethod[] = [
     upi: {
       prompt: "Enter your UPI ID or VPA:",
       placeholder: "yourname@bank",
-      verifyLabel: "Verify",
+      verifyLabel: "Check format",
       verifiedTemplate:
-        "Verified: {name}. You will receive a collect request on your UPI app.",
+        "UPI address format looks valid. Complete payment securely in the payment gateway.",
     },
   },
   {

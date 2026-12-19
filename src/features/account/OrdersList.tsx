@@ -7,12 +7,12 @@ import { AnimatedText, Reveal, StaggerGroup, StaggerItem } from "@/components/mo
 import { ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { formatPrice, longDateLabel } from "@/lib/utils";
-import { useAccountOrders } from "@/features/account/useAccountOrders";
+import type { Order } from "@/features/orders";
 import { StatusChip } from "@/features/account/StatusChip";
 
 /** OrdersList — every order for the signed-in account. */
-export function OrdersList() {
-  const { orders, ready } = useAccountOrders();
+export function OrdersList({ orders }: { orders: Order[] }) {
+  const ready = true;
 
   return (
     <div className="flex flex-col gap-6">
@@ -60,7 +60,7 @@ export function OrdersList() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
                   <div>
                     <p className="font-body text-[15px] font-bold text-plum">
-                      {accountContent.orders.orderLabel} #{order.id}
+                      {accountContent.orders.orderLabel} #{order.orderNumber}
                     </p>
                     <p className="mt-0.5 font-body text-[12.5px] text-plum-muted">
                       {accountContent.orders.placedOn} {longDateLabel(order.createdAt)}

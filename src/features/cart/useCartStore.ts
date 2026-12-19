@@ -44,24 +44,24 @@ export const useCartStore = create<CartState>()(
     (set, get) => ({
       lines: [],
       saved: [],
-      couponCode: "WRAP10",
-      couponDiscount: 100,
+      couponCode: null,
+      couponDiscount: 0,
       isOpen: false,
       open: () => set({ isOpen: true }),
       close: () => set({ isOpen: false }),
       add: (line) =>
         set((state) => {
-          const qty = line.qty ?? 1;
+          const qty = Math.min(99, Math.max(1, Math.round(line.qty ?? 1)));
           const existing = state.lines.find((l) => l.id === line.id);
           const lines = existing
-            ? state.lines.map((l) => (l.id === line.id ? { ...l, qty: l.qty + qty } : l))
+            ? state.lines.map((l) => (l.id === line.id ? { ...l, qty: Math.min(99, l.qty + qty) } : l))
             : [...state.lines, { ...line, qty }];
           return { lines, isOpen: true };
         }),
       remove: (id) => set((state) => ({ lines: state.lines.filter((l) => l.id !== id) })),
       setQty: (id, qty) =>
         set((state) => ({
-          lines: state.lines.map((l) => (l.id === id ? { ...l, qty: Math.max(1, qty) } : l)),
+          lines: state.lines.map((l) => (l.id === id ? { ...l, qty: Math.min(99, Math.max(1, Math.round(qty))) } : l)),
         })),
       saveForLater: (id) =>
         set((state) => {
@@ -78,7 +78,7 @@ export const useCartStore = create<CartState>()(
           if (!line) return state;
           const existing = state.lines.find((l) => l.id === id);
           const lines = existing
-            ? state.lines.map((l) => (l.id === id ? { ...l, qty: l.qty + line.qty } : l))
+            ? state.lines.map((l) => (l.id === id ? { ...l, qty: Math.min(99, l.qty + line.qty) } : l))
             : [...state.lines, line];
           return {
             saved: state.saved.filter((l) => l.id !== id),

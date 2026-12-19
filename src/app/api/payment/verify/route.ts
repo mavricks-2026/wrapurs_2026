@@ -19,6 +19,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getOrderPaymentContext, markOrderPaid } from "@/services/order.service";
 import { getPaymentGateway } from "@/services/payment";
+import { confirmCapturedPayment } from "@/services/payment/razorpay";
 
 export const runtime = "nodejs";
 
@@ -48,6 +49,10 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ ok: false, verified: false, error: "Invalid JSON body." }, { status: 400 });
+  }
+
   const orderId = typeof body.orderId === "string" ? body.orderId.trim() : "";
   const razorpayOrderId =
     typeof body.razorpayOrderId === "string" ? body.razorpayOrderId.trim() : "";
@@ -71,7 +76,6 @@ export async function POST(request: Request) {
   const order = context.data;
 
   if (
-    session.user.role !== "ADMIN" &&
     order.email.toLowerCase() !== session.user.email.toLowerCase()
   ) {
     return NextResponse.json(
@@ -121,11 +125,14 @@ export async function POST(request: Request) {
       );
     }
 
-    // Signature valid → flip the STORED order to paid (idempotent).
+    if (!await confirmCapturedPayment({ paymentId, orderId: razorpayOrderId, amount: order.amount, currency: order.currency })) {
+      return NextResponse.json({ ok: false, verified: false, error: "Payment capture is still pending or details do not match. Check order history before retrying." }, { status: 409 });
+    }
+
+    // Signature and captured amount verified → persist the payment.
     const marked = await markOrderPaid({
       orderId: order.id,
       paymentId,
-      signature,
       storedRazorpayOrderId: order.razorpayOrderId,
     });
     if (!marked.ok) {

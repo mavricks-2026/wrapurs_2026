@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { PrismaClient } from "@prisma/client";
+import client from "../prisma/client.cjs";
+const { createClient } = client;
 
 const sourceUrl = process.env.SOURCE_DATABASE_URL?.trim();
 if (!sourceUrl) {
@@ -10,8 +11,8 @@ if (!sourceUrl) {
 
 const uploadDir = process.env.UPLOAD_DIR?.trim() || "/var/www/wrapurs-uploads";
 
-const source = new PrismaClient({ datasources: { db: { url: sourceUrl } } });
-const target = new PrismaClient();
+const source = createClient(sourceUrl);
+const target = createClient();
 
 async function copyTable(name, rows, fn) {
   if (!rows.length) {

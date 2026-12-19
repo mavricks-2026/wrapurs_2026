@@ -1,6 +1,6 @@
 import { OrdersList } from "@/features/account";
+import { listCustomerOrders } from "@/services/customer-orders.service";
 
-/** `/account/orders` — order history + delivery status for the signed-in user. */
-export default function AccountOrdersPage() {
-  return <OrdersList />;
+export default async function AccountOrdersPage() {
+  return <OrdersList orders={await listCustomerOrders("/account/orders")} />;
 }

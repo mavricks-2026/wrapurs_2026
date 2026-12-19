@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Product } from "@/config/catalog";
 import { cartContent } from "@/config/cart";
 import {
   selectDiscountTotal,
-  selectLineCount,
+  selectCartCount,
   selectMrpTotal,
   selectSubtotal,
   useCartStore,
@@ -32,7 +32,7 @@ export function CartView({ suggested, trending }: { suggested: Product[]; trendi
   const mounted = useMounted();
   const lines = useCartStore((s) => s.lines);
   const saved = useCartStore((s) => s.saved);
-  const lineCount = useCartStore(selectLineCount);
+  const lineCount = useCartStore(selectCartCount);
   const mrpTotal = useCartStore(selectMrpTotal);
   const discountTotal = useCartStore(selectDiscountTotal);
   const subtotal = useCartStore(selectSubtotal);
@@ -44,6 +44,22 @@ export function CartView({ suggested, trending }: { suggested: Product[]; trendi
   const clearCoupon = useCartStore((s) => s.clearCoupon);
   const [isGift, setIsGift] = useState(false);
   const [giftMessage, setGiftMessage] = useState("");
+
+  // Recalculate a real coupon when quantities change; never advertise a stale discount.
+  useEffect(() => {
+    if (!mounted || !couponCode || subtotal <= 0) return;
+    const controller = new AbortController();
+    fetch("/api/coupons/validate", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      signal: controller.signal, body: JSON.stringify({ code: couponCode, subtotal }),
+    }).then(async res => {
+      const result = await res.json();
+      if (controller.signal.aborted) return;
+      if (result.valid) setCoupon(result.code, result.discountInr);
+      else if (res.ok) { clearCoupon(); setCouponError(result.message || "Coupon no longer applies."); }
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [mounted, couponCode, subtotal, setCoupon, clearCoupon]);
 
   // Avoid a hydration mismatch: the persisted store fills in after mount.
   if (!mounted) return <CartSkeleton />;

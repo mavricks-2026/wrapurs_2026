@@ -33,7 +33,7 @@ export function SearchBar({ initialQuery = "" }: { initialQuery?: string }) {
           onChange={(e) => setValue(e.target.value)}
           placeholder="Search lamps, frames, hampers…"
           aria-label="Search products"
-          className="w-full rounded-full border border-line bg-white py-3 pl-12 pr-4 font-body text-[15px] text-plum outline-none transition-colors placeholder:text-plum-muted/60 focus:border-brand"
+          className="w-full rounded-full border border-line bg-white py-3 pl-12 pr-4 font-body text-[15px] text-plum outline-none transition-colors placeholder:text-plum-muted focus:border-brand"
         />
       </div>
       <Button type="submit" size="md" className="shrink-0">

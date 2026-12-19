@@ -34,6 +34,7 @@ export const checkoutContent = {
     { name: "mobile", label: "10-Digit Mobile", required: true, span: 1, inputMode: "numeric" },
     { name: "pincode", label: "Pincode", required: true, span: 1, inputMode: "numeric" },
     { name: "city", label: "City", required: true, span: 1 },
+    { name: "state", label: "State / Union Territory", required: true, span: 2 },
     { name: "line1", label: "Flat, House no., Building, Company, Apartment", required: true, span: 2 },
     { name: "line2", label: "Area, Colony, Street, Sector, Village", required: false, span: 2 },
   ],

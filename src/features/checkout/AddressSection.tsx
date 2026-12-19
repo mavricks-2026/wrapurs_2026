@@ -18,6 +18,7 @@ type Draft = {
   mobile: string;
   pincode: string;
   city: string;
+  state: string;
   line1: string;
   line2: string;
 };
@@ -27,6 +28,7 @@ const EMPTY_DRAFT: Draft = {
   mobile: "",
   pincode: "",
   city: "",
+  state: "",
   line1: "",
   line2: "",
 };
@@ -45,7 +47,7 @@ export function AddressSection({
   selected: SavedAddress | null;
   onSelect: (address: SavedAddress) => void;
   addresses?: SavedAddress[];
-  onAdd?: (address: SavedAddress) => void;
+  onAdd?: (address: SavedAddress) => Promise<SavedAddress>;
 }) {
   const [addresses, setAddresses] = useState<SavedAddress[]>(controlledAddresses ?? defaultAddresses);
   const [showForm, setShowForm] = useState(() => (controlledAddresses ?? defaultAddresses).length === 0);
@@ -61,9 +63,13 @@ export function AddressSection({
   const [type, setType] = useState<AddressType>("HOME");
   const [error, setError] = useState("");
 
-  function saveAddress() {
-    if (!draft.fullName || !draft.mobile || !draft.pincode || !draft.city || !draft.line1) {
+  async function saveAddress() {
+    if (!draft.fullName || !draft.mobile || !draft.pincode || !draft.city || !draft.state || !draft.line1) {
       setError("Please fill every required field (marked *).");
+      return;
+    }
+    if (!/^[1-9]\d{5}$/.test(draft.pincode.trim()) || !/^(?:\+91)?[6-9]\d{9}$/.test(draft.mobile.replace(/\s/g, ""))) {
+      setError("Enter a valid six-digit pincode and Indian mobile number.");
       return;
     }
     const address: SavedAddress = {
@@ -73,13 +79,18 @@ export function AddressSection({
       line1: draft.line1,
       line2: draft.line2 || undefined,
       city: draft.city,
-      state: "Karnataka",
+      state: draft.state.trim(),
       pincode: draft.pincode,
       type,
     };
-    setAddresses((list) => [...list, address]);
-    onAdd?.(address);
-    onSelect(address);
+    try {
+      const saved = onAdd ? await onAdd(address) : address;
+      if (!onAdd) setAddresses(list => [...list, saved]);
+      onSelect(saved);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save address.");
+      return;
+    }
     setShowForm(false);
     setDraft(EMPTY_DRAFT);
     setError("");

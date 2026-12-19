@@ -53,6 +53,11 @@ export async function validateAndCalculateCoupon(
   await ensureDefaultCoupon();
 
   const coupon = await prisma.coupon.findUnique({ where: { code } });
+  return evaluateCoupon(coupon, subtotalInr);
+}
+
+/** Pure evaluation shared by price quotes and transaction-time redemption. */
+export function evaluateCoupon(coupon: Coupon | null, subtotalInr: number): CouponValidationResult {
   if (!coupon) {
     return { valid: false, code: null, discountInr: 0, message: "Invalid coupon code." };
   }

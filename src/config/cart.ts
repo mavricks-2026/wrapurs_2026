@@ -14,7 +14,7 @@ export const cartContent = {
   /** Delivery */
   deliveryFee: 99,
   freeDeliveryThreshold: 999,
-  deliveryNote: "Free Shipping",
+  deliveryNote: "Shipping calculated at checkout",
 
   /** Gift note card */
   gift: {

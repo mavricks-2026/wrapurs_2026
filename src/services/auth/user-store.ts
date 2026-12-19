@@ -1,11 +1,11 @@
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { Prisma } from "@prisma/client";
-import { adminCredentials, demoCredentials } from "@/config/auth";
+import { demoCredentials } from "@/config/auth";
 import { prisma } from "@/lib/prisma";
 
 /**
- * user-store.ts — DB-backed user store (with in-memory fallback for built-in
- * admin/demo credentials or DB-offline local previews).
+ * DB-backed user store. Optional demo credentials work only in development;
+ * production authentication and registration fail closed when the DB is offline.
  */
 
 export type UserRole = "CUSTOMER" | "ADMIN";
@@ -44,7 +44,12 @@ export function toSafeUser(user: StoredUser): SafeUser {
   return safe;
 }
 
+function demoEnabled() {
+  return process.env.NODE_ENV !== "production" && process.env.ENABLE_LOCAL_DEMO === "true";
+}
+
 function seedBuiltinUsers() {
+  if (!demoEnabled()) return;
   const demoEmail = demoCredentials.email.toLowerCase();
   if (!memoryUsers.has(demoEmail)) {
     memoryUsers.set(demoEmail, {
@@ -58,21 +63,8 @@ function seedBuiltinUsers() {
     });
   }
 
-  const adminEmail = (process.env.ADMIN_EMAIL ?? adminCredentials.email).toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD ?? adminCredentials.password;
-  if (!memoryUsers.has(adminEmail)) {
-    memoryUsers.set(adminEmail, {
-      id: "admin-wrapurs",
-      name: "WrapUrs Admin",
-      email: adminEmail,
-      phone: "+91 90433 69943",
-      passwordHash: hashPassword(adminPassword),
-      role: "ADMIN",
-      createdAt: new Date().toISOString(),
-    });
-  }
+
 }
-seedBuiltinUsers();
 
 export async function findUserByEmail(email: string): Promise<StoredUser | undefined> {
   const normalized = email.trim().toLowerCase();
@@ -104,10 +96,11 @@ export async function findUserByEmail(email: string): Promise<StoredUser | undef
         createdAt: row.createdAt.toISOString(),
       };
     }
-  } catch {
-    // Fall back to in-memory store when DB is unreachable
+  } catch (error) {
+    if (!demoEnabled()) throw error;
   }
 
+  if (!demoEnabled()) return undefined;
   seedBuiltinUsers();
   return memoryUsers.get(normalized);
 }
@@ -158,6 +151,7 @@ export async function createUser(input: {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
       throw new Error("user_exists");
     }
+    if (!demoEnabled()) throw err;
     const user: StoredUser = {
       id: randomUUID(),
       name: cleanName,
@@ -173,14 +167,9 @@ export async function createUser(input: {
 }
 
 export async function verifyCredentials(email: string, password: string): Promise<SafeUser | null> {
-  const user = await findUserByEmail(email);
-  if (!user || !password) return null;
-  const rawMatches = passwordMatches(password, user.passwordHash);
-  const trimMatches = passwordMatches(password.trim(), user.passwordHash);
-  const adminMatches =
-    user.role === "ADMIN" &&
-    (password.trim() === adminCredentials.password ||
-      password.trim().toLowerCase() === adminCredentials.password.toLowerCase());
-  if (!rawMatches && !trimMatches && !adminMatches) return null;
+  if (!password || password.length > 1024) return null;
+  // A DB error must never grant access to a fallback account.
+  const user = await findUserByEmail(email).catch(() => undefined);
+  if (!user || !passwordMatches(password, user.passwordHash)) return null;
   return toSafeUser(user);
 }

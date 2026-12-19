@@ -61,14 +61,13 @@ export function SignUpForm({ callbackUrl }: { callbackUrl: string }) {
         return;
       }
 
-      const result = await signIn("credentials", { email, password, redirect: false });
+      const result = await signIn("credentials", { email, password, redirect: false, redirectTo: callbackUrl });
       if (!result || result.error) {
         setPending(false);
         router.push(loginHref);
         return;
       }
-      router.push(callbackUrl);
-      router.refresh();
+      window.location.assign(callbackUrl);
     } catch {
       setPending(false);
       setError(authContent.errors.network);

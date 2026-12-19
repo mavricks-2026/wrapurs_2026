@@ -11,6 +11,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ valid: false, message: "Invalid request." }, { status: 400 });
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ valid: false, message: "Invalid request." }, { status: 400 });
+  }
+
   const code = typeof body.code === "string" ? body.code : "";
   const subtotal = typeof body.subtotal === "number" && Number.isFinite(body.subtotal) ? body.subtotal : 0;
 

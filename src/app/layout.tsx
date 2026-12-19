@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, IBM_Plex_Mono, Jost } from "next/font/google";
+import "material-symbols/outlined.css";
 import "./globals.css";
+import { accessibleBrandColor } from "@/lib/brand-contrast";
 import { site } from "@/config/site";
 import { auth } from "@/auth";
 import { MotionProvider } from "@/components/motion";
@@ -102,29 +104,17 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const { theme, announcement } = settings;
 
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>
-      <head>
-        <style
-          id="wrapurs-dynamic-theme"
-          dangerouslySetInnerHTML={{
-            __html: `
-              :root {
-                --color-brand: ${theme.brandColor};
-                --color-brand-dark: ${theme.brandDarkColor};
-                --color-surface: ${theme.surfaceBg};
-                --color-section: ${theme.sectionBg};
-              }
-            `,
-          }}
-        />
-      </head>
+    <html
+      lang="en"
+      className={`${display.variable} ${body.variable} ${mono.variable}`}
+      style={{
+        "--color-brand": accessibleBrandColor(theme.brandColor),
+        "--color-brand-dark": accessibleBrandColor(theme.brandDarkColor, "#854880"),
+        "--color-surface": /^#[0-9a-f]{6}$/i.test(theme.surfaceBg) ? theme.surfaceBg : "#FCF6FC",
+        "--color-section": /^#[0-9a-f]{6}$/i.test(theme.sectionBg) ? theme.sectionBg : "#F7EAF6",
+      } as React.CSSProperties}
+    >
       <body>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
-        />
         <AuthProvider>
           <DeliverySettingsProvider
             delivery={settings.delivery}

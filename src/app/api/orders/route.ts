@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { createOrder, parseCreateOrderInput } from "@/services/order.service";
+import { guestUploadHash } from "@/lib/customer-upload";
 
 /**
  * POST /api/orders
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
   const result = await createOrder({
     ...parsed.data,
     email: session.user.email.trim().toLowerCase(),
+    guestUploadHash: await guestUploadHash(),
   });
   if (!result.ok) {
     return NextResponse.json(

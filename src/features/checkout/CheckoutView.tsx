@@ -22,19 +22,18 @@ import { useMounted } from "@/hooks/useMounted";
 import { loadRazorpayScript, openRazorpayCheckout } from "@/lib/razorpay-client";
 import {
   selectDiscountTotal,
-  selectLineCount,
+  selectCartCount,
   selectMrpTotal,
   selectSubtotal,
   useCartStore,
 } from "@/features/cart/useCartStore";
-import { useOrderStore } from "@/features/orders";
 import { CheckoutStepper } from "@/features/cart/CheckoutStepper";
 import { AccountCard } from "./AccountCard";
 import { AddressSection } from "./AddressSection";
 import { OrderItemsCard } from "./OrderItemsCard";
 import { PaymentSection } from "./PaymentSection";
 import { PriceAside, type PriceAsideData } from "./PriceAside";
-import { useAccountStore, resolveAddresses } from "@/features/account/useAccountStore";
+import { useServerAddresses } from "@/features/account/useServerAddresses";
 
 /** Enabled gateways (driven by feature flags), resolved once. */
 const enabledMethods = getEnabledPaymentMethods({ cod: features.cod, razorpay: features.razorpay });
@@ -49,9 +48,11 @@ const enabledMethods = getEnabledPaymentMethods({ cod: features.cod, razorpay: f
  */
 export function CheckoutView({
   demoPayments,
+  paymentUnavailable = false,
   user,
 }: {
   demoPayments: boolean;
+  paymentUnavailable?: boolean;
   user?: { name: string; email: string };
 }) {
   const mounted = useMounted();
@@ -61,25 +62,20 @@ export function CheckoutView({
   const couponCode = useCartStore((s) => s.couponCode);
   const couponDiscount = useCartStore((s) => s.couponDiscount);
   const clearCart = useCartStore((s) => s.clear);
-  const placeOrder = useOrderStore((s) => s.placeOrder);
   // Guards against double-submits (double click / re-entrancy while a request
   // is in flight), since `placing` state updates are async.
   const submittingRef = useRef(false);
+  const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
 
-  const lineCount = useCartStore(selectLineCount);
+  const lineCount = useCartStore(selectCartCount);
   const mrpTotal = useCartStore(selectMrpTotal);
   const discountTotal = useCartStore(selectDiscountTotal);
   const subtotal = useCartStore(selectSubtotal);
 
   const { data: session, status: sessionStatus } = useSession();
-  const accountStore = useAccountStore();
   const accountEmail = session?.user?.email ?? user?.email ?? "";
   const accountName = session?.user?.name ?? user?.name ?? "";
-  const accountAddresses = useMemo(
-    () => resolveAddresses(accountStore, accountEmail || undefined),
-    [accountStore, accountEmail],
-  );
-  const addAddressToStore = useAccountStore((s) => s.addAddress);
+  const { addresses: accountAddresses, mutate: mutateAddress, error: addressError } = useServerAddresses(accountEmail);
 
   const [method, setMethod] = useState<PaymentMethodId>(enabledMethods[0]?.id ?? "upi");
   const [upiId, setUpiId] = useState("");
@@ -163,14 +159,12 @@ export function CheckoutView({
    * Returns the persisted order id, which is the single source of truth for the
    * confirmation page and for every payment call.
    */
-  async function createPersistedOrder(): Promise<string> {
-    const response = await fetch("/api/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+  async function createPersistedOrder(): Promise<{ id: string; paid?: boolean }> {
+    const payload = {
         email: accountEmail,
         method,
         couponCode,
+        expectedTotal: totals.total,
         address: {
           name: address?.name ?? accountName,
           mobile: address?.mobile ?? "",
@@ -187,73 +181,30 @@ export function CheckoutView({
           variant: l.variant,
           personalization: l.personalization ?? null,
         })),
-      }),
+      };
+    const fingerprint = JSON.stringify(payload);
+    if (attempt.current?.fingerprint !== fingerprint)
+      attempt.current = { fingerprint, key: crypto.randomUUID() };
+    const response = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, checkoutKey: attempt.current.key }),
     });
 
     const data = (await response.json()) as {
-      order?: { id?: string };
+      order?: { id?: string; paid?: boolean };
       error?: string;
       detail?: string;
     };
     if (!response.ok || !data.order?.id) {
       throw new Error(data.detail ?? data.error ?? "We couldn't place your order. Please try again.");
     }
-    return data.order.id;
+    return { id: data.order.id, paid: data.order.paid };
   }
 
-  /**
-   * Mirror the just-created order into the local store (so the existing
-   * confirmation page can render it) using the PERSISTED server order id, then
-   * empty the cart and route to the confirmation page.
-   */
-  function completeOrder(
-    orderId: string,
-    { paid, reference }: { paid: boolean; reference: string },
-  ) {
-    const chosen = getPaymentMethod(method);
+  /** The confirmation page loads the persisted order from the server. */
+  function completeOrder(orderId: string) {
     setRedirecting(true);
-    placeOrder({
-      id: orderId,
-      email: accountEmail,
-      items: lines.map((l) => ({
-        id: l.id,
-        title: l.title,
-        slug: l.slug,
-        image: l.image,
-        price: l.price,
-        qty: l.qty,
-        variant: l.variant,
-        personalization: l.personalization,
-      })),
-      address: {
-        name: address?.name ?? accountName,
-        mobile: address?.mobile ?? "",
-        line1: address?.line1 ?? "",
-        line2: address?.line2,
-        city: address?.city ?? "",
-        state: address?.state ?? "",
-        pincode: address?.pincode ?? "",
-        type: address?.type ?? "HOME",
-      },
-      payment: {
-        method,
-        label: chosen?.label ?? method,
-        provider: chosen?.provider ?? "razorpay",
-        paid,
-        amount: totals.total,
-        reference,
-      },
-      amounts: {
-        mrp: mrpTotal,
-        discount: discountTotal,
-        coupon: couponAmount,
-        couponCode: couponCode ?? undefined,
-        delivery: freeDelivery ? 0 : cartContent.deliveryFee,
-        codFee,
-        total: totals.total,
-      },
-    });
-
     clearCart();
     router.push(`/order/${orderId}`);
   }
@@ -270,12 +221,14 @@ export function CheckoutView({
 
     try {
       // 1. Persist the order first — its server id drives every next step.
-      const orderId = await createPersistedOrder();
+      const persisted = await createPersistedOrder();
+      const orderId = persisted.id;
+      if (persisted.paid) { completeOrder(orderId); return; }
 
       // 2. Cash on Delivery — the order is placed straight away and stays
       //    unpaid; Razorpay is never invoked.
       if (selectedPayment?.provider === "cod") {
-        completeOrder(orderId, { paid: false, reference: `cod_${orderId.slice(0, 8)}` });
+        completeOrder(orderId);
         return;
       }
 
@@ -295,6 +248,7 @@ export function CheckoutView({
         wrapursOrderId?: string;
         keyId?: string;
         currency?: string;
+        amount?: number;
         error?: string;
       };
 
@@ -318,17 +272,18 @@ export function CheckoutView({
         });
         const verify = (await verifyResponse.json()) as { ok: boolean; error?: string };
         if (!verify.ok) throw new Error(verify.error ?? "Payment verification failed.");
-        completeOrder(orderId, { paid: true, reference: `pay_mock_${created.orderId.slice(-12)}` });
+        completeOrder(orderId);
         return;
       }
 
       // Razorpay live mode — open Checkout and verify the signature server-side.
+      if (!created.keyId || !created.amount || !Number.isFinite(created.amount)) throw new Error("Payment details are unavailable.");
       const loaded = await loadRazorpayScript();
       if (!loaded) throw new Error("Unable to load the payment gateway.");
 
       const success = await openRazorpayCheckout({
         key: created.keyId as string,
-        amount: Math.round(totals.total * 100),
+        amount: Math.round(created.amount * 100),
         currency: created.currency ?? site.currency.code,
         name: site.name,
         description: `WrapUrs order · ${totals.lineCount} item${totals.lineCount === 1 ? "" : "s"}`,
@@ -360,7 +315,7 @@ export function CheckoutView({
       const verify = (await verifyResponse.json()) as { ok: boolean; error?: string };
       if (!verify.ok) throw new Error(verify.error ?? "Payment verification failed.");
 
-      completeOrder(orderId, { paid: true, reference: success.razorpay_payment_id });
+      completeOrder(orderId);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong. Please try again.";
       setError(message === "payment_cancelled" ? "Payment cancelled. You can try again." : message);
@@ -381,11 +336,16 @@ export function CheckoutView({
           {/* Form column */}
           <div className="flex flex-col gap-5 lg:col-span-8">
             <AccountCard signedIn name={accountName || "Customer"} email={accountEmail} mobile={address?.mobile ?? ""} />
+            {addressError ? <p role="alert" className="text-feedback-error">{addressError}</p> : null}
             <AddressSection
               selected={address}
               onSelect={setAddress}
               addresses={accountAddresses}
-              onAdd={(a) => accountEmail && addAddressToStore(accountEmail, a)}
+              onAdd={async (a) => {
+                const saved = await mutateAddress("add", undefined, a);
+                if (!saved) throw new Error("Address could not be saved.");
+                return saved;
+              }}
             />
             <OrderItemsCard lines={lines} total={totals.total} />
             <PaymentSection
@@ -406,6 +366,7 @@ export function CheckoutView({
               placing={placing}
               error={error}
               demoPayments={demoPayments}
+              paymentUnavailable={paymentUnavailable}
               customerName={address?.name || accountName || "Customer"}
               onPay={handlePay}
             />

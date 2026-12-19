@@ -1,0 +1,84 @@
+name: WrapUrs QA
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ["qa/**"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: wrapurs_qa
+          POSTGRES_PASSWORD: qa_only_disposable
+          POSTGRES_DB: wrapurs_qa
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U wrapurs_qa -d wrapurs_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://wrapurs_qa:qa_only_disposable@127.0.0.1:5432/wrapurs_qa
+      DIRECT_URL: postgresql://wrapurs_qa:qa_only_disposable@127.0.0.1:5432/wrapurs_qa
+      AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      QA_DISPOSABLE_DB: "true"
+      QA_BRANDED_BROWSERS: "true"
+      STORE_UPLOADS_IN_DB: "true"
+      UPLOAD_DIR: /tmp/wrapurs-qa-uploads
+      PLAYWRIGHT_BASE_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Generate disposable auth and webhook secrets
+        run: |
+          echo "AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "RAZORPAY_WEBHOOK_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npx prisma validate
+      - run: npx prisma db push
+      - run: node prisma/seed.js
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - name: Dependency security check (all findings block deployment)
+        run: npm audit --audit-level=low
+      - run: npm run build
+      - name: Start production build
+        run: |
+          npm run start > qa-server.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/ > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat qa-server.log
+          exit 1
+      - run: npm run test:integration
+      - run: npx playwright install --with-deps chromium firefox webkit chrome msedge
+      - run: npm run test:e2e -- --workers=2 --reporter=list,html
+      - run: npm run test:load
+      - name: Upload QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrapurs-qa
+          path: |
+            qa-server.log
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore

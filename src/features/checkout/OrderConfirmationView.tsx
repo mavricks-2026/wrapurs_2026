@@ -7,23 +7,12 @@ import { Icon } from "@/components/ui/Icon";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { AnimatedText, Reveal, StaggerGroup, StaggerItem } from "@/components/motion";
-import { useMounted } from "@/hooks/useMounted";
 import { useDeliverySettings } from "@/components/providers/DeliverySettingsProvider";
 import { deliveryDate, formatPrice, longDateLabel } from "@/lib/utils";
-import { useOrderStore, type Order } from "@/features/orders";
+import type { Order } from "@/features/orders";
 
-/**
- * OrderConfirmationView — the "Order Confirmation" screen. Reads the order
- * placed a moment ago from the persisted order store and renders the thank-you
- * card, delivery timeline, package details and the paid/delivering summary.
- */
-export function OrderConfirmationView({ id }: { id: string }) {
-  const mounted = useMounted();
-  const order = useOrderStore((s) => s.orders.find((o) => o.id === id));
-
-  if (!mounted) return <ConfirmationSkeleton />;
-  if (!order) return <OrderNotFound />;
-
+/** Confirmation receives the authenticated customer's stored order from the server. */
+export function OrderConfirmationView({ order }: { order: Order }) {
   return <Confirmation order={order} />;
 }
 
@@ -107,7 +96,7 @@ function Confirmation({ order }: { order: Order }) {
 
             <p className="mb-6 font-body text-[14px] text-plum-muted">
               <span className="font-extrabold text-plum">{confirmation.orderIdLabel}: </span>
-              <span className="font-bold text-plum">#{order.id}</span>
+              <span className="font-bold text-plum">#{order.orderNumber}</span>
               <span className="mx-1.5">•</span>
               {confirmation.emailPrefix}{" "}
               <span className="font-semibold text-plum">{order.email}</span>
@@ -157,7 +146,7 @@ function Confirmation({ order }: { order: Order }) {
 
             {/* Actions */}
             <div className="mx-auto flex max-w-md flex-col items-center justify-center gap-4 sm:flex-row">
-              <ButtonLink href="/account" size="lg" className="w-full flex-1 sm:w-auto">
+              <ButtonLink href={`/account/orders/${order.id}`} size="lg" className="w-full flex-1 sm:w-auto">
                 {confirmation.track}
                 <Icon name="arrow_forward" className="text-[18px]" />
               </ButtonLink>
@@ -176,47 +165,6 @@ function Confirmation({ order }: { order: Order }) {
             </span>
           ))}
         </div>
-      </Container>
-    </div>
-  );
-}
-
-function OrderNotFound() {
-  const { confirmation } = checkoutContent;
-  return (
-    <div className="w-full bg-surface">
-      <Container className="flex flex-col items-center gap-5 py-20 text-center">
-        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-section text-brand">
-          <Icon name="receipt_long" className="text-[32px]" />
-        </span>
-        <h1 className="font-display text-[32px] text-plum">{confirmation.emptyTitle}</h1>
-        <p className="max-w-lg font-body text-[15px] leading-relaxed text-plum-muted">
-          {confirmation.emptyDescription}
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <ButtonLink href="/shop" size="lg">
-            Continue Shopping
-          </ButtonLink>
-          <ButtonLink href="/cart" variant="light" size="lg">
-            Back to cart
-          </ButtonLink>
-        </div>
-      </Container>
-    </div>
-  );
-}
-
-function ConfirmationSkeleton() {
-  return (
-    <div className="w-full bg-surface">
-      <Container className="flex flex-col items-center gap-6 py-10">
-        <div className="h-7 w-40 animate-pulse rounded-full bg-line/50" />
-        <motion.div
-          initial={{ opacity: 0.4 }}
-          animate={{ opacity: [0.4, 0.7, 0.4] }}
-          transition={{ duration: 1.4, repeat: Infinity }}
-          className="h-[520px] w-full max-w-[760px] rounded-[24px] border border-line bg-white/70"
-        />
       </Container>
     </div>
   );

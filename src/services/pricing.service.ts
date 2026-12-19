@@ -4,6 +4,7 @@ import {
   evaluateFieldCondition,
   parseSelectedOptions,
   resolveEffectiveOptionGroups,
+  validateDynamicField,
 } from "@/config/personalization";
 import { getPaymentMethod, type PaymentMethodId } from "@/config/payments";
 import { resolveProductForPricing } from "@/services/product.service";
@@ -132,6 +133,16 @@ export async function priceRawLines(
         : null;
 
     const normalizedPersonalization = normalizeStringMap(raw.personalization);
+    const config = product.customization;
+    const bad = (detail: string): PriceResult => ({ ok: false, kind: "invalid", detail: `${product.title}: ${detail}` });
+    if (config?.photo.enabled && config.photo.required && !normalizedPersonalization?.photo && !normalizedPersonalization?.photos)
+      return bad("Upload the required photo before checkout.");
+    if (config?.text.enabled && config.text.required && !normalizedPersonalization?.name)
+      return bad("Enter the required personalization text.");
+    if (config?.text.enabled && (normalizedPersonalization?.name?.length ?? 0) > config.text.maxLength)
+      return bad("Personalization text is too long.");
+    if (config?.music.enabled && config.music.required && !normalizedPersonalization?.music && !normalizedPersonalization?.audio)
+      return bad("Enter the required music details.");
     const hasGiftWrap =
       (product.customization?.giftWrap?.enabled ?? true) &&
       Boolean(normalizedPersonalization?.giftWrap?.startsWith("Yes"));
@@ -150,11 +161,12 @@ export async function priceRawLines(
         const submitted = submittedOptions.find(
           (entry) => entry.group.toLowerCase() === group.name.toLowerCase(),
         );
-        if (!submitted) continue;
+        if (!submitted) { if (group.required) return bad(`Select "${group.name}".`); continue; }
         const matched = group.options.find(
           (o) => o.label === submitted.label && o.inStock !== false,
         );
-        optionsAddon += matched?.priceDeltaInr ?? 0;
+        if (!matched) return bad(`"${group.name}" selection is unavailable.`);
+        optionsAddon += matched.priceDeltaInr ?? 0;
       }
     } else if (effectiveGroups.length > 0) {
       // Fallback for legacy cart items saved with standalone `size` / `ledLight` keys
@@ -167,43 +179,35 @@ export async function priceRawLines(
             : group.id === "legacy-light"
               ? selectedLightLabel
               : undefined;
-        if (!candidateLabel) continue;
+        if (!candidateLabel) { if (group.required) return bad(`Select "${group.name}".`); continue; }
         const matched = group.options.find(
           (o) => o.label === candidateLabel && o.inStock !== false,
         );
-        optionsAddon += matched?.priceDeltaInr ?? 0;
+        if (!matched) return bad(`"${group.name}" selection is unavailable.`);
+        optionsAddon += matched.priceDeltaInr ?? 0;
       }
     }
 
     let customFieldsAddon = 0;
     const configuredFields = product.customization?.fields ?? [];
-    if (configuredFields.length > 0 && normalizedPersonalization?.customFields) {
+    const submittedMap: Record<string, string> = {};
+    if (normalizedPersonalization?.customFields) {
       try {
-        const parsedFields = JSON.parse(normalizedPersonalization.customFields) as unknown;
-        if (Array.isArray(parsedFields)) {
-          const submittedMap: Record<string, string> = {};
-          for (const entry of parsedFields) {
-            if (!entry || typeof entry !== "object") continue;
-            const e = entry as { id?: unknown; key?: unknown; label?: unknown; value?: unknown };
-            const val = typeof e.value === "string" ? e.value : "";
-            const matchedField = configuredFields.find(
-              (f) =>
-                (typeof e.id === "string" && f.id === e.id) ||
-                (typeof e.key === "string" && f.key === e.key) ||
-                (typeof e.label === "string" && f.label === e.label),
-            );
-            if (matchedField) {
-              submittedMap[matchedField.id] = val;
-            }
-          }
-          for (const field of configuredFields) {
-            if (!evaluateFieldCondition(field, submittedMap, configuredFields)) continue;
-            customFieldsAddon += computeFieldPriceDelta(field, submittedMap[field.id]);
-          }
+        const parsed: unknown = JSON.parse(normalizedPersonalization.customFields);
+        if (!Array.isArray(parsed)) return bad("Invalid personalization details.");
+        for (const entry of parsed) {
+          if (!entry || typeof entry !== "object") continue;
+          const e = entry as { id?: unknown; key?: unknown; label?: unknown; value?: unknown };
+          const field = configuredFields.find(f => f.id === e.id || f.key === e.key || f.label === e.label);
+          if (field && typeof e.value === "string") submittedMap[field.id] = e.value;
         }
-      } catch {
-        // ignore malformed customFields JSON safely
-      }
+      } catch { return bad("Invalid personalization details."); }
+    }
+    for (const field of configuredFields) {
+      if (!evaluateFieldCondition(field, submittedMap, configuredFields)) continue;
+      const message = validateDynamicField(field, submittedMap[field.id]);
+      if (message) return bad(message);
+      customFieldsAddon += computeFieldPriceDelta(field, submittedMap[field.id]);
     }
 
     const totalAddon = giftWrapAddon + optionsAddon + customFieldsAddon;
@@ -232,6 +236,8 @@ export async function priceRawLines(
     0,
   );
   const couponResult = await validateAndCalculateCoupon(couponCode, subtotal);
+  if (couponCode?.trim() && !couponResult.valid)
+    return { ok: false, kind: "invalid", detail: couponResult.message ?? "Coupon is no longer available." };
   const coupon = couponResult.valid ? couponResult.discountInr : 0;
   const resolvedCouponCode = couponResult.valid ? couponResult.code : null;
   const delivery = subtotal >= cartContent.freeDeliveryThreshold ? 0 : cartContent.deliveryFee;

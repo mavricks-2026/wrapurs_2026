@@ -7,7 +7,12 @@ on:
   workflow_dispatch:
 
 jobs:
+  qa:
+    uses: ./.github/workflows/qa.yml
+
   deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: qa
     runs-on: ubuntu-latest
     steps:
       - name: Verify Oracle secrets are set
@@ -34,9 +39,21 @@ jobs:
           script: |
             set -e
             cd /var/www/wrapurs
-            git pull origin main
+            git pull --ff-only origin main
+            test "$(git rev-parse HEAD)" = "${{ github.sha }}" || { echo "Server checkout does not match tested commit"; exit 1; }
             npm ci
             npx prisma generate
+            # The operator must rotate the signing secret and provision a DB-backed admin first.
+            node --env-file=.env -e 'if ((process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || "").length < 32) { console.error("Configure an auth secret of at least 32 characters"); process.exit(1); }'
             npx prisma db push
+            node --env-file=.env -e 'const {createClient}=require("./prisma/client.cjs"); const db=createClient(); db.user.count({where:{role:"ADMIN",passwordHash:{not:null}}}).then(n=>{if(!n){console.error("Provision an administrator before deployment");process.exitCode=1}}).catch(()=>{console.error("Database preflight failed");process.exitCode=1}).finally(()=>db.$disconnect())'
             NODE_OPTIONS="--max-old-space-size=1536" npm run build
             pm2 restart wrapurs
+            for attempt in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:3000/ >/dev/null; then break; fi
+              sleep 2
+            done
+            curl -fsS http://127.0.0.1:3000/ >/dev/null
+            curl -fsS http://127.0.0.1:3000/shop >/dev/null
+            code="$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/admin/coupons)"
+            test "$code" = 403 || test "$code" = 401

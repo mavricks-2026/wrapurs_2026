@@ -30,7 +30,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: "invalid_body" }, { status: 400 });
     }
 
-    const input = (body ?? {}) as Partial<SiteSettings>;
+    if (!body || typeof body !== "object" || Array.isArray(body))
+      return NextResponse.json({ error: "invalid_body" }, { status: 400 });
+    const input = body as Partial<SiteSettings>;
     const updated = await updateSiteSettings(input);
     await logActivity({
       action: "UPDATE",
