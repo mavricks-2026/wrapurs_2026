@@ -1,4 +1,4 @@
-import type { OrderStatus } from "@/features/orders/useOrderStore";
+import type { OrderStatus } from "@/features/orders/types";
 import { cn } from "@/lib/utils";
 
 /** Visual tone for each order status. */

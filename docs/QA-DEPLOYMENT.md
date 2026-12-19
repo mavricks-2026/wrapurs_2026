@@ -8,13 +8,15 @@ Use Node 22 LTS, a fresh PostgreSQL instance, and a separate `.env` containing l
 2. `npx prisma validate` and `npx prisma db push` (disposable DB only)
 3. `node prisma/seed.js` (category fixtures)
 4. `npm run typecheck && npm run lint && npm test`
-5. `npm audit --audit-level=critical` (review all lesser findings separately)
+5. `npm audit --audit-level=low` (every reported advisory blocks QA)
 6. `npm run build && npm run start`
 7. In another terminal with the same local environment: set `QA_DISPOSABLE_DB=true` and run `npm run test:integration` (creates disposable product/order/coupon/account fixtures).
 8. `npx playwright install --with-deps` and `npm run test:e2e` (desktop Chromium, Firefox, WebKit, Android and iPhone emulation; uses the fixtures above).
 9. `npm run test:load` (small read-only localhost load test).
 
-The GitHub QA workflow uses a disposable PostgreSQL service, runs the checks above, and records Playwright evidence. Deployment to Oracle waits for QA; no deployment executes from a QA branch.
+The GitHub QA workflow uses a disposable PostgreSQL service, runs the checks above, and records Playwright evidence. Prisma 7 uses the PostgreSQL driver adapter in the application and operator scripts; the CLI uses `DIRECT_URL` (falling back to `DATABASE_URL`). Use Node 22 or newer supported LTS and preserve both connection variables when migrating.
+
+Regression coverage includes cross-session order history, rejection of other customers' order links, unpaid online-payment confirmation guards, atomic inventory rollback, duplicate-line stock limits and invalid/exhausted coupons. The browser order cache is removed; the database is the authoritative order history. Older browser-only demo orders are not migrated into the database. Deployment to Oracle waits for QA; no deployment executes from a QA branch.
 
 ## Release prerequisites (authorized server operator)
 
@@ -36,4 +38,4 @@ The GitHub QA workflow uses a disposable PostgreSQL service, runs the checks abo
 - Owner: validate mobile layout on physical iOS/Android, brand copy and accessibility; approve the final design and business rules.
 - Support: confirm order history, account data persistence, notifications and refunds.
 
-Live payment, Google/email integrations, real production load tests and client sign-off require configured staging services or the owner's direct review. A local green QA run is not production sign-off.
+Live payment, Google/email integrations, real production load tests and client sign-off require configured staging services or the owner's direct review. The business still needs a policy and automated reconciliation for abandoned unpaid orders (stock and coupon reservations), and the profile/address book is still browser-local rather than multi-device. A local green QA run is not production sign-off.

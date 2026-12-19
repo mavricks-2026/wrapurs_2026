@@ -36,5 +36,19 @@ test("customer shops, saves a gift, keeps cart and signs in at checkout", async 
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/checkout/, { timeout: 15000 });
   await expect(page.getByText("QA gift fixture", { exact: true }).first()).toBeVisible();
-  // No real payment is attempted.
+  // Persist this authenticated customer's order using server-side pricing.
+  // Payment remains pending; no real gateway is contacted.
+  const placed = await page.request.post("/api/orders", { data: {
+    email, method: "upi",
+    address: { name: "QA Browser Customer", mobile: "9999999999", line1: "QA only", city: "Chennai", state: "Tamil Nadu", pincode: "600001" },
+    lines: [{ slug: productPath!.split("/").pop(), qty: 1 }],
+  } });
+  expect(placed.status()).toBe(201);
+  const { order } = await placed.json();
+  // A new page has no need for the previous browser's localStorage order.
+  await page.goto("/account/orders");
+  await expect(page.getByText(`#${order.orderNumber}`, { exact: false }).first()).toBeVisible();
+  await page.goto(`/order/${order.id}`);
+  await expect(page).toHaveURL(new RegExp(`/account/orders/${order.id}$`));
+  await expect(page.getByText("Payment pending", { exact: false })).toBeVisible();
 });

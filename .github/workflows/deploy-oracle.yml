@@ -46,7 +46,7 @@ jobs:
             # The operator must rotate the signing secret and provision a DB-backed admin first.
             node --env-file=.env -e 'if ((process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || "").length < 32) { console.error("Configure an auth secret of at least 32 characters"); process.exit(1); }'
             npx prisma db push
-            node --env-file=.env -e 'const {PrismaClient}=require("@prisma/client"); const db=new PrismaClient(); db.user.count({where:{role:"ADMIN",passwordHash:{not:null}}}).then(n=>{if(!n){console.error("Provision an administrator before deployment");process.exitCode=1}}).catch(()=>{console.error("Database preflight failed");process.exitCode=1}).finally(()=>db.$disconnect())'
+            node --env-file=.env -e 'const {createClient}=require("./prisma/client.cjs"); const db=createClient(); db.user.count({where:{role:"ADMIN",passwordHash:{not:null}}}).then(n=>{if(!n){console.error("Provision an administrator before deployment");process.exitCode=1}}).catch(()=>{console.error("Database preflight failed");process.exitCode=1}).finally(()=>db.$disconnect())'
             NODE_OPTIONS="--max-old-space-size=1536" npm run build
             pm2 restart wrapurs
             for attempt in $(seq 1 30); do

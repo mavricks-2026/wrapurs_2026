@@ -18,9 +18,9 @@
  *   Reads DATABASE_URL through Prisma at runtime; the value is never printed.
  */
 
-const { PrismaClient } = require("@prisma/client");
+const { createClient } = require("./client.cjs");
 
-const prisma = new PrismaClient();
+const prisma = createClient();
 
 /** sortOrder = client-supplied catalogue order (10, 20, … 140). */
 const CATEGORIES = [

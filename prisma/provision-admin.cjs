@@ -1,6 +1,6 @@
 // Run only by an authorized database operator, with an explicit environment.
 const { randomBytes, scryptSync } = require("node:crypto");
-const { PrismaClient } = require("@prisma/client");
+const { createClient } = require("./client.cjs");
 const email = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
 const password = process.env.ADMIN_PASSWORD || "";
 if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
@@ -10,7 +10,7 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
 }
 const salt = randomBytes(16).toString("hex");
 const passwordHash = salt + ":" + scryptSync(password, salt, 64).toString("hex");
-const prisma = new PrismaClient();
+const prisma = createClient();
 (async () => {
   // Explicit operator action; overwrite the password if the account already exists.
   await prisma.user.upsert({

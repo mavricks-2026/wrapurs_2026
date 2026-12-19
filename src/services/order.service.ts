@@ -2,6 +2,7 @@ import { Prisma, type OrderStatus, type PaymentMethod, type PaymentProvider } fr
 import { getPaymentMethod, type PaymentMethodId, type PaymentProviderId } from "@/config/payments";
 import { prisma } from "@/lib/prisma";
 import { priceRawLines, type OrderAmounts } from "@/services/pricing.service";
+import { evaluateCoupon } from "@/services/coupon.service";
 
 /**
  * order.service.ts — validated, server-side order creation and persistence.
@@ -13,11 +14,11 @@ import { priceRawLines, type OrderAmounts } from "@/services/pricing.service";
  */
 
 export type Result<T> =
-  | { ok: true; data: T }
-  | { ok: false; status: number; error: string; detail?: string };
+  { ok: true; data: T } | { ok: false; status: number; error: string; detail?: string };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ORDER_NUMBER_ATTEMPTS = 6;
+class OrderValidationError extends Error {}
 
 const METHOD_ENUM: Record<PaymentMethodId, PaymentMethod> = {
   upi: "UPI",
@@ -150,7 +151,9 @@ export function parseCreateOrderInput(raw: unknown): Result<CreateOrderInput> {
     const slug = typeof l.slug === "string" ? l.slug.trim() : "";
     if (!slug) return validation("One of the items in your cart is invalid.");
     const personalization =
-      l.personalization && typeof l.personalization === "object" && !Array.isArray(l.personalization)
+      l.personalization &&
+      typeof l.personalization === "object" &&
+      !Array.isArray(l.personalization)
         ? (l.personalization as Record<string, string>)
         : null;
     lines.push({
@@ -196,7 +199,7 @@ function mapError(e: unknown): Result<never> {
 
 /**
  * Persist a new unpaid order. Prices are recomputed from the catalogue; the
- * Order and its OrderItems are written in a single atomic nested create.
+ * Order, items, tracked inventory and coupon redemption are written in one transaction.
  */
 export async function createOrder(input: CreateOrderInput): Promise<Result<CreatedOrder>> {
   const priced = await priceRawLines(input.lines, input.method, input.couponCode);
@@ -231,76 +234,94 @@ export async function createOrder(input: CreateOrderInput): Promise<Result<Creat
 
   for (let attempt = 0; attempt < ORDER_NUMBER_ATTEMPTS; attempt += 1) {
     try {
-      const order = await prisma.order.create({
-        data: {
-          orderNumber: newOrderNumber(),
-          userId: dbUser?.id ?? null,
-          email: input.email,
-          status: "PLACED",
-          address: addressJson,
-          paymentProvider: PROVIDER_ENUM[method.provider],
-          paymentMethod: METHOD_ENUM[method.id],
-          paid: false,
-          razorpayOrderId: null,
-          razorpayPaymentId: null,
-          paymentReference: null,
-          amounts: amountsJson,
-          currency: priced.data.currency,
-          items: {
-            create: priced.data.lines.map((line) => ({
-              productId: productIdBySlug.get(line.slug) ?? null,
-              slug: line.slug,
-              title: line.title,
-              image: line.image,
-              unitPriceInr: line.unitPriceInr,
-              compareAtInr: line.compareAtInr,
-              qty: line.qty,
-              personalization: (line.personalization ?? undefined) as
-                | Prisma.InputJsonValue
-                | undefined,
-            })),
+      const order = await prisma.$transaction(async (tx) => {
+        const created = await tx.order.create({
+          data: {
+            orderNumber: newOrderNumber(),
+            userId: dbUser?.id ?? null,
+            email: input.email,
+            status: "PLACED",
+            address: addressJson,
+            paymentProvider: PROVIDER_ENUM[method.provider],
+            paymentMethod: METHOD_ENUM[method.id],
+            paid: false,
+            razorpayOrderId: null,
+            razorpayPaymentId: null,
+            paymentReference: null,
+            amounts: amountsJson,
+            currency: priced.data.currency,
+            items: {
+              create: priced.data.lines.map((line) => ({
+                productId: productIdBySlug.get(line.slug) ?? null,
+                slug: line.slug,
+                title: line.title,
+                image: line.image,
+                unitPriceInr: line.unitPriceInr,
+                compareAtInr: line.compareAtInr,
+                qty: line.qty,
+                personalization: (line.personalization ?? undefined) as
+                  Prisma.InputJsonValue | undefined,
+              })),
+            },
           },
-        },
-        select: {
-          id: true,
-          orderNumber: true,
-          email: true,
-          status: true,
-          paid: true,
-          currency: true,
-          createdAt: true,
-          _count: { select: { items: true } },
-        },
-      });
-
-      // Atomic stock decrement for tracked inventory products
-      for (const line of priced.data.lines) {
-        const pid = productIdBySlug.get(line.slug);
-        if (!pid) continue;
-        const inv = await prisma.inventory.findUnique({
-          where: { productId: pid },
-          select: { trackQuantity: true, quantity: true },
+          select: {
+            id: true,
+            orderNumber: true,
+            email: true,
+            status: true,
+            paid: true,
+            currency: true,
+            createdAt: true,
+            _count: { select: { items: true } },
+          },
         });
-        if (inv?.trackQuantity) {
-          const updated = await prisma.inventory.updateMany({
+
+        // Stable lock order and atomic decrement. An invalid line rolls back
+        // the order, every previous decrement, and the coupon redemption.
+        const quantities = new Map<string, { qty: number; title: string }>();
+        for (const line of priced.data.lines) {
+          const pid = productIdBySlug.get(line.slug);
+          if (!pid) continue;
+          quantities.set(pid, {
+            qty: (quantities.get(pid)?.qty ?? 0) + line.qty,
+            title: line.title,
+          });
+        }
+        for (const [pid, line] of [...quantities].sort(([a], [b]) => a.localeCompare(b))) {
+          const inv = await tx.inventory.findUnique({ where: { productId: pid } });
+          if (!inv?.trackQuantity) continue;
+          const updated = await tx.inventory.updateMany({
             where: { productId: pid, trackQuantity: true, quantity: { gte: line.qty } },
             data: { quantity: { decrement: line.qty } },
           });
-          if (updated.count === 0) {
-            await prisma.order.delete({ where: { id: order.id } }).catch(() => {});
-            return validation(`"${line.title}" does not have enough stock available.`);
-          }
+          if (updated.count === 0)
+            throw new OrderValidationError(`"${line.title}" does not have enough stock available.`);
         }
-      }
 
-      if (priced.data.amounts.couponCode) {
-        await prisma.coupon
-          .updateMany({
-            where: { code: priced.data.amounts.couponCode },
+        const couponCode = priced.data.amounts.couponCode;
+        if (couponCode) {
+          const coupon = await tx.coupon.findUnique({ where: { code: couponCode } });
+          const subtotal = priced.data.lines.reduce(
+            (n, line) => n + line.qty * line.unitPriceInr,
+            0,
+          );
+          const evaluated = evaluateCoupon(coupon, subtotal);
+          if (!coupon || !evaluated.valid || evaluated.discountInr !== priced.data.amounts.coupon)
+            throw new OrderValidationError(
+              "The coupon has changed or is no longer available. Please review your cart.",
+            );
+          const updated = await tx.coupon.updateMany({
+            where: { id: coupon.id, updatedAt: coupon.updatedAt, usedCount: coupon.usedCount },
             data: { usedCount: { increment: 1 } },
-          })
-          .catch(() => {});
-      }
+          });
+          if (updated.count === 0)
+            throw new OrderValidationError(
+              "The coupon has changed. Please review your cart and try again.",
+            );
+        }
+
+        return created;
+      });
 
       return {
         ok: true,
@@ -317,8 +338,10 @@ export async function createOrder(input: CreateOrderInput): Promise<Result<Creat
         },
       };
     } catch (e) {
-      // A rare order-number collision: retry with a fresh number.
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue;
+      if (e instanceof OrderValidationError) return validation(e.message);
+      // Retry rolled-back transactions on rare order-number collisions or write conflicts.
+      if (e instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2034"].includes(e.code))
+        continue;
       return mapError(e) as Result<CreatedOrder>;
     }
   }

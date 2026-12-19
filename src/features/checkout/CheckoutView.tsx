@@ -27,7 +27,6 @@ import {
   selectSubtotal,
   useCartStore,
 } from "@/features/cart/useCartStore";
-import { useOrderStore } from "@/features/orders";
 import { CheckoutStepper } from "@/features/cart/CheckoutStepper";
 import { AccountCard } from "./AccountCard";
 import { AddressSection } from "./AddressSection";
@@ -61,7 +60,6 @@ export function CheckoutView({
   const couponCode = useCartStore((s) => s.couponCode);
   const couponDiscount = useCartStore((s) => s.couponDiscount);
   const clearCart = useCartStore((s) => s.clear);
-  const placeOrder = useOrderStore((s) => s.placeOrder);
   // Guards against double-submits (double click / re-entrancy while a request
   // is in flight), since `placing` state updates are async.
   const submittingRef = useRef(false);
@@ -201,59 +199,9 @@ export function CheckoutView({
     return data.order.id;
   }
 
-  /**
-   * Mirror the just-created order into the local store (so the existing
-   * confirmation page can render it) using the PERSISTED server order id, then
-   * empty the cart and route to the confirmation page.
-   */
-  function completeOrder(
-    orderId: string,
-    { paid, reference }: { paid: boolean; reference: string },
-  ) {
-    const chosen = getPaymentMethod(method);
+  /** The confirmation page loads the persisted order from the server. */
+  function completeOrder(orderId: string) {
     setRedirecting(true);
-    placeOrder({
-      id: orderId,
-      email: accountEmail,
-      items: lines.map((l) => ({
-        id: l.id,
-        title: l.title,
-        slug: l.slug,
-        image: l.image,
-        price: l.price,
-        qty: l.qty,
-        variant: l.variant,
-        personalization: l.personalization,
-      })),
-      address: {
-        name: address?.name ?? accountName,
-        mobile: address?.mobile ?? "",
-        line1: address?.line1 ?? "",
-        line2: address?.line2,
-        city: address?.city ?? "",
-        state: address?.state ?? "",
-        pincode: address?.pincode ?? "",
-        type: address?.type ?? "HOME",
-      },
-      payment: {
-        method,
-        label: chosen?.label ?? method,
-        provider: chosen?.provider ?? "razorpay",
-        paid,
-        amount: totals.total,
-        reference,
-      },
-      amounts: {
-        mrp: mrpTotal,
-        discount: discountTotal,
-        coupon: couponAmount,
-        couponCode: couponCode ?? undefined,
-        delivery: freeDelivery ? 0 : cartContent.deliveryFee,
-        codFee,
-        total: totals.total,
-      },
-    });
-
     clearCart();
     router.push(`/order/${orderId}`);
   }
@@ -275,7 +223,7 @@ export function CheckoutView({
       // 2. Cash on Delivery — the order is placed straight away and stays
       //    unpaid; Razorpay is never invoked.
       if (selectedPayment?.provider === "cod") {
-        completeOrder(orderId, { paid: false, reference: `cod_${orderId.slice(0, 8)}` });
+        completeOrder(orderId);
         return;
       }
 
@@ -318,7 +266,7 @@ export function CheckoutView({
         });
         const verify = (await verifyResponse.json()) as { ok: boolean; error?: string };
         if (!verify.ok) throw new Error(verify.error ?? "Payment verification failed.");
-        completeOrder(orderId, { paid: true, reference: `pay_mock_${created.orderId.slice(-12)}` });
+        completeOrder(orderId);
         return;
       }
 
@@ -360,7 +308,7 @@ export function CheckoutView({
       const verify = (await verifyResponse.json()) as { ok: boolean; error?: string };
       if (!verify.ok) throw new Error(verify.error ?? "Payment verification failed.");
 
-      completeOrder(orderId, { paid: true, reference: success.razorpay_payment_id });
+      completeOrder(orderId);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong. Please try again.";
       setError(message === "payment_cancelled" ? "Payment cancelled. You can try again." : message);

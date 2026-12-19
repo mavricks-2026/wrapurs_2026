@@ -53,8 +53,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      - name: Dependency security check (critical findings block deployment)
-        run: npm audit --audit-level=critical
+      - name: Dependency security check (all findings block deployment)
+        run: npm audit --audit-level=low
       - run: npm run build
       - name: Start production build
         run: |

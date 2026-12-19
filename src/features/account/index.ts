@@ -8,7 +8,6 @@ export { OrderTracking } from "./OrderTracking";
 export { AddressBook } from "./AddressBook";
 export { ProfileForm } from "./ProfileForm";
 export { StatusChip } from "./StatusChip";
-export { useAccountOrders } from "./useAccountOrders";
 export {
   useAccountStore,
   resolveAddresses,

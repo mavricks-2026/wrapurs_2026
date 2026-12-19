@@ -1,6 +1,6 @@
 import { AccountDashboard } from "@/features/account";
+import { listCustomerOrders } from "@/services/customer-orders.service";
 
-/** `/account` — dashboard (greeting, stats, recent orders). */
-export default function AccountPage() {
-  return <AccountDashboard />;
+export default async function AccountPage() {
+  return <AccountDashboard orders={await listCustomerOrders("/account")} />;
 }

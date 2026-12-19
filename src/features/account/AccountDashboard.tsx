@@ -9,17 +9,17 @@ import { Icon } from "@/components/ui/Icon";
 import { formatPrice, longDateLabel } from "@/lib/utils";
 import { selectWishlistCount, useWishlistStore } from "@/features/wishlist/useWishlistStore";
 import { resolveAddresses, resolveProfile, useAccountStore } from "@/features/account/useAccountStore";
-import { useAccountOrders } from "@/features/account/useAccountOrders";
+import type { Order } from "@/features/orders";
 import { StatusChip } from "@/features/account/StatusChip";
 
 /** AccountDashboard — greeting, quick stats, recent orders and shortcuts. */
-export function AccountDashboard() {
+export function AccountDashboard({ orders }: { orders: Order[] }) {
   const { data: session } = useSession();
   const email = session?.user?.email ?? "";
   const profile = useAccountStore((s) => resolveProfile(s, email));
   const addresses = useAccountStore((s) => resolveAddresses(s, email));
   const wishlistCount = useWishlistStore(selectWishlistCount);
-  const { orders, ready } = useAccountOrders();
+  const ready = true;
 
   const displayName = profile.name?.trim() || session?.user?.name || "there";
   const firstName = displayName.split(/\s+/)[0];
@@ -116,7 +116,7 @@ export function AccountDashboard() {
                 >
                   <div className="min-w-0">
                     <p className="font-body text-[14px] font-bold text-plum">
-                      #{order.id}
+                      #{order.orderNumber}
                       <span className="ml-2 font-normal text-plum-muted">
                         {longDateLabel(order.createdAt)}
                       </span>

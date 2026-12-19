@@ -2,54 +2,18 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { accountContent, orderStages } from "@/config/auth";
 import { checkoutContent } from "@/config/checkout";
 import { AnimatedText, Reveal } from "@/components/motion";
-import { ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { useDeliverySettings } from "@/components/providers/DeliverySettingsProvider";
 import { formatPrice, longDateLabel, deliveryDate } from "@/lib/utils";
-import { useMounted } from "@/hooks/useMounted";
-import { useOrderStore } from "@/features/orders/useOrderStore";
+import type { Order } from "@/features/orders";
 import { StatusChip } from "@/features/account/StatusChip";
 
 /** OrderTracking — the full delivery timeline + order breakdown for one order. */
-export function OrderTracking() {
-  const params = useParams<{ id: string }>();
-  const id = params?.id ? decodeURIComponent(String(params.id)) : "";
-  const mounted = useMounted();
+export function OrderTracking({ order }: { order: Order }) {
   const { leadDays } = useDeliverySettings();
-  const order = useOrderStore((s) => s.orders.find((o) => o.id === id));
-
-  if (!mounted) {
-    return (
-      <div className="space-y-4">
-        <div className="h-28 animate-pulse rounded-[24px] bg-white shadow-soft" />
-        <div className="h-72 animate-pulse rounded-[24px] bg-white shadow-soft" />
-      </div>
-    );
-  }
-
-  if (!order) {
-    return (
-      <Reveal>
-        <div className="flex flex-col items-center rounded-[24px] border border-dashed border-line bg-white px-6 py-16 text-center shadow-soft">
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-section text-brand">
-            <Icon name="search_off" className="text-[32px]" />
-          </span>
-          <p className="mt-4 max-w-sm font-body text-[15px] text-plum-muted">
-            {accountContent.tracking.notFound}
-          </p>
-          <ButtonLink href="/account/orders" size="lg" variant="outline" className="mt-6">
-            <Icon name="arrow_back" className="text-[20px]" />
-            {accountContent.tracking.back}
-          </ButtonLink>
-        </div>
-      </Reveal>
-    );
-  }
-
   const currentIndex = orderStages.findIndex((s) => s.id === order.status);
   const isCancelled = order.status === "cancelled";
   const expected = longDateLabel(deliveryDate(leadDays, order.createdAt));
@@ -93,8 +57,8 @@ export function OrderTracking() {
         <div>
           <AnimatedText
             as="h1"
-            text={`${accountContent.tracking.title} #${order.id}`}
-            highlight={`#${order.id}`}
+            text={`${accountContent.tracking.title} #${order.orderNumber}`}
+            highlight={`#${order.orderNumber}`}
             onView={false}
             className="font-display text-[28px] leading-tight text-plum sm:text-[34px]"
           />
@@ -264,7 +228,9 @@ export function OrderTracking() {
               <p className="mt-1 font-body text-[13px] text-plum-muted">
                 {order.payment.paid
                   ? `${checkoutContent.confirmation.paidVia} ${formatPrice(order.payment.amount)}`
-                  : `${checkoutContent.confirmation.codDue} (${formatPrice(order.payment.amount)})`}
+                  : order.payment.method === "cod"
+                    ? `${checkoutContent.confirmation.codDue} (${formatPrice(order.payment.amount)})`
+                    : `Payment pending (${formatPrice(order.payment.amount)})`}
               </p>
               {order.payment.reference ? (
                 <p className="mt-1 break-all font-body text-[12px] text-plum-muted">

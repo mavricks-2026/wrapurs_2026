@@ -232,6 +232,8 @@ export async function priceRawLines(
     0,
   );
   const couponResult = await validateAndCalculateCoupon(couponCode, subtotal);
+  if (couponCode?.trim() && !couponResult.valid)
+    return { ok: false, kind: "invalid", detail: couponResult.message ?? "Coupon is no longer available." };
   const coupon = couponResult.valid ? couponResult.discountInr : 0;
   const resolvedCouponCode = couponResult.valid ? couponResult.code : null;
   const delivery = subtotal >= cartContent.freeDeliveryThreshold ? 0 : cartContent.deliveryFee;

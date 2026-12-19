@@ -2,14 +2,14 @@
 // Never execute against production. This test creates fixtures and test accounts.
 const assert = require("node:assert/strict");
 const { randomBytes, scryptSync } = require("node:crypto");
-const { PrismaClient } = require("@prisma/client");
+const { createClient } = require("../../prisma/client.cjs");
 const base = new URL(process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000");
 const database = new URL(process.env.DATABASE_URL || "");
 if (process.env.QA_DISPOSABLE_DB !== "true" || !["localhost", "127.0.0.1"].includes(base.hostname) ||
     !["localhost", "127.0.0.1"].includes(database.hostname)) {
   throw new Error("Run only against a local disposable test DB and local website.");
 }
-const prisma = new PrismaClient();
+const prisma = createClient();
 const suffix = randomBytes(5).toString("hex");
 const customer = `customer-${suffix}@qa.invalid`;
 const admin = `admin-${suffix}@qa.invalid`;
@@ -58,7 +58,11 @@ async function main() {
     slug, title: "QA gift fixture", description: "Test only", priceInr: 500, status: "ACTIVE", isFeatured: true,
     images: { create: { url: "/images/products/heart-photo-lamp.jpg", isPrimary: true } },
   }});
-  let customerCookie, adminCookie, orderId;
+  let customerCookie, adminCookie, orderId, orderNumber;
+  const orderInput = {
+    email: customer, method: "upi",
+    address: { name: "QA Customer", mobile: "9999999999", line1: "Test address", city: "Chennai", state: "Tamil Nadu", pincode: "600001" },
+  };
   await test("database registration and unique email", async () => {
     const user = await expectStatus(await json("/api/auth/register", { name: "QA Customer", email: customer, password }), 201);
     assert.equal(user.user.role, "CUSTOMER");
@@ -95,6 +99,7 @@ async function main() {
       lines: [{ slug, qty: 1, unitPriceInr: 1 }] };
     const result = await expectStatus(await json("/api/orders", input, customerCookie), 201);
     orderId = result.order.id;
+    orderNumber = result.order.orderNumber;
     const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
     assert.equal(order.paid, false);
     assert.equal(order.email, customer);
@@ -106,6 +111,66 @@ async function main() {
   await test("unconfigured production payments fail closed; order stays unpaid", async () => {
     await expectStatus(await json("/api/payment/create", { orderId }, customerCookie), 502);
     assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).paid, false);
+  });
+  await test("orders persist across sessions and are private; unpaid confirmation is blocked", async () => {
+    const secondSession = await login(customer, password);
+    const own = { headers: { Cookie: secondSession.cookie } };
+    const other = { headers: { Cookie: adminCookie } };
+    for (const path of ["/account", "/account/orders", `/account/orders/${orderId}`]) {
+      const response = await request(path, own);
+      assert.equal(response.status, 200);
+      assert.ok((await response.text()).includes(orderNumber), path);
+    }
+    const list = await request("/account/orders", other);
+    assert.equal(list.status, 200);
+    assert.ok(!(await list.text()).includes(orderNumber));
+    for (const path of [`/account/orders/${orderId}`, `/order/${orderId}`]) {
+      const denied = await request(path, other);
+      const body = await denied.text();
+      assert.ok(!body.includes(orderNumber) && !body.includes("Test address"), path);
+      assert.ok([404, 200].includes(denied.status), path); // streamed Next.js notFound can return 200
+    }
+    const guest = await request(`/order/${orderId}`);
+    assert.ok([307, 308, 303].includes(guest.status));
+    assert.match(guest.headers.get("location"), /\/login/);
+    const pending = await request(`/order/${orderId}`, own);
+    assert.ok([307, 308, 303].includes(pending.status));
+    assert.match(pending.headers.get("location"), /\/account\/orders\//);
+    const tracking = await request(`/account/orders/${orderId}`, own);
+    assert.ok((await tracking.text()).includes("Payment pending"));
+    // A disposable fixture simulates already-confirmed payment; no real gateway charge.
+    await prisma.order.update({ where: { id: orderId }, data: { paid: true, razorpayPaymentId: "qa-fixture-confirmed" } });
+    const confirmation = await request(`/order/${orderId}`, own);
+    assert.equal(confirmation.status, 200);
+    assert.ok((await confirmation.text()).includes(orderNumber));
+    await prisma.order.update({ where: { id: orderId }, data: { paid: false, razorpayPaymentId: null } });
+  });
+  await test("failed multi-product checkout rolls back order, stock and coupon", async () => {
+    await prisma.inventory.create({ data: { productId: product.id, sku: `QA-${suffix}-first`, quantity: 10 } });
+    const second = await prisma.product.create({ data: {
+      id: `zz-${suffix}`, slug: `qa-empty-${suffix}`, title: "QA out of stock fixture", description: "Test only",
+      priceInr: 200, status: "ACTIVE",
+      images: { create: { url: "/images/products/heart-photo-lamp.jpg", isPrimary: true } },
+      inventory: { create: { sku: `QA-${suffix}-second`, quantity: 0 } },
+    }});
+    const before = await prisma.order.count();
+    const beforeCoupon = await prisma.coupon.findUniqueOrThrow({ where: { code: couponCode } });
+    await expectStatus(await json("/api/orders", {
+      ...orderInput, couponCode, lines: [{ slug, qty: 2 }, { slug: second.slug, qty: 1 }],
+    }, customerCookie), 400);
+    assert.equal(await prisma.order.count(), before);
+    assert.equal((await prisma.inventory.findUniqueOrThrow({ where: { productId: product.id } })).quantity, 10);
+    assert.equal((await prisma.inventory.findUniqueOrThrow({ where: { productId: second.id } })).quantity, 0);
+    assert.equal((await prisma.coupon.findUniqueOrThrow({ where: { code: couponCode } })).usedCount, beforeCoupon.usedCount);
+    await expectStatus(await json("/api/orders", { ...orderInput, lines: [{ slug, qty: 6 }, { slug, qty: 6 }] }, customerCookie), 400);
+    assert.equal((await prisma.inventory.findUniqueOrThrow({ where: { productId: product.id } })).quantity, 10);
+  });
+  await test("expired or exhausted coupons cannot silently change the payable price", async () => {
+    await prisma.coupon.update({ where: { code: couponCode }, data: { usageLimit: 1 } });
+    const before = await prisma.order.count();
+    await expectStatus(await json("/api/orders", { ...orderInput, couponCode, lines: [{ slug, qty: 1 }] }, customerCookie), 400);
+    assert.equal(await prisma.order.count(), before);
+    await expectStatus(await json("/api/orders", { ...orderInput, couponCode: "NO-SUCH-COUPON", lines: [{ slug, qty: 1 }] }, customerCookie), 400);
   });
   await test("customer upload safely stores and serves a document; bad type rejected", async () => {
     const invalid = new FormData();
