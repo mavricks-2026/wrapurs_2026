@@ -1,0 +1,39 @@
+# WrapUrs quality assurance and deployment
+
+## Run on a disposable local database
+
+Use Node 22 LTS, a fresh PostgreSQL instance, and a separate `.env` containing local database URLs, a unique auth secret and site URL. Never copy production credentials or customer data into QA.
+
+1. `npm ci`
+2. `npx prisma validate` and `npx prisma db push` (disposable DB only)
+3. `node prisma/seed.js` (category fixtures)
+4. `npm run typecheck && npm run lint && npm test`
+5. `npm audit --audit-level=critical` (review all lesser findings separately)
+6. `npm run build && npm run start`
+7. In another terminal with the same local environment: set `QA_DISPOSABLE_DB=true` and run `npm run test:integration` (creates disposable product/order/coupon/account fixtures).
+8. `npx playwright install --with-deps` and `npm run test:e2e` (desktop Chromium, Firefox, WebKit, Android and iPhone emulation; uses the fixtures above).
+9. `npm run test:load` (small read-only localhost load test).
+
+The GitHub QA workflow uses a disposable PostgreSQL service, runs the checks above, and records Playwright evidence. Deployment to Oracle waits for QA; no deployment executes from a QA branch.
+
+## Release prerequisites (authorized server operator)
+
+- Restrict access to the existing admin interface until credentials have been rotated. Rotate any previously exposed credentials, including the signing secret; sessions will be invalidated.
+- Back up PostgreSQL and uploaded files and verify restore. Retain the currently running release for rollback. Do not run schema updates on production without reviewing migration effects.
+- Set a unique `AUTH_SECRET` (at least 32 characters), production `AUTH_URL`, and public site URL in the server's private configuration. Enable HTTPS. Remove the previous email allowlist and do not rely on a built-in admin account.
+- Provision an admin on the intended database using `npm run admin:provision`. Set `ADMIN_EMAIL` and a fresh unique `ADMIN_PASSWORD` of at least 16 characters temporarily in the process environment; unset both after provisioning. This command creates or resets that database account's password and grants ADMIN. Do not paste credentials into issues, PRs, or chat.
+- Review existing production ADMIN records and revoke unknown accounts. Verify login with the new account and ensure test/demo accounts are not privileged.
+- Deploy the updated Nginx config and validate with `nginx -t` before reload. Uploaded files must go through protected media responses; do not serve the upload directory directly. Add rate limits, storage quotas, file scanning and access control for customer uploads before public launch.
+- Use Razorpay test keys in staging for payment creation, cancellation, signature verification and checkout. Enable live keys only after approval. Do not run test orders with live payment methods.
+- Review runtime and development dependency advisories; do not blindly upgrade across major versions. Enable database backups, health monitoring and HTTPS.
+- Merge only after approval of the local and GitHub CI results. Verify that the Oracle workflow's SSH secrets are present without printing them. The deployment preflight checks the tested Git commit, signing secret and database-backed admin account. The workflow then restarts and checks home, shop and an unauthorized admin API request.
+- After rollout verify external HTTPS, home/shop/product pages, registration/sign-in, cart/checkout, admin access, images/uploads, test-mode payment and logs. If a check fails, roll back to a verified release without damaging database changes.
+
+## User acceptance sign-off (human review)
+
+- Customer: browse/search/filter, product personalization and upload, wishlist, cart quantity and coupon, registration/login and checkout, paid/cancelled order outcomes.
+- Staff/admin: create/edit/archive a product, manage categories/stock/coupons, verify order status and media.
+- Owner: validate mobile layout on physical iOS/Android, brand copy and accessibility; approve the final design and business rules.
+- Support: confirm order history, account data persistence, notifications and refunds.
+
+Live payment, Google/email integrations, real production load tests and client sign-off require configured staging services or the owner's direct review. A local green QA run is not production sign-off.

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth, signOut } from "@/auth";
+import { requireAdmin } from "@/services/admin/guard";
 import { getPlacedOrderCount } from "@/services/order-admin.service";
 import { AdminNav } from "./AdminNav";
 
@@ -13,12 +14,11 @@ import { AdminNav } from "./AdminNav";
  *      admin route can render even if the middleware matcher is ever missed.
  *
  * The role in the JWT is only ever assigned in `auth.ts` after a successful
- * credentials login (ADMIN_EMAILS allowlist; the public demo account can
- * never be elevated). Nothing here trusts the URL or any client-side state.
+ * credentials login using the persisted role. Nothing here trusts the URL or client state.
  */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
-  if (!session?.user || session.user.role !== "ADMIN") {
+  if (!session?.user || !(await requireAdmin())) {
     redirect("/login?callbackUrl=/admin");
   }
 

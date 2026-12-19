@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
 
 /**
  * Shared server-side ADMIN check for admin API route handlers.
@@ -7,5 +8,11 @@ import { auth } from "@/auth";
  */
 export async function requireAdmin(): Promise<boolean> {
   const session = await auth();
-  return session?.user?.role === "ADMIN";
+  if (session?.user?.role !== "ADMIN" || !session.user.id) return false;
+  // Re-check persisted role so removing an administrator revokes existing sessions.
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { role: true },
+  }).catch(() => null);
+  return user?.role === "ADMIN";
 }

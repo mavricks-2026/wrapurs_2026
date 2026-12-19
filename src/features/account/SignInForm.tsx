@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { authContent } from "@/config/auth";
 import { Button } from "@/components/ui/Button";
@@ -46,7 +45,6 @@ export function SignInForm({
   callbackUrl: string;
   googleEnabled: boolean;
 }) {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -61,25 +59,32 @@ export function SignInForm({
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     const cleanEmail = email.trim();
-    const cleanPassword = password.trim();
+    const cleanPassword = password;
     if (!cleanEmail || !cleanPassword) {
       setError(authContent.errors.required);
       return;
     }
     setPending(true);
     setError("");
-    const result = await signIn("credentials", {
-      email: cleanEmail,
-      password: cleanPassword,
-      redirect: false,
-    });
-    if (!result || result.error) {
+    try {
+      const result = await signIn("credentials", {
+        email: cleanEmail,
+        password: cleanPassword,
+        redirect: false,
+        redirectTo: callbackUrl,
+      });
+      if (!result || result.error) {
+        setPending(false);
+        setError(authContent.errors.invalid);
+        return;
+      }
+      // Reload after authentication so a cached unauthenticated checkout
+      // redirect is not reused by the App Router.
+      window.location.assign(callbackUrl);
+    } catch {
       setPending(false);
-      setError(authContent.errors.invalid);
-      return;
+      setError(authContent.errors.network);
     }
-    router.push(callbackUrl);
-    router.refresh();
   }
 
   return (

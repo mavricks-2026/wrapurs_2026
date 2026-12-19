@@ -26,6 +26,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "invalid_body" }, { status: 400 });
+  }
+
   const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
   if (!code || code.length < 2 || code.length > 32) {
     return NextResponse.json({ error: "Coupon code must be 2–32 characters." }, { status: 400 });

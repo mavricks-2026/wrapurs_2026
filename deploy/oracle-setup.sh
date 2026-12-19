@@ -48,7 +48,7 @@ AUTH_SECRET="$(openssl rand -base64 32)"
 STORE_UPLOADS_IN_DB="false"
 UPLOAD_DIR="$UPLOAD_DIR"
 EOF
-  echo "Created $APP_DIR/.env (you can edit it to add ADMIN_EMAIL / ADMIN_PASSWORD or keep your existing Neon DATABASE_URL)."
+  echo "Created $APP_DIR/.env (keep existing database URLs if applicable)."
 fi
 
 echo "==> 6. Installing dependencies, pushing Prisma schema & building Next.js..."
@@ -58,6 +58,7 @@ npx prisma generate
 npx prisma db push
 npm run build
 
+echo "Before opening the site to users, provision an admin with npm run admin:provision and a new AUTH_SECRET."
 echo "==> 7. Configuring Nginx reverse proxy..."
 sudo cp "$APP_DIR/deploy/nginx-wrapurs.conf" /etc/nginx/sites-available/wrapurs
 sudo ln -sf /etc/nginx/sites-available/wrapurs /etc/nginx/sites-enabled/wrapurs

@@ -48,6 +48,10 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ ok: false, verified: false, error: "Invalid JSON body." }, { status: 400 });
+  }
+
   const orderId = typeof body.orderId === "string" ? body.orderId.trim() : "";
   const razorpayOrderId =
     typeof body.razorpayOrderId === "string" ? body.razorpayOrderId.trim() : "";

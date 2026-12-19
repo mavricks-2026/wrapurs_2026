@@ -39,6 +39,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Invalid JSON body." }, { status: 400 });
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ ok: false, error: "Invalid JSON body." }, { status: 400 });
+  }
+
   const orderId = typeof body.orderId === "string" ? body.orderId.trim() : "";
   if (!orderId) {
     return NextResponse.json({ ok: false, error: "An order id is required." }, { status: 400 });

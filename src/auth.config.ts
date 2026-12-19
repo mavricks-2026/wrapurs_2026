@@ -15,13 +15,13 @@ export const googleEnabled = Boolean(
 );
 
 export const authConfig = {
-  // A dev fallback keeps `next build` green without a local .env; set AUTH_SECRET
-  // to a long random string in production (see .env.example).
-  secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET ?? "wrapurs-dev-secret-change-me",
+  // Auth.js must reject requests when a production signing secret is missing.
+  secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET ||
+    (process.env.NODE_ENV === "production" ? undefined : "wrapurs-dev-secret-change-me"),
   trustHost: true,
   session: { strategy: "jwt" },
   pages: { signIn: "/login", error: "/login" },
-  providers: googleEnabled ? [Google({ allowDangerousEmailAccountLinking: true })] : [],
+  providers: googleEnabled ? [Google] : [],
   callbacks: {
     /**
      * Route guard used by middleware.
@@ -31,11 +31,14 @@ export const authConfig = {
      */
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = Boolean(auth?.user);
-      if (nextUrl.pathname.startsWith("/admin")) {
-        return isLoggedIn && auth?.user?.role === "ADMIN";
+      const needsAdmin = nextUrl.pathname.startsWith("/admin");
+      const needsLogin = needsAdmin || nextUrl.pathname.startsWith("/account") ||
+        nextUrl.pathname.startsWith("/checkout");
+      if (needsLogin && (!isLoggedIn || (needsAdmin && auth?.user?.role !== "ADMIN"))) {
+        const loginUrl = new URL("/login", nextUrl);
+        loginUrl.searchParams.set("callbackUrl", nextUrl.pathname + nextUrl.search);
+        return Response.redirect(loginUrl);
       }
-      if (nextUrl.pathname.startsWith("/account")) return isLoggedIn;
-      if (nextUrl.pathname.startsWith("/checkout")) return isLoggedIn;
       return true;
     },
     /** Persist our extra fields onto the JWT. */

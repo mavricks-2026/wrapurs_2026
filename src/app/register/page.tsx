@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { authContent } from "@/config/auth";
+import { safeCallbackPath } from "@/lib/callback-path";
 import { SignUpForm } from "@/features/account";
 import { AnimatedText, Reveal } from "@/components/motion";
 
@@ -11,7 +12,7 @@ export default async function RegisterPage({
   searchParams: Promise<{ callbackUrl?: string }>;
 }) {
   const sp = await searchParams;
-  const callbackUrl = sp.callbackUrl ?? "/account";
+  const callbackUrl = safeCallbackPath(sp.callbackUrl, process.env.AUTH_URL || process.env.NEXT_PUBLIC_SITE_URL);
 
   return (
     <div className="bg-surface pb-16 pt-8 sm:pt-10">

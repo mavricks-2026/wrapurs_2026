@@ -55,6 +55,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
   const productSlug = typeof payload.productSlug === "string" ? payload.productSlug.trim() : "";
   const productId = typeof payload.productId === "string" ? payload.productId.trim() : "";
   const title = typeof payload.title === "string" ? payload.title.trim().slice(0, 120) : "";

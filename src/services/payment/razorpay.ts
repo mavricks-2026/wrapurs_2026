@@ -34,6 +34,9 @@ async function createOrder(input: CreatePaymentInput): Promise<CreatePaymentResu
   const { keyId, keySecret, configured } = credentials();
 
   // ── Mock mode ────────────────────────────────────────────────────────────
+  if (!configured && process.env.NODE_ENV === "production") {
+    throw new Error("Online payment is not configured.");
+  }
   if (!configured) {
     return {
       provider: "razorpay",
@@ -82,6 +85,9 @@ function verify(input: VerifyPaymentInput): VerifyPaymentResult {
   const { keySecret, configured } = credentials();
 
   // In mock mode, accept the mock order ids so local QA can complete a flow.
+  if (!configured && process.env.NODE_ENV === "production") {
+    return { verified: false, reason: "Online payment is not configured." };
+  }
   if (!configured) {
     return {
       verified: input.orderId.startsWith("order_mock_"),
