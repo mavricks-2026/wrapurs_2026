@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { resolveUploadType } from "@/lib/upload-types";
+import { resolveUploadType, matchesUploadContent } from "@/lib/upload-types";
 import { persistUploadedFile } from "@/lib/upload-storage";
+import { prisma } from "@/lib/prisma";
+import { auth } from "@/auth";
+import { cookies } from "next/headers";
+import { hashUploadToken, newUploadToken, UPLOAD_COOKIE } from "@/lib/customer-upload";
 
 export const runtime = "nodejs";
 
@@ -17,6 +21,8 @@ const MAX_FILE_SIZE = 12 * 1024 * 1024; // 12 MB
  * Persists files to PostgreSQL `UploadedFile` (serving via /uploads/[filename]).
  */
 export async function POST(request: Request) {
+  if (Number(request.headers.get("content-length") || 0) > 27 * 1024 * 1024)
+    return NextResponse.json({ error: "file_too_large" }, { status: 413 });
   let formData: FormData;
   try {
     formData = await request.formData();
@@ -59,16 +65,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const safeBase = path
-    .basename(originalName, rawExt)
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, "-")
-    .replace(/-+/g, "-")
-    .slice(0, 30);
-
-  const rand = randomUUID();
-  const filename = `cust-${Date.now()}-${rand}-${safeBase || "file"}${rawExt}`;
+  const filename = `cust-${randomUUID()}${rawExt}`;
   const buffer = Buffer.from(await blob.arrayBuffer());
+  if (!matchesUploadContent(rawExt, buffer)) return NextResponse.json({ error: "invalid_content", message: "File content does not match its extension." }, { status: 400 });
 
   const saved = await persistUploadedFile({
     filename,
@@ -84,7 +83,14 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({
+  const session = await auth();
+  const email = session?.user?.email?.trim().toLowerCase() ?? null;
+  const previous = (await cookies()).get(UPLOAD_COOKIE)?.value;
+  const token = hashUploadToken(previous) ? previous! : newUploadToken();
+  await prisma.customerUpload.create({ data: {
+    filename, ownerEmail: email, guestHash: email ? null : hashUploadToken(token),
+  } });
+  const response = NextResponse.json({
     ok: true,
     url: `/uploads/${filename}`,
     filename,
@@ -93,4 +99,9 @@ export async function POST(request: Request) {
     mimeType,
     size: blob.size,
   });
+  if (!email && !hashUploadToken(previous)) response.cookies.set(UPLOAD_COOKIE, token, {
+    httpOnly: true, sameSite: "lax", secure: new URL(request.url).protocol === "https:",
+    path: "/", maxAge: 60 * 60 * 24 * 30,
+  });
+  return response;
 }

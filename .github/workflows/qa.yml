@@ -34,6 +34,7 @@ jobs:
       AUTH_URL: http://localhost:3000
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
       QA_DISPOSABLE_DB: "true"
+      QA_BRANDED_BROWSERS: "true"
       STORE_UPLOADS_IN_DB: "true"
       UPLOAD_DIR: /tmp/wrapurs-qa-uploads
       PLAYWRIGHT_BASE_URL: http://localhost:3000
@@ -44,8 +45,10 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-      - name: Generate disposable auth secret
-        run: echo "AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Generate disposable auth and webhook secrets
+        run: |
+          echo "AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "RAZORPAY_WEBHOOK_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npx prisma validate
       - run: npx prisma db push
@@ -66,7 +69,7 @@ jobs:
           cat qa-server.log
           exit 1
       - run: npm run test:integration
-      - run: npx playwright install --with-deps
+      - run: npx playwright install --with-deps chromium firefox webkit chrome msedge
       - run: npm run test:e2e -- --workers=2 --reporter=list,html
       - run: npm run test:load
       - name: Upload QA evidence

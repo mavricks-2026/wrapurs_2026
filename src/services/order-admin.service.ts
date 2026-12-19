@@ -252,35 +252,48 @@ export async function updateOrderStatus(
 ): Promise<Result<{ id: string; status: OrderStatus }>> {
   if (!id.trim()) return { ok: false, status: 400, error: "invalid_body" };
   try {
-    const current = await prisma.order.findUnique({ where: { id }, select: { id: true, status: true } });
-    if (!current) return { ok: false, status: 404, error: "not_found" };
+    const result = await prisma.$transaction(async (tx): Promise<Result<{ id: string; status: OrderStatus }>> => {
+      const current = await tx.order.findUnique({ where: { id }, include: { items: true } });
+      if (!current) return { ok: false, status: 404, error: "not_found" };
+      if (!ORDER_STATUS_TRANSITIONS[current.status].includes(next))
+        return { ok: false, status: 409, error: "invalid_transition", detail: "This status transition is not allowed." };
+      if (current.paymentProvider === "RAZORPAY" && !current.paid && next !== "CANCELLED")
+        return { ok: false, status: 409, error: "payment_pending", detail: "An unpaid online order cannot be fulfilled." };
 
-    if (current.status === next)
-      return validation(`This order is already ${next}.`);
-    if (!ORDER_STATUS_TRANSITIONS[current.status].includes(next))
-      return {
-        ok: false,
-        status: 409,
-        error: "invalid_transition",
-        detail: `An order that is ${current.status} cannot be moved to ${next}.`,
-      };
+      const updated = await tx.order.updateMany({
+        where: { id, status: current.status, paid: current.paid },
+        data: {
+          status: next,
+          ...(next === "SHIPPED" ? { shippedAt: new Date() } : {}),
+          ...(next === "DELIVERED" ? { deliveredAt: new Date() } : {}),
+          ...(next === "CANCELLED" && current.paid && current.refundStatus !== "REFUNDED" ? { refundStatus: "PENDING" } : {}),
+        },
+      });
+      if (!updated.count) return { ok: false, status: 409, error: "order_changed", detail: "Reload and try again." };
 
-    const updated = await prisma.order.update({
-      where: { id },
-      data: {
-        status: next,
-        ...(next === "SHIPPED" ? { shippedAt: new Date() } : {}),
-        ...(next === "DELIVERED" ? { deliveredAt: new Date() } : {}),
-      },
-      select: { id: true, status: true, orderNumber: true },
+      if (next === "CANCELLED" && !current.paid && current.status === "PLACED") {
+        // Only restore quantities actually reserved by the new checkout code.
+        for (const item of current.items) {
+          if (item.productId && item.reservedQty > 0)
+            await tx.inventory.updateMany({
+              where: { productId: item.productId },
+              data: { quantity: { increment: item.reservedQty } },
+            });
+        }
+        if (current.couponReserved) {
+          const amounts = current.amounts as { couponCode?: string } | null;
+          if (amounts?.couponCode)
+            await tx.coupon.updateMany({ where: { code: amounts.couponCode, usedCount: { gt: 0 } }, data: { usedCount: { decrement: 1 } } });
+        }
+        await tx.orderItem.updateMany({ where: { orderId: id }, data: { reservedQty: 0 } });
+        await tx.order.update({ where: { id }, data: { couponReserved: false } });
+      }
+      return { ok: true, data: { id, status: next } };
     });
-    await logActivity({
-      action: "ORDER_STATUS",
-      entityType: "ORDER",
-      entityId: updated.id,
-      summary: `Order ${updated.orderNumber} moved from ${current.status} to ${next}`,
+    if (result.ok) await logActivity({
+      action: "ORDER_STATUS", entityType: "ORDER", entityId: id, summary: `Order moved to ${next}`,
     });
-    return { ok: true, data: { id: updated.id, status: updated.status } };
+    return result;
   } catch (e) {
     return mapError(e) as Result<{ id: string; status: OrderStatus }>;
   }
@@ -297,7 +310,20 @@ export async function updateOrderTrackingAndRefund(
   },
 ): Promise<Result<{ id: string }>> {
   if (!id.trim()) return { ok: false, status: 400, error: "invalid_body" };
+  if (input.trackingUrl) {
+    try {
+      const url = new URL(input.trackingUrl);
+      if (url.protocol !== "https:" || url.username || url.password) return validation("Tracking URL must use HTTPS.");
+    } catch { return validation("Tracking URL must be valid."); }
+  }
+  if (input.refundStatus && !["PENDING", "REFUNDED", "REVIEW_REQUIRED"].includes(input.refundStatus))
+    return validation("Invalid refund status.");
+  if (input.refundStatus === "REFUNDED" && !input.refundNotes?.trim())
+    return validation("Record the verified refund reference before marking refunded.");
   try {
+    const current = await prisma.order.findUnique({ where: { id } });
+    if (!current) return { ok: false, status: 404, error: "not_found" };
+    if (input.refundStatus && !current.paid) return validation("An unpaid order cannot have a refund.");
     const updated = await prisma.order.update({
       where: { id },
       data: {
@@ -307,7 +333,7 @@ export async function updateOrderTrackingAndRefund(
         ...(input.refundStatus !== undefined
           ? {
               refundStatus: input.refundStatus?.trim() || null,
-              refundedAt: input.refundStatus === "REFUNDED" ? new Date() : undefined,
+              refundedAt: input.refundStatus === "REFUNDED" ? current.refundedAt ?? new Date() : null,
             }
           : {}),
         ...(input.refundNotes !== undefined ? { refundNotes: input.refundNotes?.trim() || null } : {}),

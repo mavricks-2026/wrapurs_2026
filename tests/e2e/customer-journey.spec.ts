@@ -20,12 +20,20 @@ test("customer shops, saves a gift, keeps cart and signs in at checkout", async 
   await expect(card.getByRole("button", { name: "Remove QA gift fixture from wishlist" })).toBeVisible();
   await card.getByRole("button", { name: "Add QA gift fixture to cart" }).click();
 
+  await page.goto("/search?q=QA%20gift%20fixture");
+  await expect(page.getByRole("heading", { name: "QA gift fixture" }).first()).toBeVisible();
   await page.goto("/wishlist");
   await expect(page.getByText("QA gift fixture", { exact: true }).first()).toBeVisible();
   await page.goto(productPath!);
   await expect(page.getByRole("heading", { name: "QA gift fixture" }).first()).toBeVisible();
   await page.goto("/cart");
   await expect(page.getByText("QA gift fixture", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Increase quantity of QA gift fixture" }).click();
+  await expect(page.getByText("2 Keepsakes", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Decrease quantity of QA gift fixture" }).click();
+  await page.getByRole("textbox", { name: "Coupon code" }).fill("NO-SUCH-COUPON");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(page.getByText("Invalid coupon code.", { exact: false }).first()).toBeVisible();
   await page.reload();
   await expect(page.getByText("QA gift fixture", { exact: true }).first()).toBeVisible();
 
@@ -36,6 +44,16 @@ test("customer shops, saves a gift, keeps cart and signs in at checkout", async 
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/checkout/, { timeout: 15000 });
   await expect(page.getByText("QA gift fixture", { exact: true }).first()).toBeVisible();
+  await page.getByLabel("Full Name").fill("QA Browser Customer");
+  await page.getByLabel("10-Digit Mobile").fill("9999999999");
+  await page.getByLabel("Pincode").fill("600001");
+  await page.getByLabel("City", { exact: false }).fill("Chennai");
+  await page.getByLabel("State / Union Territory").fill("Tamil Nadu");
+  await page.getByLabel("Flat, House no., Building, Company, Apartment").fill("QA only");
+  await page.getByRole("button", { name: "Save and Deliver Here" }).click();
+  await expect(page.getByText("Chennai, Tamil Nadu", { exact: false }).first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Chennai, Tamil Nadu", { exact: false }).first()).toBeVisible();
   // Persist this authenticated customer's order using server-side pricing.
   // Payment remains pending; no real gateway is contacted.
   const placed = await page.request.post("/api/orders", { data: {

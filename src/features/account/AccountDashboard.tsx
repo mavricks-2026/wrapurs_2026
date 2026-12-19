@@ -8,7 +8,8 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { formatPrice, longDateLabel } from "@/lib/utils";
 import { selectWishlistCount, useWishlistStore } from "@/features/wishlist/useWishlistStore";
-import { resolveAddresses, resolveProfile, useAccountStore } from "@/features/account/useAccountStore";
+import { resolveProfile, useAccountStore } from "@/features/account/useAccountStore";
+import { useServerAddresses } from "@/features/account/useServerAddresses";
 import type { Order } from "@/features/orders";
 import { StatusChip } from "@/features/account/StatusChip";
 
@@ -17,7 +18,7 @@ export function AccountDashboard({ orders }: { orders: Order[] }) {
   const { data: session } = useSession();
   const email = session?.user?.email ?? "";
   const profile = useAccountStore((s) => resolveProfile(s, email));
-  const addresses = useAccountStore((s) => resolveAddresses(s, email));
+  const { addresses } = useServerAddresses(email);
   const wishlistCount = useWishlistStore(selectWishlistCount);
   const ready = true;
 

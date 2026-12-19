@@ -8,18 +8,19 @@ import { AnimatedText, Reveal, StaggerGroup, StaggerItem } from "@/components/mo
 import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/utils";
 import { useMounted } from "@/hooks/useMounted";
-import { resolveAddresses, useAccountStore } from "@/features/account/useAccountStore";
+import { useServerAddresses } from "@/features/account/useServerAddresses";
 
 type Draft = {
   fullName: string;
   mobile: string;
   pincode: string;
   city: string;
+  state: string;
   line1: string;
   line2: string;
 };
 
-const EMPTY_DRAFT: Draft = { fullName: "", mobile: "", pincode: "", city: "", line1: "", line2: "" };
+const EMPTY_DRAFT: Draft = { fullName: "", mobile: "", pincode: "", city: "", state: "", line1: "", line2: "" };
 
 const fieldClass =
   "w-full rounded-[14px] border border-line bg-white px-3.5 py-2.5 font-body text-[14px] text-plum outline-none transition-all placeholder:text-plum-muted/60 focus:border-brand focus:ring-2 focus:ring-brand/20";
@@ -31,11 +32,7 @@ export function AddressBook() {
   const email = session?.user?.email ?? "";
   const mounted = useMounted();
 
-  const addresses = useAccountStore((s) => resolveAddresses(s, email));
-  const addAddress = useAccountStore((s) => s.addAddress);
-  const updateAddress = useAccountStore((s) => s.updateAddress);
-  const removeAddress = useAccountStore((s) => s.removeAddress);
-  const setDefaultAddress = useAccountStore((s) => s.setDefaultAddress);
+  const { addresses, mutate, error: loadError } = useServerAddresses(email);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -67,39 +64,31 @@ export function AddressBook() {
       mobile: address.mobile,
       pincode: address.pincode,
       city: address.city,
+      state: address.state,
       line1: address.line1,
       line2: address.line2 ?? "",
     });
     setError("");
   }
 
-  function save() {
-    if (!draft.fullName || !draft.mobile || !draft.pincode || !draft.city || !draft.line1) {
+  async function save() {
+    if (!draft.fullName || !draft.mobile || !draft.pincode || !draft.city || !draft.state || !draft.line1) {
       setError("Please fill every required field (marked *).");
       return;
     }
-    if (editingId) {
-      updateAddress(email, editingId, {
-        name: draft.fullName,
-        mobile: draft.mobile,
-        line1: draft.line1,
-        line2: draft.line2 || undefined,
-        city: draft.city,
-        pincode: draft.pincode,
-        type,
+    if (!/^[1-9]\d{5}$/.test(draft.pincode.trim()) || !/^(?:\+91)?[6-9]\d{9}$/.test(draft.mobile.replace(/\s/g, ""))) {
+      setError("Enter a valid six-digit pincode and Indian mobile number.");
+      return;
+    }
+    try {
+      await mutate(editingId ? "update" : "add", editingId ?? undefined, {
+        name: draft.fullName, mobile: draft.mobile, line1: draft.line1,
+        line2: draft.line2 || undefined, city: draft.city, state: draft.state.trim(),
+        pincode: draft.pincode.trim(), type,
       });
-    } else {
-      addAddress(email, {
-        id: `addr-${Date.now()}`,
-        name: draft.fullName,
-        mobile: draft.mobile,
-        line1: draft.line1,
-        line2: draft.line2 || undefined,
-        city: draft.city,
-        state: "Karnataka",
-        pincode: draft.pincode,
-        type,
-      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save address.");
+      return;
     }
     resetForm();
   }
@@ -215,6 +204,7 @@ export function AddressBook() {
         </Reveal>
       ) : null}
 
+      {loadError ? <p role="alert" className="text-feedback-error">{loadError}</p> : null}
       {/* List */}
       {!mounted ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -274,7 +264,7 @@ export function AddressBook() {
                     {!isDefault ? (
                       <button
                         type="button"
-                        onClick={() => setDefaultAddress(email, address.id)}
+                        onClick={() => void mutate("default", address.id).catch(() => {})}
                         className="inline-flex items-center gap-1 font-body text-[13px] font-semibold text-plum-muted hover:text-brand"
                       >
                         <Icon name="star" className="text-[16px]" />
@@ -283,7 +273,7 @@ export function AddressBook() {
                     ) : null}
                     <button
                       type="button"
-                      onClick={() => removeAddress(email, address.id)}
+                      onClick={() => void mutate("remove", address.id).catch(() => {})}
                       className="ml-auto inline-flex items-center gap-1 font-body text-[13px] font-semibold text-plum-muted hover:text-feedback-error"
                     >
                       <Icon name="delete" className="text-[16px]" />

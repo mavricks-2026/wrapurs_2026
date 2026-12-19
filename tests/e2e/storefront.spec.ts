@@ -7,12 +7,19 @@ test.describe("WrapUrs Storefront & Checkout Guards", () => {
   }) => {
     await page.goto("/");
     await expect(page).toHaveTitle(/WrapUrs/i);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/#main$/);
 
     const a11yHome = await new AxeBuilder({ page }).analyze();
     expect(a11yHome.violations.filter((v) => v.impact === "critical")).toEqual([]);
 
     await page.goto("/shop");
     await expect(page.locator("main")).toBeVisible();
+    const a11yShop = await new AxeBuilder({ page }).analyze();
+    expect(a11yShop.violations.filter(v => v.impact === "critical")).toEqual([]);
+    console.log("Accessibility review:", JSON.stringify([...a11yHome.violations, ...a11yShop.violations].filter(v=>v.impact === "serious").map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }))));
   });
 
   test("unauthenticated user is redirected to login only at /checkout", async ({ page }) => {

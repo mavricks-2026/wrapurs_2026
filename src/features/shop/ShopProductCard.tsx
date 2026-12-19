@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { requiresPersonalization } from "@/config/personalization";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import type { Product } from "@/config/catalog";
@@ -27,6 +29,8 @@ export function ShopProductCard({
   /** Override the add-to-cart button label (e.g. "Personalize Now" on the PDP) */
   ctaLabel?: string;
 }) {
+  const router = useRouter();
+  const requiresInput = requiresPersonalization(product.customization);
   const [added, setAdded] = useState(false);
   const add = useCartStore((s) => s.add);
   const mounted = useMounted();
@@ -39,6 +43,7 @@ export function ShopProductCard({
     product.gallery?.find((url) => url && url !== product.image) ?? null;
 
   function handleAdd() {
+    if (requiresInput) { router.push(`/product/${product.slug}`); return; }
     add({
       id: product.id,
       productId: product.id,
@@ -156,11 +161,11 @@ export function ShopProductCard({
       <Button
         size="sm"
         onClick={handleAdd}
-        aria-label={`Add ${product.title} to cart`}
+        aria-label={requiresInput ? `Personalize ${product.title}` : `Add ${product.title} to cart`}
         className="w-full px-3 py-2 text-[10.5px] tracking-[0.1em] sm:px-5 sm:py-2.5 sm:text-[11px]"
       >
         <Icon name={added ? "check" : "shopping_bag"} className="text-[15px] sm:text-[16px]" />
-        {added ? "Added to Cart" : ctaLabel}
+        {added ? "Added to Cart" : requiresInput ? "Personalize" : ctaLabel}
       </Button>
     </article>
   );

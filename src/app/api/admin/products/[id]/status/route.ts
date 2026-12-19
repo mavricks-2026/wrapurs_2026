@@ -17,6 +17,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   const status = typeof body.status === "string" ? body.status : "";
   if (!PRODUCT_STATUSES.includes(status as ProductStatus)) {
     return NextResponse.json({ error: "Invalid status." }, { status: 400 });

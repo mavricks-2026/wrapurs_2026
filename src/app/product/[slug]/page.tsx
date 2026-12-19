@@ -30,11 +30,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const product = await getMergedProductBySlug(slug);
-  if (!product) return { title: "Product not found" };
+  if (!product) return { title: "Product not found", robots: { index: false, follow: false } };
 
   return {
     title: product.title,
     description: product.description,
+    alternates: { canonical: `/product/${encodeURIComponent(slug)}` },
     openGraph: {
       title: product.title,
       description: product.description,

@@ -26,6 +26,7 @@ export function PaymentSection({
   placing,
   error,
   demoPayments,
+  paymentUnavailable = false,
   customerName,
   onPay,
 }: {
@@ -40,6 +41,7 @@ export function PaymentSection({
   placing: boolean;
   error: string | null;
   demoPayments: boolean;
+  paymentUnavailable?: boolean;
   customerName?: string;
   onPay: () => void;
 }) {
@@ -174,6 +176,7 @@ export function PaymentSection({
             </p>
           ) : null}
 
+          {paymentUnavailable && isRazorpay ? <p role="alert" className="mb-3 text-feedback-error">Online payments are temporarily unavailable. Please contact support.</p> : null}
           {error ? (
             <p className="mb-3 flex items-center gap-2 rounded-[12px] bg-feedback-errorBg px-3 py-2 font-body text-[13px] font-semibold text-feedback-error">
               <Icon name="error" filled className="text-[18px]" />
@@ -184,7 +187,7 @@ export function PaymentSection({
           <button
             type="button"
             onClick={onPay}
-            disabled={placing}
+            disabled={placing || !selectedMethod || (paymentUnavailable && isRazorpay)}
             className="flex w-full items-center justify-center gap-2 rounded-full bg-brand px-5 py-3.5 font-mono text-[14px] font-bold uppercase tracking-[0.1em] text-white shadow-glow transition-all hover:bg-brand-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 sm:px-8 sm:py-4 sm:text-[17px] sm:tracking-[0.12em]"
           >
             {placing ? (

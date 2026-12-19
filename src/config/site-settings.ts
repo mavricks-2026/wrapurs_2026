@@ -317,7 +317,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   },
   announcement: {
     enabled: true,
-    text: "✨ Handcrafted Personalized Gifts · Free Delivery Across India on Orders Above ₹499",
+    text: "✨ Handcrafted Personalized Gifts · Free Delivery Across India on Orders of ₹999 or More",
     link: "/shop",
   },
   contact: {

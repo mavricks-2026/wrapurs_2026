@@ -42,3 +42,30 @@ export function mediaResponseType(extension: string, declaredMime = "") {
   const inline = media && type.mimeType !== "image/svg+xml";
   return { contentType: type?.mimeType ?? "application/octet-stream", inline };
 }
+
+/** Basic file-signature gate; not a substitute for decoding or malware scanning. */
+export function matchesUploadContent(extension: string, bytes: Uint8Array): boolean {
+  if (bytes.length < 1) return false;
+  const hex = (prefix: number[]) => prefix.every((v, i) => bytes[i] === v);
+  const ascii = (start: number, length: number) => String.fromCharCode(...bytes.slice(start, start + length));
+  switch (extension.toLowerCase()) {
+    case ".png": return hex([137,80,78,71,13,10,26,10]) && ascii(12,4) === "IHDR";
+    case ".jpg": case ".jpeg": return hex([255,216,255]);
+    case ".gif": return ["GIF87a","GIF89a"].includes(ascii(0,6));
+    case ".webp": return ascii(0,4) === "RIFF" && ascii(8,4) === "WEBP";
+    case ".wav": return ascii(0,4) === "RIFF" && ascii(8,4) === "WAVE";
+    case ".ogg": return ascii(0,4) === "OggS";
+    case ".mp3": return ascii(0,3) === "ID3" || (bytes[0] === 255 && (bytes[1] & 224) === 224);
+    case ".aac": return bytes[0] === 255 && (bytes[1] & 246) === 240;
+    case ".avif": case ".heic": case ".heif": case ".mp4": case ".m4a": case ".m4v": case ".mov":
+      return ascii(4,4) === "ftyp" || (extension === ".mov" && ["moov","mdat","wide"].includes(ascii(4,4)));
+    case ".webm": return hex([26,69,223,163]);
+    case ".pdf": return ascii(0,5) === "%PDF-";
+    case ".doc": return hex([208,207,17,224,161,177,26,225]);
+    case ".docx": case ".zip": return hex([80,75,3,4]) || hex([80,75,5,6]);
+    case ".svg": return /<svg(?:\s|>)/i.test(new TextDecoder().decode(bytes.slice(0,4096)));
+    case ".txt":
+      try { return !new TextDecoder("utf-8", { fatal: true }).decode(bytes).includes("\0"); } catch { return false; }
+    default: return false;
+  }
+}

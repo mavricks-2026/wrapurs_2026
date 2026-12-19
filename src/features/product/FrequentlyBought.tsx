@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { requiresPersonalization } from "@/config/personalization";
 import type { Product } from "@/config/catalog";
 import { Reveal } from "@/components/motion";
 import { Icon } from "@/components/ui/Icon";
@@ -17,6 +18,7 @@ export function FrequentlyBought({ product, related }: { product: Product; relat
   const add = useCartStore((s) => s.add);
   const [added, setAdded] = useState(false);
   if (!related.length) return null;
+  if ([product, ...related].some(p => requiresPersonalization(p.customization))) return null;
   const items = [product, ...related].slice(0, 3);
 
   const totalPrice = items.reduce((sum, p) => sum + p.price, 0);

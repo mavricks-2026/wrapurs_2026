@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { customerUploadNames, guestUploadHash, ownsUpload } from "@/lib/customer-upload";
 
 export const runtime = "nodejs";
 
@@ -72,7 +73,7 @@ export async function POST(request: Request) {
       ? payload.imageUrl.trim().slice(0, 500)
       : null;
   const rawRating = Number(payload.rating);
-  const rating = Number.isFinite(rawRating) ? Math.min(5, Math.max(1, Math.round(rawRating))) : 0;
+  const rating = Number.isInteger(rawRating) && rawRating >= 1 && rawRating <= 5 ? rawRating : 0;
 
   if (!productSlug && !productId) {
     return NextResponse.json({ error: "Product identifier is required." }, { status: 400 });
@@ -112,8 +113,18 @@ export async function POST(request: Request) {
 
   const session = await auth().catch(() => null);
   const userId = session?.user?.id ?? null;
+  // Review photos are intentionally made public only by the uploader.
+  const file = customerUploadNames(imageUrl)[0];
+  if (imageUrl && !file) return NextResponse.json({ error: "Upload a review photo first." }, { status: 400 });
+  if (file) {
+    const upload = await prisma.customerUpload.findUnique({ where: { filename: file } });
+    if (!upload || !ownsUpload(upload, session?.user?.email, await guestUploadHash()))
+      return NextResponse.json({ error: "Photo not accessible." }, { status: 400 });
+  }
 
-  const created = await prisma.productReview.create({
+  const created = await prisma.$transaction(async tx => {
+    if (file) await tx.customerUpload.update({ where: { filename: file }, data: { publicReview: true } });
+    return tx.productReview.create({
     data: {
       productId: product.id,
       userId,
@@ -124,6 +135,7 @@ export async function POST(request: Request) {
       rating,
       imageUrl,
     },
+    });
   });
 
   return NextResponse.json({

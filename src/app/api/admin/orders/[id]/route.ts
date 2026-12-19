@@ -44,6 +44,8 @@ export async function PATCH(request: Request, { params }: Params) {
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   const b = body as Record<string, unknown>;
   const hasTrackingOrRefund =
     "courierName" in b ||

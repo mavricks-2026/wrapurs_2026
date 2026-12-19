@@ -102,22 +102,16 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const { theme, announcement } = settings;
 
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>
-      <head>
-        <style
-          id="wrapurs-dynamic-theme"
-          dangerouslySetInnerHTML={{
-            __html: `
-              :root {
-                --color-brand: ${theme.brandColor};
-                --color-brand-dark: ${theme.brandDarkColor};
-                --color-surface: ${theme.surfaceBg};
-                --color-section: ${theme.sectionBg};
-              }
-            `,
-          }}
-        />
-      </head>
+    <html
+      lang="en"
+      className={`${display.variable} ${body.variable} ${mono.variable}`}
+      style={{
+        "--color-brand": /^#[0-9a-f]{6}$/i.test(theme.brandColor) ? theme.brandColor : "#B96CB4",
+        "--color-brand-dark": /^#[0-9a-f]{6}$/i.test(theme.brandDarkColor) ? theme.brandDarkColor : "#854880",
+        "--color-surface": /^#[0-9a-f]{6}$/i.test(theme.surfaceBg) ? theme.surfaceBg : "#FCF6FC",
+        "--color-section": /^#[0-9a-f]{6}$/i.test(theme.sectionBg) ? theme.sectionBg : "#F7EAF6",
+      } as React.CSSProperties}
+    >
       <body>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { resolveUploadType } from "@/lib/upload-types";
+import { resolveUploadType, matchesUploadContent } from "@/lib/upload-types";
 import { requireAdmin } from "@/services/admin/guard";
 import { persistUploadedFile } from "@/lib/upload-storage";
 
@@ -16,6 +16,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
+  if (Number(request.headers.get("content-length") || 0) > 27 * 1024 * 1024)
+    return NextResponse.json({ error: "file_too_large" }, { status: 413 });
   let formData: FormData;
   try {
     formData = await request.formData();
@@ -59,6 +61,7 @@ export async function POST(request: Request) {
 
   const filename = `${Date.now()}-${randomUUID()}-${safeBase || "upload"}${rawExt}`;
   const buffer = Buffer.from(await blob.arrayBuffer());
+  if (!matchesUploadContent(rawExt, buffer)) return NextResponse.json({ error: "invalid_content", message: "File content does not match its extension." }, { status: 400 });
 
   const saved = await persistUploadedFile({
     filename,

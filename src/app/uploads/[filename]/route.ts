@@ -4,6 +4,9 @@ import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { getUploadsDir } from "@/lib/upload-storage";
 import { mediaResponseType } from "@/lib/upload-types";
+import { auth } from "@/auth";
+import { requireAdmin } from "@/services/admin/guard";
+import { guestUploadHash, ownsUpload } from "@/lib/customer-upload";
 
 export const runtime = "nodejs";
 
@@ -14,6 +17,7 @@ function respondWithMedia(bytes: Uint8Array, extension: string, declaredMime: st
     "Content-Type": contentType,
     "Accept-Ranges": "bytes",
     "X-Content-Type-Options": "nosniff",
+    ...(customer ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
     "Content-Security-Policy": "sandbox; default-src 'none'",
     ...(inline ? {} : { "Content-Disposition": "attachment" }),
     "Cache-Control": customer ? "private, no-store" : "public, max-age=31536000, immutable",
@@ -48,6 +52,16 @@ export async function GET(
     return new NextResponse("Not Found", { status: 404 });
   }
 
+  if (filename.startsWith("cust-")) {
+    const row = await prisma.customerUpload.findUnique({ where: { filename } });
+    // Legacy customer files are private, except photos explicitly published as reviews.
+    const review = !row ? await prisma.productReview.findFirst({ where: { imageUrl: `/uploads/${filename}` }, select: { id: true } }) : null;
+    if (!row?.publicReview && !review) {
+      const session = await auth();
+      if (!(row && ownsUpload(row, session?.user?.email, await guestUploadHash())) && !(session?.user?.role === "ADMIN" && await requireAdmin()))
+        return new NextResponse("Not Found", { status: 404, headers: { "Cache-Control": "private, no-store" } });
+    }
+  }
   const rangeHeader = request.headers.get("range");
   const ext = path.extname(filename).toLowerCase();
 

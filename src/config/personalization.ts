@@ -1002,3 +1002,13 @@ export function summarizeCustomizationConfig(config: ProductCustomizationConfig)
   }
   return parts;
 }
+
+/** Products with mandatory input must be configured on their detail page. */
+export function requiresPersonalization(config: ProductCustomizationConfig | undefined): boolean {
+  if (!config) return false;
+  return (config.photo.enabled && config.photo.required) ||
+    (config.text.enabled && config.text.required) ||
+    (config.music.enabled && config.music.required) ||
+    (config.fields ?? []).some(field => field.enabled !== false && field.required) ||
+    resolveEffectiveOptionGroups(config).some(group => group.required);
+}

@@ -14,6 +14,10 @@ export default defineConfig({
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "desktop-firefox", use: { ...devices["Desktop Firefox"] } },
     { name: "desktop-webkit", use: { ...devices["Desktop Safari"] } },
+    ...(process.env.QA_BRANDED_BROWSERS === "true" ? [
+      { name: "desktop-chrome", use: { ...devices["Desktop Chrome"], channel: "chrome" } },
+      { name: "desktop-edge", use: { ...devices["Desktop Edge"], channel: "msedge" } },
+    ] : []),
     {
       name: "mobile-android",
       use: { ...devices["Pixel 7"], viewport: { width: 360, height: 800 } },
