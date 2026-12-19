@@ -15,7 +15,7 @@ export function StarRating({
   allowHalf?: boolean;
 }) {
   return (
-    <div className={cn("flex text-brand", className)} aria-label={`${rating} out of 5 stars`}>
+    <div className={cn("flex text-brand", className)} role="img" aria-label={`${rating} out of 5 stars`}>
       {Array.from({ length: 5 }).map((_, i) => {
         const full = i + 1 <= rating;
         const half = !full && allowHalf && rating - i >= 0.25;

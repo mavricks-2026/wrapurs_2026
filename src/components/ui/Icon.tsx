@@ -13,7 +13,7 @@ type IconProps = {
 
 /**
  * Icon — thin wrapper around Google "Material Symbols Outlined" (the icon set
- * used by the Stitch design). Loaded once in `app/layout.tsx`.
+ * used by the Stitch design). Self-hosted via the local font stylesheet in `app/layout.tsx`.
  */
 export function Icon({ name, className, filled, label, size }: IconProps) {
   return (

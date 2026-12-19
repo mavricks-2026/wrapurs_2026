@@ -61,9 +61,13 @@ Live payment, Google/email integrations, real production load tests and client s
 | Performance | Optimized production build and measured local responses; production Core Web Vitals remain. |
 | Load and stress | Bounded read-only local requests and recovery; not a production capacity test. |
 | SEO | Robots, sitemap, canonical metadata and private-route indexing controls. |
-| Accessibility | Automated axe and keyboard checks; manual WCAG review and remediation of any reported serious findings remain. |
+| Accessibility | Automated axe and keyboard checks, contrast-target tests, self-hosted Material Symbols and labelled star ratings; manual WCAG review and remediation of any reported findings remain. |
 | Regression | Repeatable unit, integration, browser and workflow checks. |
 | UAT | Scripted customer/admin scenarios plus required human acceptance checklist above. |
+
+### Accessibility and branding
+
+- The storefront darkens light merchant-selected brand colors for readable text and white button labels on the default light surfaces. Review custom palettes on actual devices. Icon ligatures use a self-hosted, cached font instead of depending on Google Fonts at runtime; measure first-visit transfer size and real Core Web Vitals in staging.
 
 ### Schema and data migration considerations
 

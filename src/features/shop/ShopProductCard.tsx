@@ -32,6 +32,7 @@ export function ShopProductCard({
   const router = useRouter();
   const requiresInput = requiresPersonalization(product.customization);
   const [added, setAdded] = useState(false);
+  const buttonLabel = added ? "Added to Cart" : requiresInput ? "Personalize" : ctaLabel;
   const add = useCartStore((s) => s.add);
   const mounted = useMounted();
   const inWishlist = useWishlistStore((s) => s.items.some((i) => i.id === product.id));
@@ -127,7 +128,7 @@ export function ShopProductCard({
             <Icon name="star" filled className="text-star text-[13px] sm:text-[14px]" />
             {product.rating.toFixed(1)}
             {product.reviewCount ? (
-              <span className="font-normal text-plum-muted/70">({product.reviewCount})</span>
+              <span className="font-normal text-plum-muted">({product.reviewCount})</span>
             ) : null}
           </span>
         ) : null}
@@ -161,11 +162,11 @@ export function ShopProductCard({
       <Button
         size="sm"
         onClick={handleAdd}
-        aria-label={requiresInput ? `Personalize ${product.title}` : `Add ${product.title} to cart`}
+        aria-label={`${buttonLabel}: ${product.title}`}
         className="w-full px-3 py-2 text-[10.5px] tracking-[0.1em] sm:px-5 sm:py-2.5 sm:text-[11px]"
       >
         <Icon name={added ? "check" : "shopping_bag"} className="text-[15px] sm:text-[16px]" />
-        {added ? "Added to Cart" : requiresInput ? "Personalize" : ctaLabel}
+        {buttonLabel}
       </Button>
     </article>
   );

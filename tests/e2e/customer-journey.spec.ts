@@ -18,7 +18,7 @@ test("customer shops, saves a gift, keeps cart and signs in at checkout", async 
   expect(productPath).toMatch(/^\/product\//);
   await card.getByRole("button", { name: "Add QA gift fixture to wishlist" }).click();
   await expect(card.getByRole("button", { name: "Remove QA gift fixture from wishlist" })).toBeVisible();
-  await card.getByRole("button", { name: "Add QA gift fixture to cart" }).click();
+  await card.getByRole("button", { name: "Add to Cart: QA gift fixture" }).click();
 
   await page.goto("/search?q=QA%20gift%20fixture");
   await expect(page.getByRole("heading", { name: "QA gift fixture" }).first()).toBeVisible();

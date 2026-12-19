@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 test.describe("WrapUrs Storefront & Checkout Guards", () => {
-  test("home and shop load cleanly without login and pass accessibility checks", async ({
+  test("home and shop load cleanly without login and run accessibility checks", async ({
     page,
   }) => {
     await page.goto("/");
@@ -12,14 +12,18 @@ test.describe("WrapUrs Storefront & Checkout Guards", () => {
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/#main$/);
 
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(1500); // allow entrance fades to settle before measuring contrast
     const a11yHome = await new AxeBuilder({ page }).analyze();
     expect(a11yHome.violations.filter((v) => v.impact === "critical")).toEqual([]);
 
     await page.goto("/shop");
     await expect(page.locator("main")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(1500);
     const a11yShop = await new AxeBuilder({ page }).analyze();
     expect(a11yShop.violations.filter(v => v.impact === "critical")).toEqual([]);
-    console.log("Accessibility review:", JSON.stringify([...a11yHome.violations, ...a11yShop.violations].filter(v=>v.impact === "serious").map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }))));
+    console.log("Accessibility review:", JSON.stringify([...a11yHome.violations, ...a11yShop.violations].filter(v=>v.impact === "serious").map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.length, targets: v.nodes.map(node => node.target) }))));
   });
 
   test("unauthenticated user is redirected to login only at /checkout", async ({ page }) => {
