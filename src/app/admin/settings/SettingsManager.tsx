@@ -5,8 +5,8 @@ import { AdminSelect } from "@/components/admin/AdminSelect";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { HeroSlide, SiteSettings } from "@/services/settings.service";
-import { DEFAULT_SETTINGS } from "@/services/settings.service";
+import type { HeroSlide, SiteSettings } from "@/config/site-settings";
+import { DEFAULT_SETTINGS } from "@/config/site-settings";
 import {
   DEFAULT_DELIVERY_SETTINGS,
   clampLeadDays,
